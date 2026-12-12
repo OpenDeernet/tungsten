@@ -167,3 +167,28 @@ func TestMediaFieldsAreLeftOutOfImports(t *testing.T) {
 	client.Upload("/admin/api/r/gifts/import", nil, csvFile("name\nMug\n")).AssertOK().AssertJSONPath("imported", 1)
 	client.AssertDatabaseCount("admin_media", 0)
 }
+
+// PlainGifts' photos name no disk: they go to the public one, as File's do.
+type PlainGifts struct{ Gifts }
+
+func (PlainGifts) Form() []field.Field {
+	return []field.Field{field.Text("name").Required(), field.Media("photos").Image()}
+}
+
+// A Media field without Disk uploads, saves and shows on the public disk,
+// as a File field does, instead of failing on a disk named "".
+func TestMediaOnTheDefaultDisk(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{
+		Drivers:    testDrivers,
+		Migrations: testMigrations,
+		Packages: []laravel.Package{admin.New(func(c *admin.Config) {
+			c.CanAccess = allow
+			c.Resources = []admin.Resource{PlainGifts{}}
+		})},
+	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL()}), laraveltest.FakeDisk("public"), resetIDs, laraveltest.RefreshDatabase)
+
+	path := jsonField(t, client.Upload("/admin/api/upload?resource=gifts&field=photos", nil, webtest.FakeImage("file", "mug.png", 40, 30)).AssertCreated(), "path")
+	client.Disk("public").AssertExists(path)
+	id := jsonID(t, client.PostJSON("/admin/api/r/gifts", map[string]any{"name": "Mug", "photos": []any{map[string]any{"path": path, "name": "mug.png"}}}).AssertCreated())
+	client.GetJSON(fmt.Sprintf("/admin/api/view/gifts/%d", id)).AssertOK().AssertJSONPath("data.photos.0.name", "mug.png")
+}

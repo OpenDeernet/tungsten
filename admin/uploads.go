@@ -10,7 +10,6 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/schema"
-	"go.laravel.com/storage"
 	"go.laravel.com/web"
 
 	"github.com/tungstengo/tungsten/admin/field"
@@ -164,7 +163,7 @@ func (p *Panel) pruneUploads(ctx context.Context) (int, error) {
 			disk = *row.Disk
 		}
 		// A file already gone is no error: Delete succeeds without one.
-		if err := storage.Use(disk).Delete(ctx, row.Path); err != nil {
+		if err := lg.Disk(ctx, disk).Delete(ctx, row.Path); err != nil {
 			return deleted, err
 		}
 		if _, err := db.Table(uploadsTable).WhereEq("id", row.ID).Delete(ctx); err != nil {

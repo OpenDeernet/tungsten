@@ -15,6 +15,7 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - Money (integer cents, formatted by currency), Time and CheckboxList fields; the activity log shows them readably and no longer reports JSON values that only differ in key order as changes.
 - Editable table cells (`column.X(...).Editable()`), saved through the form field with its rules and permissions.
 - Excel export next to CSV: a streamed workbook with numbers, amounts and dates as real values and the header frozen; 100,000 rows in 9 s with the server at 48 MB.
+- A Media field without `.Disk(...)` failed on its first upload (`storage.Use("")` panics). It now uses the `public` disk, as a File field does, and every disk lookup goes through one helper that takes "" as the app's default disk.
 - An app without an authentication guard on its web routes now gets an error naming what to add on its first visit to the sign-in page, not a recovered panic at the first password.
 - Plugins reach the app's own Laravel for Go registrar with `Registry.App()`, for event listeners, scheduled tasks, commands and jobs.
 - The first official plugin, the queue monitor (`plugins/queue`): the default queue's counts, failed jobs with Retry, jobs per hour, the scheduler's heartbeat and each scheduled task's runs.

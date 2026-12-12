@@ -24,7 +24,7 @@ Run `go run . migrate` after adding the first Media field. The list shows the fi
 | `.Image()` | Pictures only, with thumbnails |
 | `.Multiple(n)` | Up to `n` files; one without it |
 | `.MaxKB(n)` | The largest upload, in kilobytes; 10 MB by default |
-| `.Disk("public")` | The storage disk; the app's default disk otherwise |
+| `.Disk("s3")` | The storage disk, `public` by default: it must give files public addresses, as the panel shows each file and its thumbnail |
 | `.Required()` | At least one file |
 
 Users drop or pick files, move them left and right to set the order, and give each picture its alt text. On save, each picture gets a `thumb` (320 px) and a `preview` (1280 px), made with Go's own image packages; JPEG, PNG and GIF are read, other pictures are kept as they are. Copies keep transparency as PNG.

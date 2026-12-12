@@ -55,7 +55,7 @@ Without it, nothing is deleted: `./app admin:prune-uploads` does the same by han
 
 - **Rate limits and sessions.** Sign-in, two-factor and password-reset limits are kept in the app's cache store. The default `memory` store is per process and empties on every restart, so set `CACHE_STORE=database` or `redis`, and `SESSION_DRIVER=database` or `redis`, so every server shares them.
 - **Counts and totals.** Each server caches list counts, totals and widgets for 15 seconds and drops them after a write it serves. A write served by another server shows up there within those 15 seconds.
-- **Files.** Upload and media fields write to the disk you name with `.Disk(...)`, or the app's default disk. A local disk belongs to one server, and many hosts erase it on deploy: use a disk every server shares, such as an [S3-compatible disk](https://laravel.com/go/docs/filesystem#s3-compatible-disks).
+- **Files.** Upload and media fields write to the disk you name with `.Disk(...)`, or the `public` disk. A local disk belongs to one server, and many hosts erase it on deploy: use a disk every server shares, such as an [S3-compatible disk](https://laravel.com/go/docs/filesystem#s3-compatible-disks).
 
 ## HTTPS
 

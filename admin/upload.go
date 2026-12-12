@@ -9,11 +9,11 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/rate"
-	"go.laravel.com/storage"
 	"go.laravel.com/web"
 
 	"github.com/tungstengo/tungsten/admin/column"
 	"github.com/tungstengo/tungsten/admin/field"
+	"github.com/tungstengo/tungsten/admin/internal/lg"
 )
 
 // upload answers POST {path}/api/upload?resource=…&field=… with a multipart
@@ -87,7 +87,7 @@ func (p *Panel) upload(r *web.Request) *web.Response {
 
 	// Only a file this user uploaded for this field may be put in a record
 	// by a save, File and Media alike: its name says so (uploadedHere).
-	disk := storage.Use(spec.Disk)
+	disk := lg.Disk(r, spec.Disk)
 	name, err := signedUploadName(r, res.Meta().Slug, spec.Name)
 	if err != nil {
 		return web.Fail(err)
@@ -164,7 +164,7 @@ func fileURLs(ctx context.Context, fields []field.Field, values map[string]any) 
 			continue
 		}
 		for _, p := range storedFiles(values[s.Name]) {
-			url, err := storage.Use(s.Disk).URL(ctx, p)
+			url, err := lg.Disk(ctx, s.Disk).URL(ctx, p)
 			if err != nil {
 				continue
 			}
@@ -187,7 +187,7 @@ func imageURLs(ctx context.Context, table []column.Spec, rows []map[string]any, 
 		}
 		for _, row := range rows {
 			for _, p := range storedFiles(row[c.Name]) {
-				url, err := storage.Use(c.Disk).URL(ctx, p)
+				url, err := lg.Disk(ctx, c.Disk).URL(ctx, p)
 				if err != nil {
 					continue
 				}

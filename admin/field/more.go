@@ -46,7 +46,8 @@ func CheckboxList(name string) Field { return newField("checkbox_list", name) }
 // admin.MediaOf.
 func Media(name string) Field {
 	f := newField("media", name)
-	f.spec.MaxKB = 10 * 1024
+	// The public disk, as for File: a picture needs an address to show.
+	f.spec.Disk, f.spec.MaxKB = "public", 10*1024
 	return f
 }
 

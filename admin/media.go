@@ -25,6 +25,7 @@ import (
 
 	"github.com/tungstengo/tungsten/admin/column"
 	"github.com/tungstengo/tungsten/admin/field"
+	"github.com/tungstengo/tungsten/admin/internal/lg"
 )
 
 // The media library: files attached to any record in named collections,
@@ -144,7 +145,7 @@ func itemOf(ctx context.Context, row mediaRow) MediaItem {
 	if row.Disk != nil {
 		diskName = *row.Disk
 	}
-	disk := storage.Use(diskName)
+	disk := lg.Disk(ctx, diskName)
 	url := func(p string) string {
 		u, err := disk.URL(ctx, p)
 		if err != nil {
@@ -546,7 +547,7 @@ func discardPrepared(ctx context.Context, fields []field.Field, taken map[string
 				continue
 			}
 			for _, path := range conversionsOf(mediaRow{Conversions: &text}) {
-				_ = storage.Use(spec.Disk).Delete(ctx, path)
+				_ = lg.Disk(ctx, spec.Disk).Delete(ctx, path)
 			}
 		}
 	}
@@ -556,7 +557,7 @@ func discardPrepared(ctx context.Context, fields []field.Field, taken map[string
 // kind and, for a picture, its size in pixels and its thumbnails. Only a
 // picture is read whole, and only up to maxImageBytes.
 func describeFile(ctx context.Context, diskName string, in mediaInput) (db.Values, error) {
-	disk := storage.Use(diskName)
+	disk := lg.Disk(ctx, diskName)
 	size, err := disk.Size(ctx, in.Path)
 	if err != nil {
 		return nil, fmt.Errorf("admin: media %s: %w", in.Path, err)
@@ -612,10 +613,11 @@ func sniff(ctx context.Context, disk *storage.Disk, path string) ([]byte, error)
 // what the panel shows.
 func removeMediaFiles(ctx context.Context, rows []mediaRow) {
 	for _, row := range rows {
-		disk := storage.Use("")
+		name := ""
 		if row.Disk != nil {
-			disk = storage.Use(*row.Disk)
+			name = *row.Disk
 		}
+		disk := lg.Disk(ctx, name)
 		if n, err := db.Table(mediaTable).WhereEq("path", row.Path).Count(ctx); err != nil || n > 0 {
 			continue
 		}
