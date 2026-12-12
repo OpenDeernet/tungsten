@@ -13,6 +13,7 @@ import (
 
 	"github.com/tungstengo/tungsten/admin"
 	"github.com/tungstengo/tungsten/admin/page"
+	"github.com/tungstengo/tungsten/plugins/health"
 	queuepanel "github.com/tungstengo/tungsten/plugins/queue"
 
 	"app/commands"
@@ -88,7 +89,7 @@ func Options() laravel.Options {
 				c.Tenancy = panel.Tenancy()
 				c.Settings = panel.Settings()
 				c.CanSettings = panel.CanSettings
-				c.Plugins = []admin.Plugin{queuepanel.New()}
+				c.Plugins = []admin.Plugin{queuepanel.New(), health.New()}
 				// A demo: the seeder's local accounts, on the sign-in page.
 				c.DemoAccounts = []admin.DemoAccount{
 					{Label: "Admin: every right", Email: "admin@example.com", Password: "password"},

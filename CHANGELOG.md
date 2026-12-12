@@ -18,6 +18,7 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - A Media field without `.Disk(...)` failed on its first upload (`storage.Use("")` panics). It now uses the `public` disk, as a File field does, and every disk lookup goes through one helper that takes "" as the app's default disk.
 - An app without an authentication guard on its web routes now gets an error naming what to add on its first visit to the sign-in page, not a recovered panic at the first password.
 - Plugins reach the app's own Laravel for Go registrar with `Registry.App()`, for event listeners, scheduled tasks, commands and jobs.
+- The system health plugin (`plugins/health`): the database, cache, disk, queue, scheduler and production settings checked when the page opens, with memory, uptime and the running build.
 - The first official plugin, the queue monitor (`plugins/queue`): the default queue's counts, failed jobs with Retry, jobs per hour, the scheduler's heartbeat and each scheduled task's runs.
 - A bar chart with more columns than room for their labels shows every few, as a line chart does.
 - Uploads no save used are deleted after 24 hours: the panel notes each upload in `admin_uploads` (run `migrate`), marks it when a save puts it in a record, and an hourly scheduled task (`admin:prune-uploads` by hand) deletes the rest, after looking for the path in every File field and the media table. Files uploaded before this are never touched. One user may upload 500 MB a day (`UploadQuotaMB`, `ADMIN_UPLOAD_QUOTA_MB`).

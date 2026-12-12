@@ -6,6 +6,7 @@ ignore ./node_modules
 
 require (
 	github.com/tungstengo/tungsten/admin v0.0.0
+	github.com/tungstengo/tungsten/plugins/health v0.0.0
 	github.com/tungstengo/tungsten/plugins/queue v0.0.0
 	go.laravel.com v0.3.0
 )
@@ -62,3 +63,5 @@ require (
 replace github.com/tungstengo/tungsten/admin => ../admin
 
 replace github.com/tungstengo/tungsten/plugins/queue => ../plugins/queue
+
+replace github.com/tungstengo/tungsten/plugins/health => ../plugins/health
