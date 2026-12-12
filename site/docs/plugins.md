@@ -11,11 +11,13 @@ c.Plugins = []admin.Plugin{blog.New()}
 | Plugin | What it adds |
 | --- | --- |
 | [Queue monitor](https://github.com/tungstengo/tungsten/tree/main/plugins/queue) | Jobs pending, delayed and running; failed jobs with Retry; jobs per hour; the scheduler's heartbeat and each task's runs |
+| [Log viewer](https://github.com/tungstengo/tungsten/tree/main/plugins/logs) | The app's warnings and errors from its server and workers, searchable and filtered by level, kept 14 days |
 | [System health](https://github.com/tungstengo/tungsten/tree/main/plugins/health) | Checks the database, cache, disk, queue, scheduler and production settings; memory, uptime and the running build |
 
 ```shell
 go get github.com/tungstengo/tungsten/plugins/queue
 go get github.com/tungstengo/tungsten/plugins/health
+go get github.com/tungstengo/tungsten/plugins/logs
 ```
 
 ## Writing one

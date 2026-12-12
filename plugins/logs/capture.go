@@ -1,0 +1,157 @@
+package logs
+
+import (
+	"context"
+	"encoding/json"
+	"log/slog"
+	"strings"
+	"sync"
+	"time"
+
+	"go.laravel.com/db"
+)
+
+// entry is one record as the table keeps it.
+type entry struct {
+	level   string
+	message string
+	context map[string]any
+	host    string
+	at      time.Time
+}
+
+func (e entry) values() db.Values {
+	var ctx any
+	if len(e.context) > 0 {
+		if b, err := json.Marshal(e.context); err == nil {
+			ctx = string(b)
+		}
+	}
+	host := any(nil)
+	if e.host != "" {
+		host = e.host
+	}
+	return db.Values{"level": e.level, "message": truncate(e.message, 4000), "context": ctx, "host": host, "logged_at": e.at}
+}
+
+// buffer holds records between flushes, at most size; past it the oldest
+// are dropped and counted.
+type buffer struct {
+	mu      sync.Mutex
+	size    int
+	entries []entry
+	dropped int
+}
+
+func newBuffer(size int) *buffer { return &buffer{size: size} }
+
+func (b *buffer) add(e entry) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if len(b.entries) >= b.size {
+		b.entries = b.entries[1:]
+		b.dropped++
+	}
+	b.entries = append(b.entries, e)
+}
+
+func (b *buffer) take() ([]entry, int) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	out, dropped := b.entries, b.dropped
+	b.entries, b.dropped = nil, 0
+	return out, dropped
+}
+
+// capture is the slog handler that copies records at or above level into
+// the buffer. It never writes anywhere itself, so logging stays as fast
+// as it was and cannot loop through the database.
+type capture struct {
+	level  slog.Level
+	buffer *buffer
+	host   string
+	attrs  []slog.Attr
+	groups []string
+}
+
+func (c *capture) Enabled(_ context.Context, l slog.Level) bool { return l >= c.level }
+
+func (c *capture) Handle(_ context.Context, r slog.Record) error {
+	fields := map[string]any{}
+	prefix := strings.Join(c.groups, ".")
+	// The logger's own fields carry the groups open when they were added.
+	for _, a := range c.attrs {
+		addAttr(fields, "", a)
+	}
+	r.Attrs(func(a slog.Attr) bool {
+		addAttr(fields, prefix, a)
+		return true
+	})
+	at := r.Time
+	if at.IsZero() {
+		at = time.Now()
+	}
+	c.buffer.add(entry{level: r.Level.String(), message: r.Message, context: fields, host: c.host, at: at.UTC()})
+	return nil
+}
+
+func (c *capture) WithAttrs(attrs []slog.Attr) slog.Handler {
+	next := *c
+	prefix := strings.Join(c.groups, ".")
+	for _, a := range attrs {
+		next.attrs = append(append([]slog.Attr{}, next.attrs...), slog.Attr{Key: join(prefix, a.Key), Value: a.Value})
+	}
+	return &next
+}
+
+func (c *capture) WithGroup(name string) slog.Handler {
+	if name == "" {
+		return c
+	}
+	next := *c
+	next.groups = append(append([]string{}, c.groups...), name)
+	return &next
+}
+
+// addAttr flattens groups into dotted keys: {"request": {"id": 1}} is
+// "request.id": 1.
+func addAttr(into map[string]any, prefix string, a slog.Attr) {
+	v := a.Value.Resolve()
+	key := join(prefix, a.Key)
+	if v.Kind() == slog.KindGroup {
+		for _, g := range v.Group() {
+			addAttr(into, key, g)
+		}
+		return
+	}
+	if a.Key == "" {
+		return
+	}
+	switch v.Kind() {
+	case slog.KindAny:
+		if err, ok := v.Any().(error); ok {
+			into[key] = err.Error()
+			return
+		}
+		into[key] = v.String()
+	default:
+		into[key] = v.Any()
+	}
+}
+
+func join(prefix, key string) string {
+	if prefix == "" {
+		return key
+	}
+	if key == "" {
+		return prefix
+	}
+	return prefix + "." + key
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return strings.ToValidUTF8(s[:n], "") + "…"
+}

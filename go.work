@@ -6,5 +6,6 @@ use (
 	./examples/gallery
 	./examples/shop
 	./plugins/health
+	./plugins/logs
 	./plugins/queue
 )

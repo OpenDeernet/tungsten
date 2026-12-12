@@ -18,6 +18,7 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - A Media field without `.Disk(...)` failed on its first upload (`storage.Use("")` panics). It now uses the `public` disk, as a File field does, and every disk lookup goes through one helper that takes "" as the app's default disk.
 - An app without an authentication guard on its web routes now gets an error naming what to add on its first visit to the sign-in page, not a recovered panic at the first password.
 - Plugins reach the app's own Laravel for Go registrar with `Registry.App()`, for event listeners, scheduled tasks, commands and jobs.
+- The log viewer plugin (`plugins/logs`): the app's warnings and errors from its server and workers, through Laravel for Go's log handler hook, buffered and written by a tick, searchable and filtered by level, kept 14 days.
 - The system health plugin (`plugins/health`): the database, cache, disk, queue, scheduler and production settings checked when the page opens, with memory, uptime and the running build.
 - The first official plugin, the queue monitor (`plugins/queue`): the default queue's counts, failed jobs with Retry, jobs per hour, the scheduler's heartbeat and each scheduled task's runs.
 - A bar chart with more columns than room for their labels shows every few, as a line chart does.
