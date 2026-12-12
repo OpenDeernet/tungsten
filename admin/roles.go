@@ -212,6 +212,18 @@ func limitedRole(ctx context.Context) bool {
 	return ok && !g.super
 }
 
+// Super allows the super role when roles are on, and everyone the panel
+// lets in when they are off: the rule the panel applies to a page without
+// Can, for a plugin's page or endpoint that should keep it.
+//
+//	page.New("backups", "Backups").Can(admin.Super)
+func Super(r *web.Request) error {
+	if !limitedRole(r) {
+		return nil
+	}
+	return auth.Deny("Only the super role may open this.")
+}
+
 func superOnly(r *web.Request) error {
 	if g, ok := r.Context().Value(grantsKey{}).(*grants); ok && g.super {
 		return nil

@@ -6,6 +6,7 @@ ignore ./node_modules
 
 require (
 	github.com/tungstengo/tungsten/admin v0.0.0
+	github.com/tungstengo/tungsten/plugins/backup v0.0.0
 	github.com/tungstengo/tungsten/plugins/health v0.0.0
 	github.com/tungstengo/tungsten/plugins/logs v0.0.0
 	github.com/tungstengo/tungsten/plugins/queue v0.0.0
@@ -66,5 +67,7 @@ replace github.com/tungstengo/tungsten/admin => ../admin
 replace github.com/tungstengo/tungsten/plugins/queue => ../plugins/queue
 
 replace github.com/tungstengo/tungsten/plugins/health => ../plugins/health
+
+replace github.com/tungstengo/tungsten/plugins/backup => ../plugins/backup
 
 replace github.com/tungstengo/tungsten/plugins/logs => ../plugins/logs

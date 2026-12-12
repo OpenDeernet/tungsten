@@ -1,0 +1,36 @@
+# Database backups for the Tungsten admin panel
+
+An official [Tungsten](https://tungstengo.com) plugin: a copy of the database on a disk, made every day and on demand, the last few kept, listed in the panel to download.
+
+```sh
+go get github.com/tungstengo/tungsten/plugins/backup
+```
+
+```go
+c.Plugins = []admin.Plugin{backup.New()}
+```
+
+- **SQLite** is copied with `VACUUM INTO`: a consistent copy while the app keeps writing, nothing to install.
+- **PostgreSQL** uses `pg_dump --format=custom`, **MySQL** `mysqldump --single-transaction`: the database's client tools must be on the server's `PATH`. Without them the backup fails and says which is missing.
+- Each backup is gzipped onto the disk as `backups/2026-12-13-030000.sqlite.gz` (`.pgdump.gz`, `.sql.gz`).
+- Every day at 03:00 UTC through Laravel's scheduler (which must run), from the page's **Back up now**, or from `go run . backup:run`. After each one, backups past the last 7 are deleted.
+
+## Options
+
+```go
+backup.New().
+    Disk("s3").      // a disk off the server survives it; local by default
+    At("01:30").     // the daily backup's time, UTC; "" for none
+    Keep(14).        // how many to keep
+    Can(func(r *web.Request) error { ... })
+```
+
+A backup is the whole database, password hashes included. By default (`admin.Super`) only the super role may make, list and download backups when roles are on; without roles, everyone the panel lets in may. Downloads go through the panel's sign-in and answer only for a name the listing gives.
+
+## Restoring
+
+Left to you, on purpose: a button that overwrites the database is one click from a disaster. Download a backup, stop the app, then:
+
+- SQLite: `gunzip` it and put it in place of the database file.
+- PostgreSQL: `gunzip` it, then `pg_restore --clean --no-owner -d <url> backup.pgdump`.
+- MySQL: `gunzip` it, then `mysql <database> < backup.sql`.

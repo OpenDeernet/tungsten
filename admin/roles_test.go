@@ -154,3 +154,20 @@ func TestRolesCoverThePanelsOwnPages(t *testing.T) {
 	client.GetJSON("/admin/api/pages/tools").AssertOK()
 	client.GetJSON("/admin/api/widgets").AssertJSONCount("widgets", 3)
 }
+
+// Super lets in the super role with roles on, and anyone without them.
+func TestSuper(t *testing.T) {
+	client := newAuthApp(t, withRoles, func(c *admin.Config) {
+		c.Pages = []page.Page{page.New("vault", "Vault").Can(admin.Super).Blocks(page.Markdown("x"))}
+	})
+	signIn(t, client, "user@example.com") // an editor
+	client.GetJSON("/admin/api/pages/vault").AssertForbidden()
+	signIn(t, client, "admin@example.com") // the super role
+	client.GetJSON("/admin/api/pages/vault").AssertOK()
+
+	open := newAuthApp(t, func(c *admin.Config) {
+		c.Pages = []page.Page{page.New("vault", "Vault").Can(admin.Super).Blocks(page.Markdown("x"))}
+	})
+	signIn(t, open, "admin@example.com")
+	open.GetJSON("/admin/api/pages/vault").AssertOK()
+}

@@ -5,6 +5,7 @@ use (
 	./demo-app
 	./examples/gallery
 	./examples/shop
+	./plugins/backup
 	./plugins/health
 	./plugins/logs
 	./plugins/queue

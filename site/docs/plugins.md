@@ -11,11 +11,13 @@ c.Plugins = []admin.Plugin{blog.New()}
 | Plugin | What it adds |
 | --- | --- |
 | [Queue monitor](https://github.com/tungstengo/tungsten/tree/main/plugins/queue) | Jobs pending, delayed and running; failed jobs with Retry; jobs per hour; the scheduler's heartbeat and each task's runs |
+| [Backups](https://github.com/tungstengo/tungsten/tree/main/plugins/backup) | The database copied every day and on demand (SQLite with VACUUM INTO, PostgreSQL and MySQL with their dump tools), the last few kept, to download |
 | [Log viewer](https://github.com/tungstengo/tungsten/tree/main/plugins/logs) | The app's warnings and errors from its server and workers, searchable and filtered by level, kept 14 days |
 | [System health](https://github.com/tungstengo/tungsten/tree/main/plugins/health) | Checks the database, cache, disk, queue, scheduler and production settings; memory, uptime and the running build |
 
 ```shell
 go get github.com/tungstengo/tungsten/plugins/queue
+go get github.com/tungstengo/tungsten/plugins/backup
 go get github.com/tungstengo/tungsten/plugins/health
 go get github.com/tungstengo/tungsten/plugins/logs
 ```
@@ -56,6 +58,8 @@ func (*Plugin) Register(r *admin.Registry) error {
 | `Script(file)` | One of its Assets loaded as a script, for [custom components](../custom-components/) |
 | `Themes(...)` | Themes whose stylesheets are files of its Assets |
 | `App()` | The app's own Laravel for Go registrar, for event listeners, scheduled tasks, commands and jobs; name them after the plugin |
+
+A plugin's page or endpoint that should be the super role's, as a page without `Can` is, uses `admin.Super` as its rule.
 
 ## Rules
 
