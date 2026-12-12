@@ -12,6 +12,8 @@ import (
 	"go.laravel.com/auth"
 	"go.laravel.com/rate"
 	"go.laravel.com/web"
+
+	"github.com/tungstengo/tungsten/admin/internal/lg"
 )
 
 // UserInfo describes the signed-in user for the panel's header.
@@ -126,6 +128,11 @@ func (p *Panel) guestPage(r *web.Request) *web.Response {
 }
 
 func (p *Panel) loginPage(r *web.Request) *web.Response {
+	// Without a guard no one could sign in: say what to add, on the first
+	// visit, rather than fail at the first password.
+	if !lg.HasAuth(r) {
+		return web.Fail(lg.ErrNoAuth)
+	}
 	if need, err := p.needsCode(r); err == nil && need {
 		p.holdForCode(r)
 		return p.page(r, false)
@@ -137,14 +144,10 @@ func (p *Panel) loginPage(r *web.Request) *web.Response {
 }
 
 // login answers POST {path}/api/login with {"email", "password", "remember"}.
-func (p *Panel) login(r *web.Request) (resp *web.Response) {
-	// auth.Attempt panics when the app has no authentication guard...
-	defer func() {
-		if recover() != nil {
-			resp = web.Fail(errors.New("admin: login needs auth.Session middleware in bootstrap/app.go"))
-		}
-	}()
-
+func (p *Panel) login(r *web.Request) *web.Response {
+	if !lg.HasAuth(r) {
+		return web.Fail(lg.ErrNoAuth)
+	}
 	body, bad := readBody(r)
 	if bad != nil {
 		return bad

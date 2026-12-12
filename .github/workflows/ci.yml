@@ -40,6 +40,13 @@ jobs:
         run: go vet $MODULES
       - name: go test
         run: go test -race $MODULES
+      - name: admin test coverage stays at 80% or more
+        working-directory: admin
+        run: |
+          go test -coverprofile=cover.out . >/dev/null
+          total="$(go tool cover -func=cover.out | awk '/^total:/ {sub("%", "", $3); print $3}')"
+          echo "admin coverage: ${total}%"
+          awk -v t="$total" 'BEGIN { exit (t < 80) }' || { echo "Coverage fell below 80%."; exit 1; }
       - name: Fuzz the list parameters (30 s)
         working-directory: admin
         run: go test -run '^$' -fuzz FuzzListParameters -fuzztime 30s .
@@ -63,6 +70,9 @@ jobs:
           cache: npm
           cache-dependency-path: admin/ui/package-lock.json
       - run: npm ci
+        working-directory: admin/ui
+      - name: npm audit (what ships in the panel)
+        run: npm audit --omit=dev --audit-level=high
         working-directory: admin/ui
       - run: npm test
         working-directory: admin/ui

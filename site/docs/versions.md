@@ -1,0 +1,34 @@
+# Versions and limits
+
+What a release promises, what it does not yet, and the limits worth knowing before you build on the panel.
+
+## Versions
+
+Each part of the repository is a Go module with tags of its own: the panel is `github.com/tungstengo/tungsten/admin` (tags `admin/v…`), each official plugin is `github.com/tungstengo/tungsten/plugins/<name>` (tags `plugins/<name>/v…`).
+
+- **Semantic versioning.** Until 0.1 the releases are alphas (`v0.1.0-alpha.N`): an alpha may change the public API, and every such change is in the [changelog](https://github.com/tungstengo/tungsten/blob/main/CHANGELOG.md) under **Changed**, with what to write instead. From 0.1 on, a patch release (0.1.x) never breaks your code; before 1.0 a minor release (0.2) may, and lists how.
+- **Migrations are forward-only.** A released migration is never renamed or edited, so an upgrade only adds tables or columns: run `migrate` after updating.
+- **Plugins.** The `Plugin` interface is two methods and stays so; what a plugin may do grows as new `Registry` methods, which never break a plugin already written. A plugin's `go.mod` names the panel release it needs.
+- **Releases.** An alpha comes out when fixes or features land, about weekly until 0.1. Each has notes on GitHub and a line in the changelog.
+
+## Laravel for Go
+
+The panel is built on [Laravel for Go](https://laravel.com/go), which is itself in beta. Each panel release names the Laravel for Go version it is tested with (today v0.3.0) and is tested against it on SQLite, PostgreSQL and MySQL. When Laravel for Go changes an API, a panel release follows; the parts of the panel most likely to feel such a change (model and table mapping, SQL for each database) sit in one internal package, so the fix is made once.
+
+## The road to 0.1
+
+0.1 is planned for late January 2027. It comes when:
+
+- the public API has had no breaking change for two alphas in a row,
+- no security issue is open,
+- every feature has its page in these docs and an upgrade note for each change since the first alpha,
+- the official plugins build against it.
+
+## Known limits
+
+- **Ready-made widgets read the whole table.** `widget.CountStat` and `widget.PerDay` count rows inside the current tenant, but not through a resource's `Query`: trashed rows and rows `Query` hides are counted. Give them `VisibleTo` for people who may see the whole table ([Dashboard](../dashboard/)).
+- **Row visibility belongs in `Query`.** A `Can` that refuses to view one record does not take it out of a list; `Query` does ([Security](../security/)).
+- **Plugins run inside your app.** A plugin has the app's own rights, as a Go package does. Install the ones you trust.
+- **An account's sign-in limit can be filled by anyone.** Thirty wrong passwords an hour for one account, from any address, keep its owner out for up to an hour. Two-factor sign-in is the stronger answer ([Security](../security/)).
+- **One maintainer so far.** The project is young; issues, discussions and pull requests are welcome ([CONTRIBUTING.md](https://github.com/tungstengo/tungsten/blob/main/CONTRIBUTING.md)).
+- **The history starts on 11 December 2026.** Earlier work was folded into the first commit when the history was cleaned of files that did not belong in it.
