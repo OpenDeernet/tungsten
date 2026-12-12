@@ -164,7 +164,11 @@ func TestSuper(t *testing.T) {
 	client.GetJSON("/admin/api/pages/vault").AssertForbidden()
 	signIn(t, client, "admin@example.com") // the super role
 	client.GetJSON("/admin/api/pages/vault").AssertOK()
+}
 
+// Without roles, admin.Super lets in everyone the panel does. (Its own test:
+// two apps in one test would wait on each other's database transaction.)
+func TestSuperWithoutRoles(t *testing.T) {
 	open := newAuthApp(t, func(c *admin.Config) {
 		c.Pages = []page.Page{page.New("vault", "Vault").Can(admin.Super).Blocks(page.Markdown("x"))}
 	})

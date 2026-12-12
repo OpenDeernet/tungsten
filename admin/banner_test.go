@@ -26,8 +26,7 @@ func (n noticePlugin) Register(r *admin.Registry) error {
 	return nil
 }
 
-// A plugin's banner reaches the schema while it says so; a Post that is not
-// a path on this site is dropped.
+// A plugin's banner reaches the schema while it says so.
 func TestBanners(t *testing.T) {
 	client := newAuthApp(t, func(c *admin.Config) { c.Plugins = []admin.Plugin{noticePlugin{post: "/admin/plugins/notice/stop"}} })
 	signIn(t, client, "admin@example.com")
@@ -35,7 +34,10 @@ func TestBanners(t *testing.T) {
 	client.GetJSON("/admin/api/schema?banner=1").AssertOK().
 		AssertJSONPath("banners.0.text", "You are signed in as Ada.").
 		AssertJSONPath("banners.0.post", "/admin/plugins/notice/stop")
+}
 
+// A banner's Post that is not a path on this site is dropped.
+func TestBannerPostStaysOnSite(t *testing.T) {
 	evil := newAuthApp(t, func(c *admin.Config) { c.Plugins = []admin.Plugin{noticePlugin{post: "//evil.example/x"}} })
 	signIn(t, evil, "admin@example.com")
 	evil.GetJSON("/admin/api/schema?banner=1").AssertOK().AssertJSONMissing("banners.0.post")
