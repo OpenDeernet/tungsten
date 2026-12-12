@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"go.laravel.com/db"
 	"go.laravel.com/web"
@@ -167,7 +168,7 @@ func (p *Panel) runAction(r *web.Request) *web.Response {
 	for _, k := range keys {
 		p.logActivity(r, res, k, p.titleFor(r, res, k), found.Spec().Name, logged)
 	}
-	return web.JSON(map[string]any{"message": result.Message, "count": len(ids)})
+	return web.JSON(map[string]any{"message": result.Message, "count": len(ids), "redirect": sitePath(result.Redirect)})
 }
 
 // runHeaderAction runs an action on the resource as a whole: no records,
@@ -202,7 +203,7 @@ func (p *Panel) runHeaderAction(r *web.Request, res Resource, found action.Actio
 		return web.Fail(err)
 	}
 	p.logActivity(r, res, "", "", found.Spec().Name, logged)
-	return web.JSON(map[string]any{"message": result.Message, "count": 0})
+	return web.JSON(map[string]any{"message": result.Message, "count": 0, "redirect": sitePath(result.Redirect)})
 }
 
 var builtinActivity = map[string]string{deleteAction: activityDeleted, restoreAction: activityRestore, forceAction: activityForce}
@@ -269,4 +270,13 @@ func (p *Panel) checkActions() error {
 		}
 	}
 	return nil
+}
+
+// sitePath is p when it is a path on this site, else "": an action's
+// redirect may not send the browser to another site.
+func sitePath(p string) string {
+	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.HasPrefix(p, "/\\") || strings.ContainsAny(p, "\r\n") {
+		return ""
+	}
+	return p
 }

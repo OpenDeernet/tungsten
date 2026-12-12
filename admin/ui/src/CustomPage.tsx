@@ -130,6 +130,10 @@ function FormBlock({ path, slug, block, notify }: { path: string; slug: string; 
         mutationFn: (values: Values) => runPageForm(path, slug, block.name!, values),
         onSuccess: async (res) => {
             setAsking(null);
+            if (res.redirect) {
+                window.location.assign(res.redirect);
+                return;
+            }
             notify(res.message || t.pageDone);
             // The page's tables and numbers may have changed.
             await queries.invalidateQueries({ queryKey: ['page', slug] });

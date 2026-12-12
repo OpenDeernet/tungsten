@@ -1,0 +1,43 @@
+# Impersonation for the Tungsten admin panel
+
+An official [Tungsten](https://tungstengo.com) plugin: "Sign in as" on your users, to see the app as one of them when they report a problem, and one click back to your own account.
+
+```sh
+go get github.com/tungstengo/tungsten/plugins/impersonate
+```
+
+Build it once for your user model, add it to the panel, and give your users resource its row action:
+
+```go
+var Impersonate = impersonate.New[models.User]()
+
+c.Plugins = []admin.Plugin{Impersonate}
+
+func (Users) Actions() []action.Action { return []action.Action{Impersonate.Action()} }
+```
+
+- **Sign in as** asks first, then signs you in as that user and sends the browser to `/` (`Then("/admin")` for users who may use the panel).
+- While it lasts the panel shows a banner, "You are signed in as Ada.", with **Back to my account**. The way back is `POST /impersonate/stop`, an app route behind the web group's CSRF check, so it works for users the panel does not let in. Your own layout can offer it too:
+
+  ```html
+  {{if impersonating}}
+  <form method="post" action="/impersonate/stop">{{csrfField}}<button>Back to my account</button></form>
+  {{end}}
+  ```
+
+  with `impersonating` a template function that calls `impersonate.Active(r)`.
+- You cannot sign in as yourself, or as someone else while you already are someone else.
+- Each start and return is logged at warning level with both users' IDs (`impersonation started by=1 as=7`), so the [log viewer](../logs) keeps them.
+- If you showed a two-factor code to reach the panel, the impersonated session counts as having shown one, and so does your return.
+
+## Who may
+
+By default (`admin.Super`) only the super role may start one when roles are on; without roles, everyone the panel lets in may. Narrow it with `Allow`, which also sees the target. Keep admins from being impersonated:
+
+```go
+impersonate.New[models.User]().Allow(func(r *web.Request, target *models.User) error {
+    return auth.Allow(models.CurrentUser(r).IsAdmin && !target.IsAdmin)
+})
+```
+
+The banner names a user by their `Name` or `Email` field; `Label(func(*models.User) string)` changes that.

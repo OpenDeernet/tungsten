@@ -14,12 +14,14 @@ c.Plugins = []admin.Plugin{blog.New()}
 | [Backups](https://github.com/tungstengo/tungsten/tree/main/plugins/backup) | The database copied every day and on demand (SQLite with VACUUM INTO, PostgreSQL and MySQL with their dump tools), the last few kept, to download |
 | [Log viewer](https://github.com/tungstengo/tungsten/tree/main/plugins/logs) | The app's warnings and errors from its server and workers, searchable and filtered by level, kept 14 days |
 | [System health](https://github.com/tungstengo/tungsten/tree/main/plugins/health) | Checks the database, cache, disk, queue, scheduler and production settings; memory, uptime and the running build |
+| [Impersonation](https://github.com/tungstengo/tungsten/tree/main/plugins/impersonate) | "Sign in as" on your users, to see the app as one of them; a banner with the way back; each start and return logged |
 
 ```shell
 go get github.com/tungstengo/tungsten/plugins/queue
 go get github.com/tungstengo/tungsten/plugins/backup
 go get github.com/tungstengo/tungsten/plugins/health
 go get github.com/tungstengo/tungsten/plugins/logs
+go get github.com/tungstengo/tungsten/plugins/impersonate
 ```
 
 ## Writing one
@@ -57,6 +59,8 @@ func (*Plugin) Register(r *admin.Registry) error {
 | `Assets(fs.FS)` | Files served at `{path}/plugins/{name}/assets/` |
 | `Script(file)` | One of its Assets loaded as a script, for [custom components](../custom-components/) |
 | `Themes(...)` | Themes whose stylesheets are files of its Assets |
+| `Banner(func(*web.Request) *admin.Banner)` | A line above every panel page while it returns one, with an optional button that POSTs to a path on this site |
+| `Path()` | The panel's path, such as `/admin`, for links the plugin builds |
 | `App()` | The app's own Laravel for Go registrar, for event listeners, scheduled tasks, commands and jobs; name them after the plugin |
 
 A plugin's page or endpoint that should be the super role's, as a page without `Can` is, uses `admin.Super` as its rule.

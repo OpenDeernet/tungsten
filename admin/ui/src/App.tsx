@@ -10,7 +10,7 @@ import { AppearancePage } from './AppearancePage';
 import { DashboardsPage } from './DashboardsPage';
 import { forgetMissingTheme } from './theme';
 import { setContentLocales } from './contentLocale';
-import { ApiError, fetchDashboard, fetchSchema, switchTenant, type PageSpec, type ResourceSchema, type Tenant } from './api';
+import { ApiError, fetchDashboard, fetchSchema, pressBanner, switchTenant, type Banner, type PageSpec, type ResourceSchema, type Tenant } from './api';
 import { CustomPage } from './CustomPage';
 import { CommandPalette, usePaletteHotkey } from './CommandPalette';
 import { ShortcutsDialog, useShortcuts } from './Shortcuts';
@@ -201,6 +201,7 @@ export function App({ path, brand }: { path: string; brand: string }) {
 
             <main className="adm-main flex min-w-0 flex-1 flex-col overflow-hidden">
                 <MobileMenu brand={schema.data?.brand ?? brand} resources={resources} current={current} path={path} navigate={navigate} bell={!!schema.data?.notifications} profile={!!schema.data?.profile} security={!!schema.data?.two_factor} settings={!!schema.data?.settings} roles={!!schema.data?.roles} pages={pages} page={url.pathname} />
+                {schema.data?.banners?.map((b, i) => <BannerBar key={i} banner={b} notify={notify} />)}
                 {schema.isPending && <Centered><LoaderCircle className="size-5 animate-spin text-ink-faint" /></Centered>}
                 {schema.isError && <ErrorState error={schema.error} onRetry={() => schema.refetch()} />}
                 {schema.isSuccess && customPage && pages.some((p) => p.slug === pageSlug) && <CustomPage key={pageSlug} path={path} slug={pageSlug!} notify={notify} />}
@@ -357,6 +358,35 @@ function TenantPicker({ path, tenant, tenants, compact }: { path: string; tenant
                 </select>
                 {tenants.length > 1 && <ChevronsUpDown className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-ink-faint" />}
             </div>
+        </div>
+    );
+}
+
+// BannerBar is a plugin's line above the page, such as "You are signed in
+// as Ada", with its button when it has one.
+function BannerBar({ banner, notify }: { banner: Banner; notify: (message: string) => void }) {
+    const [busy, setBusy] = useState(false);
+    const press = async () => {
+        if (!banner.post) return;
+        setBusy(true);
+        try {
+            const res = await pressBanner(banner.post);
+            if (res.redirect) window.location.assign(res.redirect);
+            else window.location.reload();
+        } catch (err) {
+            setBusy(false);
+            notify(err instanceof Error ? err.message : String(err));
+        }
+    };
+    return (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-warning/40 bg-warning-soft px-4 py-2 text-sm text-ink sm:px-6">
+            <span>{banner.text}</span>
+            {banner.button && banner.post && (
+                <button type="button" onClick={press} disabled={busy} className="inline-flex h-8 items-center gap-2 rounded-md border border-line-strong bg-surface px-3 text-sm font-medium text-ink hover:bg-surface-sunken disabled:opacity-60">
+                    {busy && <LoaderCircle className="size-4 animate-spin" />}
+                    {banner.button}
+                </button>
+            )}
         </div>
     );
 }

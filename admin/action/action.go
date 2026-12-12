@@ -61,11 +61,21 @@ type Result struct {
 	// Message is shown when the action succeeds, such as "3 companies
 	// published".
 	Message string
+	// Redirect, a path on this site ("/" or "/orders/7"), is where the
+	// browser goes when the action succeeds, as a full page load. Anything
+	// else (another site, "//host") is ignored.
+	Redirect string
 }
 
 // Message is a Result with a message, formatted like fmt.Sprintf.
 func Message(format string, args ...any) Result {
 	return Result{Message: fmt.Sprintf(format, args...)}
+}
+
+// Redirect is a Result that sends the browser to path, a path on this
+// site, when the action succeeds.
+func Redirect(path string) Result {
+	return Result{Redirect: path}
 }
 
 // Action is one action. Build it with Bulk, Row or Header.

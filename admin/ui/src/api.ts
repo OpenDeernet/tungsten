@@ -155,7 +155,14 @@ export interface RecordData {
     urls: Record<string, string>;
 }
 
+export interface Banner {
+    text: string;
+    button?: string;
+    post?: string;
+}
+
 export interface Schema {
+    banners?: Banner[];
     brand: string;
     path: string;
     resources: ResourceSchema[];
@@ -237,7 +244,10 @@ export interface BlockData {
 export const fetchPage = (path: string, slug: string) =>
     get<{ page: PageSpec; blocks: BlockData[] }>(`${path}/api/pages/${encodeURIComponent(slug)}`);
 export const runPageForm = (path: string, slug: string, form: string, values: Record<string, unknown>) =>
-    request<{ message: string }>('POST', `${path}/api/pages/${encodeURIComponent(slug)}/forms/${encodeURIComponent(form)}`, values);
+    request<{ message: string; redirect?: string }>('POST', `${path}/api/pages/${encodeURIComponent(slug)}/forms/${encodeURIComponent(form)}`, values);
+
+// pressBanner POSTs a banner's button; its answer may name where to go.
+export const pressBanner = (url: string) => request<{ redirect?: string }>('POST', url, {});
 
 export interface ActivityEntry {
     id: number;
@@ -545,7 +555,7 @@ export function logout(path: string): Promise<{ redirect: string }> {
     return request('POST', `${path}/api/logout`);
 }
 
-export function runAction(path: string, slug: string, action: string, ids: Row['id'][], values?: Record<string, unknown>): Promise<{ message: string; count: number }> {
+export function runAction(path: string, slug: string, action: string, ids: Row['id'][], values?: Record<string, unknown>): Promise<{ message: string; count: number; redirect?: string }> {
     return request('POST', `${recordURL(path, slug)}/actions/${encodeURIComponent(action)}`, values ? { ids, values } : { ids });
 }
 

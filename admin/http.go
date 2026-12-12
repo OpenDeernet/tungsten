@@ -162,6 +162,8 @@ type schemaResponse struct {
 	Roles bool `json:"roles,omitempty"`
 	// Pages are the app's own pages this user may open.
 	Pages []page.Spec `json:"pages"`
+	// Banners are the plugins' lines above every page, for this request.
+	Banners []Banner `json:"banners,omitempty"`
 	// Locales are the content languages of Translatable fields.
 	Locales []string `json:"locales,omitempty"`
 	// Dashboards is whether users may build their own dashboards.
@@ -256,6 +258,12 @@ func (p *Panel) schemaFor(r *web.Request) schemaResponse {
 		})
 		if out.Resources[len(out.Resources)-1].Filters == nil {
 			out.Resources[len(out.Resources)-1].Filters = []filter.Spec{}
+		}
+	}
+	for _, show := range p.banners {
+		if b := show(r); b != nil {
+			b.Post = sitePath(b.Post)
+			out.Banners = append(out.Banners, *b)
 		}
 	}
 	return out

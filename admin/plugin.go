@@ -48,6 +48,25 @@ type Registry struct {
 	app    *laravel.Registrar
 }
 
+// Banner is a line above every panel page, for a state the user should not
+// miss: "You are signed in as Ada". With Button and Post it has a button
+// that POSTs to Post, a path on this site, and then follows the answer's
+// "redirect" or reloads the page.
+type Banner struct {
+	Text   string `json:"text"`
+	Button string `json:"button,omitempty"`
+	Post   string `json:"post,omitempty"`
+}
+
+// Banner adds a banner: show is asked on each page load and returns nil
+// for no banner.
+func (r *Registry) Banner(show func(*web.Request) *Banner) {
+	r.panel.banners = append(r.panel.banners, show)
+}
+
+// Path is the panel's path, such as "/admin", for links a plugin builds.
+func (r *Registry) Path() string { return r.panel.cfg.Path }
+
 // App is the app's own Laravel for Go registrar, for what a plugin brings
 // beyond the panel: event listeners, scheduled tasks, console commands,
 // queued jobs, a log handler. Name what it adds after the plugin
@@ -148,6 +167,7 @@ func (p *Panel) registerPlugins(app *laravel.Registrar) error {
 	p.owners = map[string][]string{}
 	p.pluginAssets = map[string]fs.FS{}
 	p.pluginMigrations, p.pluginRoutes, p.pluginScripts, p.pluginThemes = nil, nil, nil, nil
+	p.banners = nil
 	for _, res := range p.cfg.Resources {
 		p.owners["resource "+res.Meta().Slug] = append(p.owners["resource "+res.Meta().Slug], "the app")
 	}

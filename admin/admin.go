@@ -172,6 +172,7 @@ type Panel struct {
 	pluginAssetSets  map[string]map[string]*asset
 	pluginScripts    []pluginScript
 	pluginThemes     []pluginTheme
+	banners          []func(*web.Request) *Banner
 	assets           map[string]*asset
 }
 

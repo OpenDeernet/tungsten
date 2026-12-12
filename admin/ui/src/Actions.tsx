@@ -36,6 +36,11 @@ export function useActionRunner(
             await queries.invalidateQueries({ queryKey: ['dashboard'] });
             await queries.invalidateQueries({ queryKey: ['view', resource.slug] });
             await queries.invalidateQueries({ queryKey: ['activity'] });
+            // An action may send the browser elsewhere, such as an app page.
+            if (res.redirect) {
+                window.location.assign(res.redirect);
+                return;
+            }
             notify(res.message || doneMessage(p.action.name, res.count, !!resource.soft_deletes));
             onDone();
             onRan?.(p.action);

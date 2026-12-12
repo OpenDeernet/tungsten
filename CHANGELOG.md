@@ -19,6 +19,8 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - An app without an authentication guard on its web routes now gets an error naming what to add on its first visit to the sign-in page, not a recovered panic at the first password.
 - Plugins reach the app's own Laravel for Go registrar with `Registry.App()`, for event listeners, scheduled tasks, commands and jobs.
 - `admin.Super`: the rule a page without `Can` follows (the super role with roles on, everyone the panel lets in without), for plugins' pages and endpoints.
+- The impersonation plugin (`plugins/impersonate`): a "Sign in as" row action for the app's users resource, a banner with "Back to my account" while it lasts, no nesting, oneself refused, each start and return logged at warning level; the super role's by default, narrowed with `Allow`.
+- `action.Redirect` sends the browser to a path on this site after an action or a page form; `Registry.Banner` and `Registry.Path` for plugins; `admin.PassedTwoFactor` for code that signs a user in on another proof.
 - The backups plugin (`plugins/backup`): the database copied every day and on demand (SQLite with VACUUM INTO, PostgreSQL and MySQL with their dump tools), gzipped onto a disk, the last 7 kept, listed to download; the super role's by default.
 - The log viewer plugin (`plugins/logs`): the app's warnings and errors from its server and workers, through Laravel for Go's log handler hook, buffered and written by a tick, searchable and filtered by level, kept 14 days.
 - The system health plugin (`plugins/health`): the database, cache, disk, queue, scheduler and production settings checked when the page opens, with memory, uptime and the running build.

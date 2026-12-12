@@ -112,6 +112,16 @@ const passedKey = "admin.two_factor_passed"
 
 // needsCode reports whether the signed-in user has two-factor on but this
 // session never showed a code: they signed in some other way.
+// PassedTwoFactor counts the session's current user as having shown a
+// code, for code that signs someone in on another proof: an impersonation
+// started by a user who showed theirs, or the return to that user. Never
+// call it after a password alone, which is what the code step is for.
+func PassedTwoFactor(r *web.Request) {
+	if id := auth.ID(r); id != "" && r.HasSession() {
+		r.Session().Put(passedKey, id)
+	}
+}
+
 func (p *Panel) needsCode(r *web.Request) (bool, error) {
 	id := auth.ID(r)
 	if p.cfg.TwoFactor == nil || id == "" || !r.HasSession() {

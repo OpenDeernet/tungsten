@@ -7,6 +7,7 @@ use (
 	./examples/shop
 	./plugins/backup
 	./plugins/health
+	./plugins/impersonate
 	./plugins/logs
 	./plugins/queue
 )
