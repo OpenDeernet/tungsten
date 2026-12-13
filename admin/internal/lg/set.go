@@ -18,11 +18,11 @@ func Set(model any, column string, value any) error {
 	}
 	v = v.Elem()
 
-	i, ok := fieldIndex(v.Type())[column]
+	path, ok := fieldIndex(v.Type())[column]
 	if !ok {
 		return fmt.Errorf("model %s has no field for column %q", v.Type().Name(), column)
 	}
-	return assign(v.Field(i), value)
+	return assign(v.FieldByIndex(path), value)
 }
 
 func assign(dst reflect.Value, value any) error {
@@ -135,12 +135,12 @@ func ParseKey(t reflect.Type, raw string) (any, error) {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	i, ok := fieldIndex(t)["id"]
+	path, ok := fieldIndex(t)["id"]
 	if !ok {
 		return nil, fmt.Errorf("model %s has no id field", t.Name())
 	}
 
-	key := reflect.New(t.Field(i).Type).Elem()
+	key := reflect.New(t.FieldByIndex(path).Type).Elem()
 	switch key.Kind() {
 	case reflect.String:
 		return raw, nil

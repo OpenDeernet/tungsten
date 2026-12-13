@@ -3,7 +3,9 @@
 package lg
 
 import (
+	"maps"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"unicode"
@@ -22,13 +24,21 @@ func Values(model any, columns []string) map[string]any {
 	index := fieldIndex(v.Type())
 	out := make(map[string]any, len(columns))
 	for _, c := range columns {
-		i, ok := index[c]
+		path, ok := index[c]
 		if !ok {
 			continue
 		}
-		out[c] = plain(v.Field(i))
+		out[c] = plain(v.FieldByIndex(path))
 	}
 	return out
+}
+
+// Columns are the model type's columns, sorted.
+func Columns(t reflect.Type) []string {
+	for t.Kind() == reflect.Pointer {
+		t = t.Elem()
+	}
+	return slices.Sorted(maps.Keys(fieldIndex(t)))
 }
 
 // HasColumn reports whether the model type T has a field for column.
@@ -40,31 +50,52 @@ func HasColumn(t reflect.Type, column string) bool {
 	return ok
 }
 
-var indexes sync.Map // reflect.Type → map[string]int
+var indexes sync.Map // reflect.Type → map[string][]int
 
-func fieldIndex(t reflect.Type) map[string]int {
+// fieldIndex maps each column of a model type to its field's index path,
+// as Laravel for Go maps them: a db tag names the column, otherwise the
+// field name in snake case; db:"-" and model-tagged fields are not columns;
+// a field tagged db:",embed" (or db:"name,embed") stands for its struct's
+// columns, prefixed with its own column name and "_" (Total → total_amount),
+// and an anonymous struct field for its struct's columns, unprefixed.
+func fieldIndex(t reflect.Type) map[string][]int {
 	if cached, ok := indexes.Load(t); ok {
-		return cached.(map[string]int)
+		return cached.(map[string][]int)
 	}
+	index := map[string][]int{}
+	addColumns(index, t, nil, "")
+	indexes.Store(t, index)
+	return index
+}
 
-	index := map[string]int{}
+func addColumns(index map[string][]int, t reflect.Type, at []int, prefix string) {
 	for i := range t.NumField() {
 		f := t.Field(i)
 		if !f.IsExported() || f.Tag.Get("model") != "" {
 			continue
 		}
-		name, _, _ := strings.Cut(f.Tag.Get("db"), ",")
-		switch name {
-		case "-":
+		name, options, _ := strings.Cut(f.Tag.Get("db"), ",")
+		if name == "-" {
 			continue
-		case "":
+		}
+		path := append(append([]int(nil), at...), i)
+		embed := slices.Contains(strings.Split(options, ","), "embed")
+		if f.Type.Kind() == reflect.Struct && (embed || (f.Anonymous && name == "")) {
+			inner := prefix
+			if embed {
+				if name == "" {
+					name = SnakeCase(f.Name)
+				}
+				inner += name + "_"
+			}
+			addColumns(index, f.Type, path, inner)
+			continue
+		}
+		if name == "" {
 			name = SnakeCase(f.Name)
 		}
-		index[name] = i
+		index[prefix+name] = path
 	}
-
-	indexes.Store(t, index)
-	return index
 }
 
 // plain unwraps pointers so nil becomes null and *string becomes a string.
@@ -103,11 +134,11 @@ func IsInteger(t reflect.Type, column string) bool {
 	for t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	i, ok := fieldIndex(t)[column]
+	path, ok := fieldIndex(t)[column]
 	if !ok {
 		return false
 	}
-	ft := t.Field(i).Type
+	ft := t.FieldByIndex(path).Type
 	for ft.Kind() == reflect.Pointer {
 		ft = ft.Elem()
 	}

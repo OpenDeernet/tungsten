@@ -4,7 +4,7 @@ This page builds a resource for a `Company` model by hand, one method at a time,
 
 ## The model
 
-A resource works on a Laravel for Go model. Column names come from the fields in snake case (`CategoryID` is `category_id`) unless a `db:"..."` tag says otherwise.
+A resource works on a Laravel for Go model. Column names come from the fields in snake case (`CategoryID` is `category_id`) unless a `db:"..."` tag says otherwise, and a struct field tagged `db:",embed"` stands for its own columns (`Total Money` gives `total_amount` and `total_currency`), as Laravel for Go maps them; fields and columns name those.
 
 ```go
 // models/company.go
