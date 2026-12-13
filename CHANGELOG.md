@@ -50,6 +50,9 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - The test suite runs on PostgreSQL and MySQL as well as SQLite (`ADMIN_TEST_DATABASE_URL`), as CI does.
 - Fixed: a label made from a column name that starts with a letter such as "ü" (`ürün_adı`) showed a broken character; a value of a Go number type other than int, int64 or float64 (int32 from a driver, float32) could not be saved; options given as a map came in a different order on each load when two labels were equal.
 - Docs: a compatibility table (panel, Laravel for Go, Go, databases, and the panel release each official plugin needs) and a compatibility policy for plugin authors.
+- A signed-in user the panel refuses sees the plugins' banners above the refusal, so an admin impersonating someone who may not use the panel finds "Back to my account" at `/admin` instead of a bare 403.
+- Dashboard lines lead with a column that says something (a log's message, not its level badge) and show when the record was created.
+- The installer gives each generated resource a menu icon guessed from the model's name, and names with a letter such as "Ü" are labelled right.
 - System health plugin: `health.New().Skip("queue", "scheduler")` leaves out checks an app has no use for, which would otherwise fail for good.
 - The hosted demo shows the system health and log viewer plugins, and keeps its cache in the database.
 - Fixed: models with embedded structs (`db:",embed"`, or embedded anonymously) map to the columns Laravel for Go uses (`total_amount`), so their columns can be form fields, table columns and filters; contract tests hold the panel's model mapping to the framework's on each database.

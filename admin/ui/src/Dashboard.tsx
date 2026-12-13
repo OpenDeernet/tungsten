@@ -70,14 +70,18 @@ function ResourceSection({ path, resource, total, rows, labels, go }: {
     const canCreate = resource.form.length > 0 && resource.can.create;
 
     // A picture, an image column or a media library's first file, leads
-    // each line; the title is the first column that is not a picture.
+    // each line; the title is the first column that says something on its
+    // own (not a picture, a badge or a yes/no), else the first that is not
+    // a picture.
     const isPicture = (c: ColumnSpec) => c.type === 'image' || c.type === 'media';
+    const isMark = (c: ColumnSpec) => c.type === 'badge' || c.type === 'boolean' || c.type === 'toggle';
     const thumb = resource.table.find(isPicture);
-    const main = resource.table.find((c) => !isPicture(c));
+    const main = resource.table.find((c) => !isPicture(c) && !isMark(c)) ?? resource.table.find((c) => !isPicture(c));
     const rest = resource.table.filter((c) => c !== main && c !== thumb);
     // A second value gives each line context: a relation, else a badge...
     const secondary = rest.find((c) => c.type === 'relation') ?? rest.find((c) => c.type === 'badge');
-    const when = rest.find((c) => c.type === 'date');
+    // ...and the time: when it was created, as the lines are the newest.
+    const when = rest.find((c) => c.type === 'date' && c.name === 'created_at') ?? rest.find((c) => c.type === 'date');
 
     const labelFor = (c: ColumnSpec | undefined, row: Row) =>
         c && (c.type === 'relation' || c.type === 'image') && row[c.name] != null ? labels?.[c.name]?.[String(row[c.name])] : undefined;

@@ -260,10 +260,17 @@ func (p *Panel) schemaFor(r *web.Request) schemaResponse {
 			out.Resources[len(out.Resources)-1].Filters = []filter.Spec{}
 		}
 	}
+	out.Banners = p.bannersFor(r)
+	return out
+}
+
+// bannersFor are the plugins' banners for this request.
+func (p *Panel) bannersFor(r *web.Request) []Banner {
+	var out []Banner
 	for _, show := range p.banners {
 		if b := show(r); b != nil {
 			b.Post = sitePath(b.Post)
-			out.Banners = append(out.Banners, *b)
+			out = append(out, *b)
 		}
 	}
 	return out

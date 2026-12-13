@@ -59,7 +59,7 @@ func (*Plugin) Register(r *admin.Registry) error {
 | `Assets(fs.FS)` | Files served at `{path}/plugins/{name}/assets/` |
 | `Script(file)` | One of its Assets loaded as a script, for [custom components](../custom-components/) |
 | `Themes(...)` | Themes whose stylesheets are files of its Assets |
-| `Banner(func(*web.Request) *admin.Banner)` | A line above every panel page while it returns one, with an optional button that POSTs to a path on this site |
+| `Banner(func(*web.Request) *admin.Banner)` | A line above every panel page while it returns one, with an optional button that POSTs to a path on this site; a signed-in user the panel refuses sees it too |
 | `Path()` | The panel's path, such as `/admin`, for links the plugin builds |
 | `App()` | The app's own Laravel for Go registrar, for event listeners, scheduled tasks, commands and jobs; name them after the plugin |
 

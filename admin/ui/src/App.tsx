@@ -203,6 +203,7 @@ export function App({ path, brand }: { path: string; brand: string }) {
                 <MobileMenu brand={schema.data?.brand ?? brand} resources={resources} current={current} path={path} navigate={navigate} bell={!!schema.data?.notifications} profile={!!schema.data?.profile} security={!!schema.data?.two_factor} settings={!!schema.data?.settings} roles={!!schema.data?.roles} pages={pages} page={url.pathname} />
                 {schema.data?.banners?.map((b, i) => <BannerBar key={i} banner={b} notify={notify} />)}
                 {schema.isPending && <Centered><LoaderCircle className="size-5 animate-spin text-ink-faint" /></Centered>}
+                {schema.isError && schema.error instanceof ApiError && (schema.error.data.banners as Banner[] | undefined)?.map((b, i) => <BannerBar key={i} banner={b} notify={notify} />)}
                 {schema.isError && <ErrorState error={schema.error} onRetry={() => schema.refetch()} />}
                 {schema.isSuccess && customPage && pages.some((p) => p.slug === pageSlug) && <CustomPage key={pageSlug} path={path} slug={pageSlug!} notify={notify} />}
                 {schema.isSuccess && customPage && !pages.some((p) => p.slug === pageSlug) && <Centered><p className="text-ink-muted">{t.notFound}</p></Centered>}

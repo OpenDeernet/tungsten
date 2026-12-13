@@ -17,7 +17,7 @@ func (Users) Actions() []action.Action { return []action.Action{Impersonate.Acti
 ```
 
 - **Sign in as** asks first, then signs you in as that user and sends the browser to `/` (`Then("/admin")` for users who may use the panel).
-- While it lasts the panel shows a banner, "You are signed in as Ada.", with **Back to my account**. The way back is `POST /impersonate/stop`, an app route behind the web group's CSRF check, so it works for users the panel does not let in. Your own layout can offer it too:
+- While it lasts the panel shows a banner, also when the user you became may not use the panel: open `/admin` and it is there, "You are signed in as Ada.", with **Back to my account**. The way back is `POST /impersonate/stop`, an app route behind the web group's CSRF check, so it works for users the panel does not let in. Your own layout can offer it too:
 
   ```html
   {{if impersonating}}

@@ -72,7 +72,7 @@ func (p *Panel) guard(next web.Handler) web.Handler {
 			if auth.ID(r) == "" {
 				return p.unauthenticated(r)
 			}
-			return web.Fail(err)
+			return p.denied(r, err)
 		}
 		// Two-factor holds for every way into the session (the app's own
 		// login, social login, a remember-me cookie), not only the panel's
@@ -105,6 +105,25 @@ func (p *Panel) guard(next web.Handler) web.Handler {
 		}
 		return res
 	})
+}
+
+// denied answers a signed-in user the panel refuses. With a plugin's
+// banner up, such as "You are signed in as Ada" while an admin
+// impersonates someone who may not use the panel, the refusal carries it,
+// and a page opens the panel's own shell to show it: the banner's button is
+// then the way back, where a bare 403 would leave none.
+func (p *Panel) denied(r *web.Request, err error) *web.Response {
+	banners := p.bannersFor(r)
+	if len(banners) == 0 {
+		return web.Fail(err)
+	}
+	if strings.HasPrefix(r.URL.Path, p.apiPrefix()) || r.Header.Get("Accept") == "application/json" {
+		return web.JSON(map[string]any{"message": "You may not use the admin panel.", "banners": banners}).WithStatus(http.StatusForbidden)
+	}
+	if r.Method != http.MethodGet {
+		return web.Fail(err)
+	}
+	return p.page(r, false).WithStatus(http.StatusForbidden)
 }
 
 func (p *Panel) access(r *web.Request) error {

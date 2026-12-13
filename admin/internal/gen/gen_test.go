@@ -144,3 +144,26 @@ func TestUserResource(t *testing.T) {
 		}
 	}
 }
+
+func TestIconFor(t *testing.T) {
+	for name, want := range map[string]string{
+		"user":        "users",
+		"blog_post":   "file-text",
+		"order":       "receipt",
+		"category":    "tags",
+		"invoice":     "invoice",
+		"car":         "car",
+		"widget_part": "layers",
+		"":            "layers",
+	} {
+		if got := iconFor(name); got != want {
+			t.Errorf("iconFor(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestHumanizeMultibyte(t *testing.T) {
+	if got := humanize("ürün_kodu"); got != "Ürün kodu" {
+		t.Errorf("humanize = %q", got)
+	}
+}

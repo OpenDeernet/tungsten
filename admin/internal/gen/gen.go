@@ -13,11 +13,13 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 	"text/template"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/tungstengo/tungsten/admin/internal/lg"
 )
@@ -183,6 +185,7 @@ func Resource(m Model, opts Options) ([]byte, error) {
 		Slug:         Plural(lg.SnakeCase(m.Name)),
 		Label:        humanize(Plural(lg.SnakeCase(m.Name))),
 		Singular:     strings.ToLower(humanize(lg.SnakeCase(m.Name))),
+		Icon:         iconFor(lg.SnakeCase(m.Name)),
 	}
 
 	searchable := false
@@ -334,12 +337,58 @@ func humanize(snake string) string {
 	if s == "" {
 		return s
 	}
-	return strings.ToUpper(s[:1]) + s[1:]
+	first, size := utf8.DecodeRuneInString(s)
+	return string(unicode.ToUpper(first)) + s[size:]
+}
+
+// icons guesses a menu icon from a word of the model's name; the panel's
+// icon set has them all.
+var icons = []struct{ words, icon string }{
+	{"user member customer client staff employee author person account admin", "users"},
+	{"post article page blog story", "file-text"},
+	{"product item variant", "package"},
+	{"order sale purchase", "receipt"},
+	{"category", "tags"},
+	{"tag label", "tag"},
+	{"company organization organisation business team", "building"},
+	{"invoice bill", "invoice"},
+	{"payment transaction charge refund", "credit-card"},
+	{"comment message chat reply", "message-square"},
+	{"event booking appointment reservation meeting schedule", "calendar"},
+	{"task todo issue ticket", "list-checks"},
+	{"project", "folder"},
+	{"image photo picture media gallery", "image"},
+	{"file document attachment upload", "file"},
+	{"setting preference option", "settings"},
+	{"coupon voucher discount promotion", "coupon"},
+	{"course lesson student school", "graduation-cap"},
+	{"car vehicle", "car"},
+	{"location address place store branch shop", "map-pin"},
+	{"job position vacancy", "briefcase"},
+	{"review rating", "star"},
+	{"notification alert", "bell"},
+	{"subscription plan", "wallet"},
+	{"shipment delivery", "truck"},
+	{"log", "file-text"},
+}
+
+// iconFor is the icon for a model's snake-case name: the first table row
+// with a word the name holds, else layers.
+func iconFor(name string) string {
+	parts := strings.Split(name, "_")
+	for _, row := range icons {
+		for _, w := range strings.Fields(row.words) {
+			if slices.Contains(parts, w) {
+				return row.icon
+			}
+		}
+	}
+	return "layers"
 }
 
 type view struct {
-	Package, ModelsImport, Model, Type, Slug, Label, Singular, DefaultSort string
-	Columns, Fields, Filters, Imports                                      []string
+	Package, ModelsImport, Model, Type, Slug, Label, Singular, Icon, DefaultSort string
+	Columns, Fields, Filters, Imports                                            []string
 }
 
 func (v *view) addImport(pkg string) {
@@ -374,6 +423,7 @@ func ({{.Type}}) Meta() admin.Meta {
 		Slug:     "{{.Slug}}",
 		Label:    "{{.Label}}",
 		Singular: "{{.Singular}}",
+		Icon:     "{{.Icon}}",
 {{- if .DefaultSort}}
 		DefaultSort: "{{.DefaultSort}}",
 {{- end}}

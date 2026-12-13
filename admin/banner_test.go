@@ -3,6 +3,7 @@ package admin_test
 import (
 	"testing"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/web"
 
 	"github.com/tungstengo/tungsten/admin"
@@ -69,4 +70,24 @@ func TestActionRedirects(t *testing.T) {
 	client.PostJSON("/admin/api/r/redirecting/actions/go", map[string]any{}).AssertOK().AssertJSONPath("redirect", "/orders/7")
 	client.PostJSON("/admin/api/r/redirecting/actions/away", map[string]any{}).AssertOK().AssertJSONPath("redirect", "")
 	client.PostJSON("/admin/api/pages/tools/forms/run", map[string]any{}).AssertOK().AssertJSONPath("redirect", "/admin/r/companies")
+}
+
+// A signed-in user the panel refuses still gets a plugin's banner, so the
+// way back from an impersonation of a non-admin stays one click away: the
+// API's 403 carries it, and a page opens the shell to show it.
+func TestRefusedUserSeesTheBanner(t *testing.T) {
+	client := newAuthApp(t, func(c *admin.Config) {
+		c.Plugins = []admin.Plugin{noticePlugin{post: "/admin/plugins/notice/stop"}}
+		// X-Deny stands for a signed-in user the panel refuses, as the
+		// one an admin impersonates may be.
+		c.CanAccess = func(r *web.Request) error { return auth.Allow(r.Header.Get("X-Deny") == "") }
+	})
+	signIn(t, client, "admin@example.com")
+	refused := client.WithHeader("X-Deny", "1")
+	refused.GetJSON("/admin/api/schema?banner=1").AssertForbidden().
+		AssertJSONPath("banners.0.text", "You are signed in as Ada.")
+	refused.Get("/admin?banner=1").AssertForbidden().AssertSee(`id="admin"`)
+
+	// Without a banner, a refusal is the plain one.
+	refused.GetJSON("/admin/api/schema").AssertForbidden().AssertJSONMissing("banners")
 }
