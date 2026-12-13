@@ -59,6 +59,23 @@ jobs:
           go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
           for m in admin examples/shop examples/gallery plugins/*; do (cd "$m" && golangci-lint run ./...); done
 
+  api:
+    name: Public API against the last release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The release tags and the changelog's history since each.
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27'
+          check-latest: true
+          cache-dependency-path: "**/go.sum"
+      - run: go install golang.org/x/exp/cmd/apidiff@latest
+      - name: Every change listed; a breaking one named in the changelog
+        run: scripts/apidiff.sh
+
   admin-ui:
     name: Admin UI (build matches committed dist)
     runs-on: ubuntu-latest
