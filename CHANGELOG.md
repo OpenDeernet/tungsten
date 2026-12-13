@@ -49,6 +49,8 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - Fixed on PostgreSQL: shared tag suggestions failed with a bindings error; a relation filter with a value that is not an id answered 500 and now matches nothing; a search with a NUL byte or invalid UTF-8 answered 500 and now searches for the rest of the text.
 - The test suite runs on PostgreSQL and MySQL as well as SQLite (`ADMIN_TEST_DATABASE_URL`), as CI does.
 - Fixed: a label made from a column name that starts with a letter such as "ü" (`ürün_adı`) showed a broken character; a value of a Go number type other than int, int64 or float64 (int32 from a driver, float32) could not be saved; options given as a map came in a different order on each load when two labels were equal.
+- Sign-in: a browser that signed in as an account before skips that account's hourly count of wrong passwords, which anyone could fill to keep the owner out; filling it is logged as a warning.
+- `Config.ImageSources` (`ADMIN_IMAGE_SOURCES`) limits the images the panel loads to your own site and the origins you list, instead of any https address. `DemoAccounts` set with `APP_ENV=production` log a warning at start.
 - Accessibility: the faint text colour meets WCAG AA contrast (4.5:1) in every built-in theme, light and dark; the keyboard shortcuts window keeps focus inside it and gives it back when it closes.
 - Tests of their own for the field, column, filter, action, page and widget packages, for `TimeBucket` on each database, and for the UI's money and content-language code.
 

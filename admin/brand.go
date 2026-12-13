@@ -38,6 +38,14 @@ func (p *Panel) checkBrand() error {
 			return fmt.Errorf("admin: script %q must be an absolute path (/js/admin.js) or an https URL", s)
 		}
 	}
+	for _, s := range p.cfg.ImageSources {
+		// It goes into the policy as written: a space or ; would add a
+		// source or a directive of its own.
+		u, err := url.Parse(s)
+		if err != nil || u.Scheme != "https" || u.Host == "" || strings.ContainsAny(s, " \t;,'\"") {
+			return fmt.Errorf("admin: ImageSources %q must be an https origin, such as https://cdn.example.com", s)
+		}
+	}
 	return nil
 }
 

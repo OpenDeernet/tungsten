@@ -7,7 +7,7 @@ The panel aims to be safe without configuration: each protection below is on by 
 | Threat | What the panel does |
 | --- | --- |
 | Anyone opening `/admin` | Closed until `CanAccess` allows; without it every request is denied |
-| Password guessing | Failed sign-ins limited per email and address (5 a minute), per address (20 a minute) and per account (30 an hour, which anyone can fill to keep its owner out for up to an hour); optional two-factor codes, limited too |
+| Password guessing | Failed sign-ins limited per email and address (5 a minute), per address (20 a minute) and per account (30 an hour; anyone can fill it, so a browser that signed in as the account before may still try, and filling it is logged); optional two-factor codes, limited too |
 | Signing in around two-factor | A user with two-factor on gives a code in every session before the panel opens, however the session started: the panel's sign-in, your app's own login, a remember-me cookie |
 | A session left open | Turning two-factor off, new recovery codes, and changing the profile's email or password ask for the password |
 | Password reset abuse | The same answer whether or not an account exists, rate limits on requests and on wrong links, signed single-use links valid for an hour, every session ended after a reset |

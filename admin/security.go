@@ -86,11 +86,15 @@ func (p *Panel) contentSecurityPolicy(nonce string) string {
 			}
 		}
 	}
+	images := "https:"
+	if len(p.cfg.ImageSources) > 0 {
+		images = strings.Join(p.cfg.ImageSources, " ")
+	}
 	return strings.Join([]string{
 		"default-src 'self'",
 		"script-src " + strings.Join(scripts, " "),
 		"style-src 'self' 'nonce-" + nonce + "'",
-		"img-src 'self' data: blob: https:",
+		"img-src 'self' data: blob: " + images,
 		"font-src 'self'",
 		"connect-src 'self'",
 		"object-src 'none'",

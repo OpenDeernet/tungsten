@@ -183,6 +183,44 @@ func TestLoginThrottlePerAccount(t *testing.T) {
 		AssertJSONPath("errors.email.0.rule", "credentials")
 }
 
+// Filling an account's count keeps strangers out, not its owner: a browser
+// that signed in as the account before may still try, from any address.
+func TestLoginThrottlePerAccountSparesTheOwnersBrowser(t *testing.T) {
+	owner := newAuthApp(t)
+	right := map[string]any{"email": "admin@example.com", "password": "password"}
+	owner.WithIP("198.51.100.1").PostJSON("/admin/api/login", right).AssertOK()
+	owner.PostJSON("/admin/api/logout", nil)
+
+	attacker := owner.NewBrowser()
+	wrong := map[string]any{"email": "admin@example.com", "password": "nope"}
+	for i := range 30 {
+		attacker.WithIP(fmt.Sprintf("192.0.2.%d", i+1)).PostJSON("/admin/api/login", wrong).AssertJSONPath("errors.email.0.rule", "credentials")
+	}
+	attacker.WithIP("192.0.2.200").PostJSON("/admin/api/login", right).AssertJSONPath("errors.email.0.rule", "throttled")
+
+	// The owner's browser, even on another network, signs in.
+	owner.WithIP("203.0.113.50").PostJSON("/admin/api/login", right).AssertOK()
+	// The note is the owner's for this account only.
+	owner.PostJSON("/admin/api/logout", nil)
+	for i := range 30 {
+		attacker.WithIP(fmt.Sprintf("192.0.2.%d", i+1)).PostJSON("/admin/api/login", map[string]any{"email": "user@example.com", "password": "nope"})
+	}
+	owner.WithIP("203.0.113.50").PostJSON("/admin/api/login", map[string]any{"email": "user@example.com", "password": "password"}).
+		AssertJSONPath("errors.email.0.rule", "throttled")
+}
+
+// A forged or foreign note is no note.
+func TestLoginDeviceCookieMustDecrypt(t *testing.T) {
+	client := newAuthApp(t)
+	wrong := map[string]any{"email": "admin@example.com", "password": "nope"}
+	for i := range 30 {
+		client.WithIP(fmt.Sprintf("192.0.2.%d", i+1)).PostJSON("/admin/api/login", wrong)
+	}
+	client.WithCookie("admin_device", "not-encrypted").WithIP("192.0.2.200").
+		PostJSON("/admin/api/login", map[string]any{"email": "admin@example.com", "password": "password"}).
+		AssertJSONPath("errors.email.0.rule", "throttled")
+}
+
 // A demo account's password is on the sign-in page: it has no account
 // count, so no one can keep a public demo's visitors out.
 func TestLoginDemoAccountHasNoAccountLimit(t *testing.T) {

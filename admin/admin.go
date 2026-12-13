@@ -17,6 +17,7 @@ import (
 	"embed"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"regexp"
 	"strings"
 
@@ -93,6 +94,13 @@ type Config struct {
 	// request's nonce, which the panel's script and style tags carry. Empty
 	// uses the panel's own strict policy; see SECURITY.md.
 	CSP string
+	// ImageSources narrows the images the panel's page may load to its own
+	// site, data: and blob: URLs and these origins ("https://cdn.example.com",
+	// your S3 bucket's), instead of any https address. An image elsewhere,
+	// such as one pasted into rich text, then does not load, so it cannot
+	// tell another site who is looking at the panel. Ignored with CSP.
+	// ADMIN_IMAGE_SOURCES (comma-separated) sets it.
+	ImageSources []string
 	// AdminEmails is ADMIN_EMAILS, a comma-separated list of the email
 	// addresses that may use the panel, for a CanAccess that checks it (as
 	// the one admin/cmd/install writes does). The panel itself does not
@@ -202,9 +210,14 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 
 		AdminEmails:   env.List("ADMIN_EMAILS"),
 		UploadQuotaMB: env.Int("ADMIN_UPLOAD_QUOTA_MB", 0),
+		ImageSources:  env.List("ADMIN_IMAGE_SOURCES"),
 	}
 	for _, change := range p.configure {
 		change(&p.cfg)
+	}
+	if len(p.cfg.DemoAccounts) > 0 && env.String("APP_ENV", "") == "production" {
+		// A public demo means it; anywhere else it is a leak.
+		slog.Warn("admin: DemoAccounts are set in production: their passwords show on the sign-in page to anyone")
 	}
 	p.cfg.Path = "/" + strings.Trim(p.cfg.Path, "/")
 	if p.cfg.Locale == "" {

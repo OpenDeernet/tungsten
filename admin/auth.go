@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"slices"
@@ -27,8 +28,9 @@ type UserInfo struct {
 // Failed sign-ins are counted three ways, and the first that is full makes
 // the next try wait: one email from one address (a person mistyping), one
 // address whatever the email (guesses spread over many accounts), and one
-// account whatever the address (guesses spread over many addresses). The
-// last is generous, as anyone may fill it to keep the owner out for a while.
+// account whatever the address (guesses spread over many addresses). Anyone
+// may fill the last to keep the owner out, so a browser that signed in as
+// the account before skips it (device.go), and filling it is logged.
 var (
 	loginLimit        = rate.PerMinute(5)
 	loginAddressLimit = rate.PerMinute(20)
@@ -41,6 +43,8 @@ type loginBucket struct {
 	// cleared by the right password; an address keeps its count, as an
 	// office shares one.
 	cleared bool
+	// account is the count of one account from every address.
+	account bool
 }
 
 // loginBuckets are the counts a sign-in as email from r's address fills. A
@@ -50,11 +54,11 @@ type loginBucket struct {
 func (p *Panel) loginBuckets(r *web.Request, email string) []loginBucket {
 	email = strings.ToLower(email)
 	buckets := []loginBucket{
-		{"admin-login:" + email + "|" + r.IP(), loginLimit, true},
-		{"admin-login-address:" + r.IP(), loginAddressLimit, false},
+		{"admin-login:" + email + "|" + r.IP(), loginLimit, true, false},
+		{"admin-login-address:" + r.IP(), loginAddressLimit, false, false},
 	}
-	if !slices.ContainsFunc(p.cfg.DemoAccounts, func(d DemoAccount) bool { return strings.EqualFold(d.Email, email) }) {
-		buckets = append(buckets, loginBucket{"admin-login-account:" + email, loginAccountLimit, true})
+	if !slices.ContainsFunc(p.cfg.DemoAccounts, func(d DemoAccount) bool { return strings.EqualFold(d.Email, email) }) && !knownDevice(r, email) {
+		buckets = append(buckets, loginBucket{"admin-login-account:" + email, loginAccountLimit, true, true})
 	}
 	return buckets
 }
@@ -186,6 +190,11 @@ func (p *Panel) login(r *web.Request) *web.Response {
 				if hitErr := rate.Hit(r, b.key, b.limit); hitErr != nil {
 					return web.Fail(hitErr)
 				}
+				if b.account {
+					if q, _ := rate.Check(r, b.key, b.limit); q.Remaining == 0 {
+						slog.WarnContext(r, "admin: sign-in held for an hour after many wrong passwords; browsers that signed in as it before may still try", "email", email)
+					}
+				}
 			}
 			errs.add("email", "credentials", nil)
 			return invalid(errs)
@@ -202,7 +211,7 @@ func (p *Panel) login(r *web.Request) *web.Response {
 	}
 	// The password was right; the code is the second step.
 	if twoStep {
-		return web.JSON(map[string]bool{"two_factor": true})
+		return p.rememberDevice(r, web.JSON(map[string]bool{"two_factor": true}), email)
 	}
 
 	// A valid account without panel access is signed out again, so a
@@ -212,7 +221,7 @@ func (p *Panel) login(r *web.Request) *web.Response {
 		return web.JSON(map[string]string{"message": "This account cannot use the admin panel."}).WithStatus(http.StatusForbidden)
 	}
 
-	return web.JSON(map[string]string{"redirect": safeNext(fmt.Sprint(body["next"]), p.cfg.Path)})
+	return p.rememberDevice(r, web.JSON(map[string]string{"redirect": safeNext(fmt.Sprint(body["next"]), p.cfg.Path)}), email)
 }
 
 // signIn checks the password and signs in, or, for a user with two-factor

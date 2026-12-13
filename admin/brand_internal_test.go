@@ -1,6 +1,9 @@
 package admin
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestCheckBrand(t *testing.T) {
 	tests := []struct {
@@ -22,6 +25,11 @@ func TestCheckBrand(t *testing.T) {
 		{Config{Scripts: []string{"//cdn.example.com/x.js"}}, false},
 		{Config{Scripts: []string{"javascript:alert(1)"}}, false},
 		{Config{Scripts: []string{"extensions.js"}}, false},
+		{Config{ImageSources: []string{"https://cdn.example.com", "https://bucket.s3.amazonaws.com"}}, true},
+		{Config{ImageSources: []string{"http://cdn.example.com"}}, false},
+		{Config{ImageSources: []string{"https:"}}, false},
+		{Config{ImageSources: []string{"https://cdn.example.com; script-src *"}}, false},
+		{Config{ImageSources: []string{"https://a.example https://b.example"}}, false},
 	}
 	for _, tt := range tests {
 		if tt.cfg.Locale == "" {
@@ -31,5 +39,18 @@ func TestCheckBrand(t *testing.T) {
 		if (err == nil) != tt.fine {
 			t.Errorf("checkBrand(%+v) = %v, want fine=%v", tt.cfg, err, tt.fine)
 		}
+	}
+}
+
+// ImageSources replace "https:" in img-src; without them any https image
+// loads, as before.
+func TestImageSources(t *testing.T) {
+	open := (&Panel{}).contentSecurityPolicy("N")
+	if !strings.Contains(open, "img-src 'self' data: blob: https:;") {
+		t.Errorf("default policy: %s", open)
+	}
+	narrow := (&Panel{cfg: Config{ImageSources: []string{"https://cdn.example.com"}}}).contentSecurityPolicy("N")
+	if !strings.Contains(narrow, "img-src 'self' data: blob: https://cdn.example.com;") {
+		t.Errorf("narrowed policy: %s", narrow)
 	}
 }

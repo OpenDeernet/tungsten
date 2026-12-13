@@ -26,7 +26,13 @@ The colour is written into the page itself, so there is no flash of the default 
 
 ## Assets from elsewhere
 
-The panel's page sends a strict Content-Security-Policy. A logo from your own `public/` folder needs nothing; one on a CDN, or scripts of your own from one, need the policy to allow that host:
+The panel's page sends a strict Content-Security-Policy. Images may come from your own site or any https address, so a logo or uploads on a CDN need nothing. To allow only the image hosts you use, list them:
+
+```go
+c.ImageSources = []string{"https://cdn.example.com", "https://my-bucket.s3.amazonaws.com"}
+```
+
+`ADMIN_IMAGE_SOURCES` (comma-separated) sets it too. Images anywhere else, such as one pasted into rich text from another site, then do not load. Scripts of your own on a CDN go in `Config.Scripts`, which allows each by its exact address. For anything else, replace the whole policy:
 
 ```go
 c.CSP = "default-src 'self'; img-src 'self' data: https://cdn.example.com; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'nonce-{nonce}'"
