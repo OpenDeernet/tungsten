@@ -41,7 +41,7 @@ func (*Plugin) Register(r *admin.Registry) error {
     r.Resources(Posts{}, Authors{})
     r.Migrations(db.Migration{Name: "2026_12_01_000000_create_posts_table", Run: createPosts})
     r.Settings(field.Text("blog_title").Required())
-    r.Widgets(widget.CountStat("Posts", "posts"))
+    r.Widgets(widget.Count("Posts", "posts"))
     return nil
 }
 ```

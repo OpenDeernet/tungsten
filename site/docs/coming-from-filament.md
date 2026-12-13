@@ -121,7 +121,7 @@ A handler gets the request and the input and returns a result: no Livewire compo
 | A relation manager | `Relations()` with `admin.HasMany("companies", "category_id")`, on the record page |
 | An infolist on the view page | `Detail()` with columns and `column.Section` |
 | `StatsOverviewWidget` with `Stat::make(...)` | `widget.NewStat("Revenue today", fn)` returning a `widget.Stat` |
-| `ChartWidget` | `widget.Line`, `widget.Bar`, `widget.PerDay` |
+| `ChartWidget` | `widget.Line`, `widget.Bar`, `widget.CountPerDay` |
 | A custom page | `page.New("reports", "Reports")` with blocks |
 | Database notifications | `Config.Notifications` and `admin.Notify(ctx, userID, ...)` |
 | Spatie settings plugin | `Config.Settings` |

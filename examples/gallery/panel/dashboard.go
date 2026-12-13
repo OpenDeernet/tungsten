@@ -19,7 +19,7 @@ func Widgets() []widget.Widget {
 		widget.NewStat("Stock value", stockValue).Currency(currency).CacheFor(time.Minute),
 		widget.NewStat("Sold, 30 days", sold30).CacheFor(time.Minute),
 		widget.NewStat("Questions to answer", newQuestions).DownIsGood().CacheFor(time.Minute),
-		widget.PerDay("Questions per day", "inquiries", "created_at", 30).Half().CacheFor(time.Minute),
+		widget.CountPerDay("Questions per day", "inquiries", "created_at", 30).Half().CacheFor(time.Minute),
 		widget.Bar("Cars for sale by make", byMake).Half().CacheFor(time.Minute),
 	}
 }

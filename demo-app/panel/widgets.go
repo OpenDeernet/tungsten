@@ -27,7 +27,7 @@ func Widgets() []widget.Widget {
 		widget.NewStat("Companies", companyTotal).Description("last 30 days vs the 30 before").CacheFor(time.Minute).VisibleTo(companies),
 		widget.NewStat("Published", publishedShare).CacheFor(time.Minute).VisibleTo(companies),
 		widget.NewStat("Categories", categoryTotal).CacheFor(time.Minute).VisibleTo(categories),
-		widget.PerDay("New companies", "companies", "created_at", 30).Description("Last 30 days, per day").CacheFor(time.Minute).VisibleTo(companies),
+		widget.CountPerDay("New companies", "companies", "created_at", 30).Description("Last 30 days, per day").CacheFor(time.Minute),
 		widget.Bar("Companies by city", companiesByCity).Half().CacheFor(time.Minute).VisibleTo(companies),
 		widget.Bar("Companies by category", companiesByCategory).Half().CacheFor(time.Minute).VisibleTo(companies),
 		widget.Custom("Publishing status", "publish-ring", publishRing).Description("The app's own component: public/js/admin.js").Half().CacheFor(time.Minute).VisibleTo(companies),
@@ -55,7 +55,7 @@ func companiesTable(r *web.Request) *db.Query {
 }
 
 func companyTotal(r *web.Request) (widget.Stat, error) {
-	s, err := widget.CountStat("", "companies").Data(r)
+	s, err := widget.Count("", "companies").Data(r)
 	if err != nil {
 		return widget.Stat{}, err
 	}

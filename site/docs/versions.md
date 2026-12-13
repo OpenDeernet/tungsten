@@ -26,7 +26,7 @@ The panel is built on [Laravel for Go](https://laravel.com/go), which is itself 
 
 ## Known limits
 
-- **Ready-made widgets read the whole table.** `widget.CountStat` and `widget.PerDay` count rows inside the current tenant, but not through a resource's `Query`: trashed rows and rows `Query` hides are counted. Give them `VisibleTo` for people who may see the whole table ([Dashboard](../dashboard/)).
+- **Two ready-made widgets read the whole table.** `widget.CountStat` and `widget.PerDay` count rows inside the current tenant, but not through a resource's `Query`. Use `widget.Count` and `widget.CountPerDay`, which count what the user's list shows, or give the table ones `VisibleTo` ([Dashboard](../dashboard/)).
 - **Row visibility belongs in `Query`.** A `Can` that refuses to view one record does not take it out of a list; `Query` does ([Security](../security/)).
 - **Plugins run inside your app.** A plugin has the app's own rights, as a Go package does. Install the ones you trust.
 - **An account's sign-in limit can be filled by anyone.** Thirty wrong passwords an hour for one account, from any address, keep its owner out for up to an hour. Two-factor sign-in is the stronger answer ([Security](../security/)).

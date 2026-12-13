@@ -4,8 +4,8 @@ The panel's home page shows the numbers and charts you put in `Config.Widgets`, 
 
 ```go
 c.Widgets = []widget.Widget{
-    widget.CountStat("Companies", "companies"),
-    widget.PerDay("New companies", "companies", "created_at", 30),
+    widget.Count("Companies", "companies"),
+    widget.CountPerDay("New companies", "companies", "created_at", 30),
     widget.NewStat("Revenue this month", revenue).Currency("EUR"),
     widget.Bar("Orders by status", ordersByStatus).Half(),
 }
@@ -15,10 +15,14 @@ c.Widgets = []widget.Widget{
 
 | Widget | Shows |
 | --- | --- |
-| `widget.CountStat(label, table)` | The table's rows, the change against the 30 days before, and a sparkline of the last 12 weeks |
-| `widget.PerDay(label, table, column, days)` | A line of how many rows got their timestamp `column` on each of the last `days` days |
+| `widget.Count(label, resource)` | The records of a resource the user may see, the change against the 30 days before, and a sparkline of the last 12 weeks |
+| `widget.CountPerDay(label, resource, column, days)` | A line of how many of those records got their timestamp `column` on each of the last `days` days |
+| `widget.CountStat(label, table)` | As `Count`, over every row of a table |
+| `widget.PerDay(label, table, column, days)` | As `CountPerDay`, over every row of a table |
 
-Both read the table directly, inside the current tenant only: they count trashed rows and rows the resource's `Query` hides. They suit an overview for people who may see all of the table, so give them `VisibleTo(admin.CanView("orders"))` or your own check. For numbers that depend on the user, write your own.
+`Count` and `CountPerDay` take a resource's slug and count what its list shows the user: its `Query`, tenant and `Can` apply, and trashed records are left out. A user who may not view the resource does not get the widget, with roles on or off, so they need no `VisibleTo`. A name that is not a registered resource stops the app at start.
+
+`CountStat` and `PerDay` read the table directly, inside the current tenant only: they count trashed rows and rows the resource's `Query` hides. Use them for a table without a resource, and give them `VisibleTo(admin.CanView("orders"))` or your own check.
 
 ## Your own
 
@@ -55,7 +59,7 @@ Charts have one series each, the clearest kind to read at a glance.
 | `.CacheFor(time.Minute)` | Keeps the value per user and tenant for that long |
 | `.VisibleTo(fn)` | Only for users `fn` allows. With [roles](../roles/) on, a widget without it is the Super role's; `admin.CanView("orders")` shows it to roles that may view orders |
 
-A widget whose function fails is left out and logged; the others still show. `CountStat` and `PerDay` are cached for a few seconds already; give `CacheFor` to a function that is slow.
+A widget whose function fails is left out and logged; the others still show. The ready-made widgets are cached for a few seconds already; give `CacheFor` to a function that is slow.
 
 ## Under tenancy
 

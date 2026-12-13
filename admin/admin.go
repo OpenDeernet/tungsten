@@ -270,6 +270,9 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 	if err := p.checkBrand(); err != nil {
 		return err
 	}
+	if err := p.checkWidgets(); err != nil {
+		return err
+	}
 	if err := p.checkDetails(); err != nil {
 		return err
 	}

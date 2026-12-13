@@ -1,6 +1,9 @@
 package admin
 
 import (
+	"fmt"
+	"slices"
+
 	"go.laravel.com/web"
 
 	"github.com/tungstengo/tungsten/admin/widget"
@@ -17,16 +20,44 @@ type widgetData struct {
 // With roles on, a widget that does not say who sees it (VisibleTo) is the
 // super role's, as a page without Can is: its numbers may come from any
 // table, so a role's grants cannot decide it. admin.CanView ties one to a
-// resource's view right.
+// resource's view right; widget.Count and CountPerDay are tied to theirs.
 func (p *Panel) widgets(r *web.Request) *web.Response {
 	list := p.cfg.Widgets
 	if limitedRole(r) {
 		list = nil
 		for _, w := range p.cfg.Widgets {
-			if w.Spec().Visible != nil {
+			if w.Spec().Visible != nil || w.Spec().Resource != "" {
 				list = append(list, w)
 			}
 		}
 	}
 	return web.JSON(map[string]any{"widgets": widgetsData(r, list)})
+}
+
+// scopedRows is scope.Rows for widgets: the rows of a resource the user
+// may see, as its list shows them.
+func (p *Panel) scopedRows(r *web.Request, slug string) (string, []any, error) {
+	res, ok := p.bySlug[slug]
+	if !ok {
+		return "", nil, fmt.Errorf("admin: no resource %q", slug)
+	}
+	return res.scopedSQL(r, res, listQuery{})
+}
+
+// checkWidgets stops the app on a resource widget naming no resource.
+func (p *Panel) checkWidgets() error {
+	all := slices.Clone(p.cfg.Widgets)
+	for _, pg := range p.cfg.Pages {
+		for _, b := range pg.Content() {
+			all = append(all, b.WidgetList()...)
+		}
+	}
+	for _, w := range all {
+		if slug := w.Spec().Resource; slug != "" {
+			if _, ok := p.bySlug[slug]; !ok {
+				return fmt.Errorf("admin: widget %q counts resource %q, which is not registered", w.Spec().Label, slug)
+			}
+		}
+	}
+	return nil
 }

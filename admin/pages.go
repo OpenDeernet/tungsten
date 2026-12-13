@@ -259,9 +259,14 @@ func widgetsData(r *web.Request, widgets []widget.Widget) []widgetData {
 	// not for all of them in turn.
 	var shown []widget.Widget
 	for _, w := range widgets {
-		if v := w.Spec().Visible; v == nil || v(r) {
-			shown = append(shown, w)
+		if v := w.Spec().Visible; v != nil && !v(r) {
+			continue
 		}
+		// A resource widget is for those who may see the resource.
+		if slug := w.Spec().Resource; slug != "" && !CanView(slug)(r) {
+			continue
+		}
+		shown = append(shown, w)
 	}
 	out := make([]widgetData, len(shown))
 	var wg sync.WaitGroup

@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/web"
 
 	"github.com/tungstengo/tungsten/admin/internal/lg"
+	"github.com/tungstengo/tungsten/admin/internal/scope"
 )
 
 // UserInfo describes the signed-in user for the panel's header.
@@ -96,7 +97,8 @@ func (p *Panel) guard(next web.Handler) web.Handler {
 			}
 			r = withGrants
 		}
-		res := next(r.WithContext(context.WithValue(withContentLocales(withCountCache(r.Context(), p.countCache), p.cfg.Locales), panelKey{}, p)))
+		ctx := context.WithValue(withContentLocales(withCountCache(r.Context(), p.countCache), p.cfg.Locales), panelKey{}, p)
+		res := next(r.WithContext(scope.With(ctx, p.scopedRows)))
 		// A write through the panel may have changed any count or total;
 		// the request is over, so what it wrote is committed.
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {

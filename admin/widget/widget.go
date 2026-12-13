@@ -21,6 +21,7 @@ import (
 	"go.laravel.com/web"
 
 	"github.com/tungstengo/tungsten/admin/internal/lg"
+	"github.com/tungstengo/tungsten/admin/internal/scope"
 )
 
 // Stat is a headline number. Delta is the change against the previous
@@ -51,6 +52,9 @@ type Widget struct {
 // Spec is the widget as the frontend receives it, before its data.
 type Spec struct {
 	Type string `json:"type"` // stat, line, bar or custom
+	// Resource is the slug of the resource a Count or CountPerDay widget
+	// counts; the panel shows it only to users who may see that resource.
+	Resource string `json:"resource,omitempty"`
 	// Component is a custom widget's React component.
 	Component   string `json:"component,omitempty"`
 	Label       string `json:"label"`
@@ -136,7 +140,88 @@ func (w Widget) Data(r *web.Request) (any, error) {
 	return nil, fmt.Errorf("widget %q has no data function", w.spec.Label)
 }
 
-// CountStat counts every row of a table, trashed ones included. Its delta compares rows created in the
+// Count counts the records of a resource, by its slug, that the user may
+// see: the rows its list shows, with its Query, tenant and Can applied, so
+// a user sees the count of their own records only where the list shows
+// only those. Users who may not view the resource do not get the widget.
+// Its delta and trend are those of CountStat, from created_at.
+//
+//	widget.Count("Companies", "companies")
+func Count(label, resource string) Widget {
+	w := NewStat(label, func(r *web.Request) (Stat, error) {
+		from, args, err := scopedFrom(r, resource)
+		if err != nil {
+			return Stat{}, err
+		}
+		total, err := db.SelectOne[struct{ N int64 }](r, "SELECT count(*) AS "+lg.Quote(r, "n")+from, args...)
+		if err != nil {
+			return Stat{}, err
+		}
+		now := date.Now(r)
+		times, err := scopedTimes(r, from, args, "created_at", now.AddDate(0, 0, -84))
+		if err != nil {
+			return Stat{}, err
+		}
+		return countStat(now, total.N, times), nil
+	})
+	w.spec.Resource = resource
+	return w
+}
+
+// CountPerDay charts how many records of a resource the user may see got
+// their column (a timestamp) on each of the last days days, today
+// included; as Count, only for users who may view the resource.
+func CountPerDay(label, resource, column string, days int) Widget {
+	w := Line(label, func(r *web.Request) (Chart, error) {
+		from, args, err := scopedFrom(r, resource)
+		if err != nil {
+			return Chart{}, err
+		}
+		today := startOfDay(date.Now(r))
+		first := today.AddDate(0, 0, -(days - 1))
+		times, err := scopedTimes(r, from, args, column, first)
+		if err != nil {
+			return Chart{}, err
+		}
+		return perDay(today, first, days, times), nil
+	})
+	w.spec.Resource = resource
+	return w
+}
+
+// scopedFrom is " FROM (the user's rows) src" for a resource.
+func scopedFrom(r *web.Request, resource string) (string, []any, error) {
+	rows, err := scope.Of(r)
+	if err != nil {
+		return "", nil, err
+	}
+	sub, args, err := rows(r, resource)
+	if err != nil {
+		return "", nil, err
+	}
+	return " FROM (" + sub + ") " + lg.Quote(r, "src"), args, nil
+}
+
+// scopedTimes are the column's times since since, of the rows from selects.
+// The time goes into the SQL as text the panel wrote, as the bindings are
+// already numbered for the subquery.
+func scopedTimes(r *web.Request, from string, args []any, column string, since time.Time) ([]time.Time, error) {
+	col := lg.Quote(r, "src."+column)
+	rows, err := db.Select[struct{ T time.Time }](r, "SELECT "+col+" AS "+lg.Quote(r, "t")+from+
+		" WHERE "+col+" >= '"+since.UTC().Format("2006-01-02 15:04:05")+"'", args...)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]time.Time, len(rows))
+	for i, row := range rows {
+		out[i] = row.T
+	}
+	return out, nil
+}
+
+// CountStat counts every row of a table, trashed ones included. It reads
+// the table itself, not a resource: rows a resource's Query hides from a
+// user count too, so give it VisibleTo, or use Count. Its delta compares rows created in the
 // last 30 days with the 30 before, and its trend is the last 12 weeks'
 // new rows; both read the created_at column.
 func CountStat(label, table string) Widget {
@@ -154,31 +239,39 @@ func CountStat(label, table string) Widget {
 		if err != nil {
 			return Stat{}, err
 		}
-		trend := make([]float64, 12)
-		var last30, prev30 float64
-		for _, t := range times {
-			age := now.Sub(t)
-			if week := 11 - int(age/(7*24*time.Hour)); week >= 0 && week < 12 {
-				trend[week]++
-			}
-			switch {
-			case age < 30*24*time.Hour:
-				last30++
-			case age < 60*24*time.Hour:
-				prev30++
-			}
-		}
-		s := Stat{Value: float64(total), Trend: trend}
-		if prev30 > 0 {
-			d := (last30 - prev30) / prev30 * 100
-			s.Delta = &d
-		}
-		return s, nil
+		return countStat(now, int64(total), times), nil
 	})
 }
 
+// countStat is a count with its delta (the last 30 days' new rows against
+// the 30 before) and trend (the last 12 weeks' new rows), from the creation
+// times of the last 12 weeks.
+func countStat(now time.Time, total int64, times []time.Time) Stat {
+	trend := make([]float64, 12)
+	var last30, prev30 float64
+	for _, t := range times {
+		age := now.Sub(t)
+		if week := 11 - int(age/(7*24*time.Hour)); week >= 0 && week < 12 {
+			trend[week]++
+		}
+		switch {
+		case age < 30*24*time.Hour:
+			last30++
+		case age < 60*24*time.Hour:
+			prev30++
+		}
+	}
+	s := Stat{Value: float64(total), Trend: trend}
+	if prev30 > 0 {
+		d := (last30 - prev30) / prev30 * 100
+		s.Delta = &d
+	}
+	return s
+}
+
 // PerDay charts how many rows of table got their column (a timestamp) on
-// each of the last days days, today included.
+// each of the last days days, today included. Like CountStat it reads the
+// table, not a resource: give it VisibleTo, or use CountPerDay.
 func PerDay(label, table, column string, days int) Widget {
 	return Line(label, func(r *web.Request) (Chart, error) {
 		today := startOfDay(date.Now(r))
@@ -187,17 +280,21 @@ func PerDay(label, table, column string, days int) Widget {
 		if err != nil {
 			return Chart{}, err
 		}
-		c := Chart{Labels: make([]string, days), Values: make([]float64, days)}
-		for i := range days {
-			c.Labels[i] = first.AddDate(0, 0, i).Format("2006-01-02")
-		}
-		for _, t := range times {
-			if i := int(startOfDay(t.In(today.Location())).Sub(first) / (24 * time.Hour)); i >= 0 && i < days {
-				c.Values[i]++
-			}
-		}
-		return c, nil
+		return perDay(today, first, days, times), nil
 	})
+}
+
+func perDay(today, first time.Time, days int, times []time.Time) Chart {
+	c := Chart{Labels: make([]string, days), Values: make([]float64, days)}
+	for i := range days {
+		c.Labels[i] = first.AddDate(0, 0, i).Format("2006-01-02")
+	}
+	for _, t := range times {
+		if i := int(startOfDay(t.In(today.Location())).Sub(first) / (24 * time.Hour)); i >= 0 && i < days {
+			c.Values[i]++
+		}
+	}
+	return c
 }
 
 func createdSince(ctx context.Context, table, column string, since time.Time) ([]time.Time, error) {

@@ -3,6 +3,8 @@ package admin
 import (
 	"strings"
 	"testing"
+
+	"github.com/tungstengo/tungsten/admin/widget"
 )
 
 func TestCheckBrand(t *testing.T) {
@@ -52,5 +54,17 @@ func TestImageSources(t *testing.T) {
 	narrow := (&Panel{cfg: Config{ImageSources: []string{"https://cdn.example.com"}}}).contentSecurityPolicy("N")
 	if !strings.Contains(narrow, "img-src 'self' data: blob: https://cdn.example.com;") {
 		t.Errorf("narrowed policy: %s", narrow)
+	}
+}
+
+// A resource widget must name a registered resource.
+func TestCheckWidgets(t *testing.T) {
+	p := &Panel{bySlug: map[string]Resource{}, cfg: Config{Widgets: []widget.Widget{widget.Count("Ghosts", "ghosts")}}}
+	if err := p.checkWidgets(); err == nil || !strings.Contains(err.Error(), `"ghosts"`) {
+		t.Errorf("checkWidgets = %v", err)
+	}
+	p.cfg.Widgets = []widget.Widget{widget.CountStat("Rows", "ghosts")}
+	if err := p.checkWidgets(); err != nil {
+		t.Errorf("a table widget needs no resource: %v", err)
 	}
 }
