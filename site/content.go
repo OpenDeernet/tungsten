@@ -67,6 +67,7 @@ type Tour struct {
 	Shot                 string // file stem in static/img: <stem>-light.webp, <stem>-dark.webp
 	Alt                  string
 	Points               []string
+	Install              string // a plugin's go get line
 }
 
 var tour = []Tour{
@@ -181,4 +182,64 @@ FAIL  Log in and publish a post (scenarios/posts.yaml)
 
 func parityInstall() string {
 	return "go install " + parityModulePath() + "/cmd/parity@latest\nparity init                        # parity.yaml and scenarios/home.yaml\nparity discover --php ../old-app   # a GET step for every PHP route\nparity run --junit parity.xml"
+}
+
+// plugins are the official plugins, one tab each, from their READMEs;
+// screenshots from the demo app (ONLY=plugins node site/tools/capture.mjs).
+var plugins = []Tour{
+	{
+		ID: "plugin-queue", Tab: "Queue monitor", Shot: "plugin-queue",
+		Title: "Your jobs and your scheduler, in sight",
+		Body:  "Jobs waiting, delayed and running, the ones that failed with a Retry button, jobs and failures per hour, and whether the scheduler still runs.",
+		Alt:   "The queue page: pending, delayed, running and failed jobs, the scheduler's last run, jobs and failures per hour",
+		Points: []string{
+			"Failed jobs listed with their error, retried or deleted from the panel",
+			"Each scheduled task's runs: when, how long, and whether it failed",
+		},
+		Install: "go get github.com/tungstengo/tungsten/plugins/queue",
+	},
+	{
+		ID: "plugin-health", Tab: "System health", Shot: "plugin-health",
+		Title: "Is everything the app depends on working?",
+		Body:  "The database, cache, disk, queue, scheduler and production settings, checked when the page opens, with memory, uptime and the running build beside them.",
+		Alt:   "The system health page: six checks passing, memory, uptime, goroutines and the running app's build",
+		Points: []string{
+			"Each check says what it found and how long it took",
+			"Checks an app has no use for can be left out",
+		},
+		Install: "go get github.com/tungstengo/tungsten/plugins/health",
+	},
+	{
+		ID: "plugin-logs", Tab: "Log viewer", Shot: "plugin-logs",
+		Title: "Warnings and errors, without a log server",
+		Body:  "What the app logs from its server and its workers, kept in its own database, searchable and filtered by level.",
+		Alt:   "The log viewer: warnings and errors with their message and time, an Errors tab and a level filter",
+		Points: []string{
+			"Warnings and up by default, kept 14 days",
+			"Its own tab for errors, and the full record on each entry",
+		},
+		Install: "go get github.com/tungstengo/tungsten/plugins/logs",
+	},
+	{
+		ID: "plugin-backups", Tab: "Backups", Shot: "plugin-backups",
+		Title: "A copy of the database, every day",
+		Body:  "SQLite with VACUUM INTO, PostgreSQL and MySQL with their own dump tools, gzipped onto a disk of your choice, the last seven kept and listed to download.",
+		Alt:   "The backups page: the last backup, how many are kept, a Back up now form and the list to download",
+		Points: []string{
+			"Every day at a time you pick, and on demand",
+			"Only the super role may make or download them",
+		},
+		Install: "go get github.com/tungstengo/tungsten/plugins/backup",
+	},
+	{
+		ID: "plugin-impersonate", Tab: "Impersonation", Shot: "plugin-impersonate",
+		Title: "See the app as one of your users",
+		Body:  "\"Sign in as\" on your users list, a banner while it lasts, and one click back to your own account.",
+		Alt:   "The panel signed in as Eddie Editor: a banner says so, with a Back to my account button",
+		Points: []string{
+			"Who may sign in as whom is yours to decide",
+			"Every start and return is logged",
+		},
+		Install: "go get github.com/tungstengo/tungsten/plugins/impersonate",
+	},
 }

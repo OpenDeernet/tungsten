@@ -57,6 +57,7 @@
       b.type = 'button';
       b.className = 'copy';
       b.textContent = 'Copy';
+      b.setAttribute('aria-label', 'Copy the commands below');
       b.addEventListener('click', function () {
         var text = box.querySelector('code').textContent;
         if (box.dataset.copy === 'sh') text = text.split('\n').map(function (l) { return l.replace(/\s+#.*$/, ''); }).join('\n');
@@ -176,6 +177,59 @@
       if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
       ev.preventDefault();
       input.focus();
+    });
+  }
+
+  // The benchmark chart grows when it comes into view: each bar over a time
+  // proportional to the milliseconds it shows, so the faster side finishes
+  // first. Without script, or with less motion asked for, the bars are
+  // simply full.
+  var chart = document.querySelector('.section-speed');
+  var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (chart && 'IntersectionObserver' in window && !still) {
+    chart.querySelectorAll('.bar-pair').forEach(function (pair) {
+      var values = pair.querySelectorAll('.bar-v');
+      pair.querySelectorAll('.bar rect').forEach(function (rect, i) {
+        var ms = parseFloat((values[i] && values[i].textContent) || '0');
+        rect.style.transitionDuration = Math.min(Math.max(ms * 3, 250), 2400) + 'ms';
+      });
+    });
+    chart.classList.add('bars-armed');
+    var seen = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        chart.classList.add('bars-go');
+        seen.disconnect();
+      });
+    // Any part of the chart crossing the middle of the screen starts it,
+    // however tall the chart is against the screen.
+    }, { rootMargin: '-30% 0px -30% 0px' });
+    seen.observe(chart.querySelector('.bar-row').parentNode);
+  }
+
+  // Big screenshots rise into place as they come into view. In a tab set
+  // the whole set is watched and all its screenshots shown at once, so a
+  // tab opened later never shows a hidden one.
+  if ('IntersectionObserver' in window && !still) {
+    var groups = [];
+    document.querySelectorAll('.tour').forEach(function (tour) {
+      groups.push({ watch: tour, shots: tour.querySelectorAll('.shot') });
+    });
+    var term = document.querySelector('.code-term');
+    if (term) groups.push({ watch: term, shots: [term] });
+    var shown = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        groups.forEach(function (g) {
+          if (g.watch !== e.target) return;
+          Array.prototype.forEach.call(g.shots, function (el) { el.classList.add('is-in'); });
+        });
+        shown.unobserve(e.target);
+      });
+    }, { rootMargin: '0px 0px -15% 0px' });
+    groups.forEach(function (g) {
+      Array.prototype.forEach.call(g.shots, function (el) { el.classList.add('reveal'); });
+      shown.observe(g.watch);
     });
   }
 })();

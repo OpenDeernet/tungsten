@@ -130,6 +130,7 @@ type data struct {
 	BenchMax      float64
 	Threats       []Threat
 	Tour          []Tour
+	Plugins       []Tour
 	HeroCode      string
 	InstallCode   string
 	BootCode      string
@@ -146,7 +147,7 @@ func pageData() data {
 	}
 	return data{
 		CSP: csp, Site: SiteURL, Repo: RepoURL, ParityRepo: ParityRepoURL, Module: modulePath(), Year: time.Now().Year(),
-		Bench: bench, BenchMax: max, Threats: threats, Tour: tour,
+		Bench: bench, BenchMax: max, Threats: threats, Tour: tour, Plugins: plugins,
 		HeroCode: heroCode, InstallCode: installCode(), BootCode: bootCode, DemoCode: demoCode,
 		CSPHeaders: cspHeaders, ParityRun: parityRun, ParityInstall: parityInstall(),
 	}

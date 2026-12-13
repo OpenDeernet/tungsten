@@ -70,7 +70,11 @@ const run = async (expression) => (await send('Runtime.evaluate', { expression, 
 const go = async (url, settle = 2200) => { await send('Page.navigate', { url }); await sleep(settle); };
 const size = (width, height, mobile = false) =>
     send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile });
-const theme = (t) => run(`localStorage.setItem('admin:theme', '${t}'); localStorage.setItem('admin:locale', 'en')`);
+// The Appearance page keeps light or dark in admin:mode and the theme's
+// name in admin:theme; the shots use the default theme.
+const theme = (t) => run(`localStorage.setItem('admin:mode', '${t}'); localStorage.removeItem('admin:theme'); localStorage.setItem('admin:locale', 'en')`);
+// ONLY=plugins takes only the official plugins' shots.
+const only = process.env.ONLY ?? '';
 
 const shots = [];
 const shot = async (name) => {
@@ -92,6 +96,35 @@ try {
         document.querySelector('form').requestSubmit();
     })()`);
     await sleep(2500);
+
+    if (only === 'plugins') {
+        // Run `go run . schedule:run` in demo-app first, so the health page's
+        // scheduler check passes.
+        const csrf = `document.querySelector('meta[name=csrf-token]').content`;
+        for (const t of ['light', 'dark']) {
+            await theme(t);
+            await go(`${base}/p/queue`);
+            await shot(`plugin-queue-${t}`);
+            await go(`${base}/p/health`);
+            await shot(`plugin-health-${t}`);
+            await go(`${base}/r/logs`);
+            await shot(`plugin-logs-${t}`);
+            await go(`${base}/p/backups`);
+            await shot(`plugin-backups-${t}`);
+            // Sign in as the editor, show the banner, come back.
+            await go(base);
+            await run(`(async () => {
+                const users = await (await fetch('${base}/api/r/users?search=editor', { headers: { Accept: 'application/json' } })).json();
+                const id = users.data.find((u) => u.email === 'editor@example.com').id;
+                await fetch('${base}/api/r/users/actions/impersonate', { method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': ${csrf} }, body: JSON.stringify({ ids: [id] }) });
+            })()`);
+            await go(base);
+            await shot(`plugin-impersonate-${t}`);
+            await run(`fetch('/impersonate/stop', { method: 'POST', headers: { Accept: 'application/json', 'X-CSRF-TOKEN': ${csrf} } })`);
+            await sleep(800);
+        }
+        throw new Error('done');
+    }
 
     for (const t of ['light', 'dark']) {
         await theme(t);
@@ -118,6 +151,8 @@ try {
         await go(`${base}/r/companies`);
         await shot(`phone-list-${t}`);
     }
+} catch (e) {
+    if (e.message !== 'done') throw e;
 } finally {
     ws.close();
     browser.kill();
