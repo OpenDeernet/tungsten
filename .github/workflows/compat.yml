@@ -1,0 +1,112 @@
+name: Compatibility
+
+# Every night, Tungsten against the newest Laravel for Go (betas included)
+# and the newest stable Go, on SQLite, PostgreSQL and MySQL. It never
+# blocks a pull request: a failure opens (or comments on) one issue, and the
+# next green night closes it. Run it by hand from the Actions tab, with a
+# version to try one before it is the newest.
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Laravel for Go version (empty: the newest published)'
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  MODULES: ./admin/... ./demo-app/... ./examples/shop/... ./examples/gallery/... ./plugins/backup/... ./plugins/health/... ./plugins/impersonate/... ./plugins/logs/... ./plugins/queue/...
+
+jobs:
+  test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: SQLite, every module
+            url: ''
+          - name: PostgreSQL
+            url: postgres://postgres:secret@127.0.0.1:5432/admin?sslmode=disable
+          - name: MySQL
+            url: mysql://root:secret@127.0.0.1:3306/admin
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: secret
+          MYSQL_DATABASE: admin
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd "mysqladmin ping -psecret" --health-interval 5s --health-timeout 5s --health-retries 20
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: admin
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
+    outputs:
+      version: ${{ steps.move.outputs.version }}
+      pinned: ${{ steps.move.outputs.pinned }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          check-latest: true
+          cache: false
+      - name: Move every module to the Laravel for Go under test
+        id: move
+        run: scripts/compat.sh "${{ inputs.version }}"
+      - name: .env for the demo app
+        run: cp demo-app/.env.example demo-app/.env
+      - name: go vet
+        if: matrix.url == ''
+        run: go vet $MODULES
+      - name: go test (every module)
+        if: matrix.url == ''
+        run: go test $MODULES
+      - name: go test (admin, demo app)
+        if: matrix.url != ''
+        env:
+          ADMIN_TEST_DATABASE_URL: ${{ matrix.url }}
+          DATABASE_URL: ${{ matrix.url }}
+        run: go test -p 1 ./admin/... ./demo-app/...
+
+  report:
+    name: Report
+    needs: test
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TITLE: Nightly compatibility check fails
+      RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      VERSION: ${{ needs.test.outputs.version }}
+      PINNED: ${{ needs.test.outputs.pinned }}
+    steps:
+      - name: Open, update or close the issue
+        run: |
+          open="$(gh issue list --state open --search "in:title \"$TITLE\"" --json number --jq '.[0].number')"
+          if [ "${{ needs.test.result }}" = "success" ]; then
+            if [ -n "$open" ]; then
+              gh issue close "$open" --comment "Green again with Laravel for Go ${VERSION}: $RUN"
+            fi
+            exit 0
+          fi
+          body="Tungsten (pinned to Laravel for Go ${PINNED}) fails with Laravel for Go ${VERSION} and the newest stable Go: $RUN"
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body "Still failing. $body"
+          else
+            gh issue create --title "$TITLE" --body "$body"
+          fi
