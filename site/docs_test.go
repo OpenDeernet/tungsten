@@ -110,10 +110,13 @@ func TestExportWritesTheDocs(t *testing.T) {
 	if err := export(out); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"docs/index.html", "docs/introduction/index.html", "docs/tables/index.html", "llms-full.txt", "static/css/docs.css", "_headers"} {
+	for _, f := range []string{"docs/index.html", "docs/introduction/index.html", "docs/tables/index.html", "llms-full.txt", "static/css/docs.css", "_headers", "_redirects"} {
 		if _, err := os.Stat(filepath.Join(out, filepath.FromSlash(f))); err != nil {
 			t.Errorf("export lacks %s", f)
 		}
+	}
+	if redirects, _ := os.ReadFile(filepath.Join(out, "_redirects")); string(redirects) != "/docs /docs/introduction/ 302\n/docs/ /docs/introduction/ 302\n" {
+		t.Errorf("_redirects = %q", redirects)
 	}
 	page, err := os.ReadFile(filepath.Join(out, "docs", "tables", "index.html"))
 	if err != nil {

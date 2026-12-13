@@ -292,6 +292,14 @@ func export(out string) error {
 	if err := os.WriteFile(filepath.Join(out, "docs", "index.html"), docsRedirect(s.docs.Pages[0].Slug), 0o644); err != nil {
 		return err
 	}
+	// Cloudflare Pages answers these itself, as the dev server does, so /docs/
+	// goes straight to the first page instead of showing the bare
+	// docs/index.html (kept for hosts that read no _redirects) for a moment.
+	first := "/docs/" + s.docs.Pages[0].Slug + "/"
+	redirects := "/docs " + first + " 302\n/docs/ " + first + " 302\n"
+	if err := os.WriteFile(filepath.Join(out, "_redirects"), []byte(redirects), 0o644); err != nil {
+		return err
+	}
 	for _, p := range s.docs.Pages {
 		html, err := s.renderDoc(s.docs, p.Slug)
 		if err != nil {
