@@ -103,6 +103,39 @@ func TestEveryDocPage(t *testing.T) {
 	if strings.Contains(full, "{{module}}") || !strings.Contains(full, modulePath()+"/admin") {
 		t.Error("llms-full.txt placeholders are not filled")
 	}
+
+	// llms.txt lists every page, each with a sentence of its own.
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/llms.txt", nil))
+	index := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.HasPrefix(index, "# Tungsten\n\n> ") || !strings.Contains(index, SiteURL+"/llms-full.txt") {
+		t.Fatalf("llms.txt = %d:\n%s", rec.Code, index)
+	}
+	for _, p := range s.docs.Pages {
+		line := "- [" + p.Title + "](" + SiteURL + "/docs/" + p.Slug + "/): "
+		i := strings.Index(index, line)
+		if i < 0 {
+			t.Errorf("llms.txt lacks %q with a description", p.Title)
+			continue
+		}
+		desc, _, _ := strings.Cut(index[i+len(line):], "\n")
+		if len(desc) < 20 || strings.ContainsAny(desc, "`{}") && !strings.Contains(desc, "{id}") {
+			t.Errorf("llms.txt describes %q as %q", p.Title, desc)
+		}
+	}
+}
+
+func TestFirstSentence(t *testing.T) {
+	for src, want := range map[string]string{
+		"# Tables\n\n`Table()` describes the list. Every column names one.":               "Table() describes the list.",
+		"# Media\n\n```go\nx := 1\n\ny := 2\n```\n\nA [field](../forms/) attaches files.": "A field attaches files.",
+		"# Tags\n\nRun `go run . migrate` after the first one. Then tag.":                 "Run go run . migrate after the first one.",
+		"# Empty\n\n- only a list": "",
+	} {
+		if got := firstSentence(src); got != want {
+			t.Errorf("firstSentence(%q) = %q, want %q", src, got, want)
+		}
+	}
 }
 
 func TestExportWritesTheDocs(t *testing.T) {
@@ -110,7 +143,7 @@ func TestExportWritesTheDocs(t *testing.T) {
 	if err := export(out); err != nil {
 		t.Fatal(err)
 	}
-	for _, f := range []string{"docs/index.html", "docs/introduction/index.html", "docs/tables/index.html", "llms-full.txt", "static/css/docs.css", "_headers", "_redirects", "docs/search.json"} {
+	for _, f := range []string{"docs/index.html", "docs/introduction/index.html", "docs/tables/index.html", "llms.txt", "llms-full.txt", "static/css/docs.css", "_headers", "_redirects", "docs/search.json"} {
 		if _, err := os.Stat(filepath.Join(out, filepath.FromSlash(f))); err != nil {
 			t.Errorf("export lacks %s", f)
 		}

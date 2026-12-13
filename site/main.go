@@ -259,6 +259,16 @@ func handler(dev bool) (http.Handler, error) {
 		w.Header().Set("Cache-Control", "no-cache")
 		_, _ = w.Write(cur.docs.llmsFull())
 	})
+	mux.HandleFunc("GET /llms.txt", func(w http.ResponseWriter, r *http.Request) {
+		cur, err := current()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = w.Write(cur.docs.llmsIndex())
+	})
 	mux.HandleFunc("GET /favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/static/brand/icon.svg", http.StatusMovedPermanently)
 	})
@@ -277,7 +287,7 @@ func headers(next http.Handler) http.Handler {
 	})
 }
 
-// export writes index.html, the docs, llms-full.txt and the static files to
+// export writes index.html, the docs, llms.txt, llms-full.txt and the static files to
 // out, for any static host.
 func export(out string) error {
 	s, err := load()
@@ -328,6 +338,9 @@ func export(out string) error {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(out, "llms-full.txt"), s.docs.llmsFull(), 0o644); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(out, "llms.txt"), s.docs.llmsIndex(), 0o644); err != nil {
 		return err
 	}
 	if err := os.WriteFile(filepath.Join(out, "robots.txt"), []byte("User-agent: *\nAllow: /\n\nSitemap: "+SiteURL+"/sitemap.xml\n"), 0o644); err != nil {

@@ -142,14 +142,54 @@ func Run(o Options) (Report, error) {
 		}
 	}
 
-	// 5. The agent skill.
+	// 5. The agent skill, and its line in AGENTS.md, whose list of skills
+	// tells agents which to load.
 	skill := filepath.Join(".agents", "skills", "admin-panel", "SKILL.md")
 	if len(o.Skill) > 0 && !exists(skill) {
 		if err := write(skill, o.Skill); err != nil {
 			return rep, err
 		}
 	}
+	if text, err := os.ReadFile(filepath.Join(o.Dir, "AGENTS.md")); err == nil && len(o.Skill) > 0 {
+		if listed, changed := ListSkill(text); changed {
+			if err := write("AGENTS.md", listed); err != nil {
+				return rep, err
+			}
+		}
+	}
 	return rep, nil
+}
+
+// skillLine is the panel skill's entry in an app's AGENTS.md.
+const skillLine = "- `admin-panel` — The admin panel at /admin: resources (tables, forms, filters, actions), who sees what, widgets, pages, plugins and their tests."
+
+// ListSkill adds the panel's skill to the list of skills in an app's
+// AGENTS.md: as the last item of its "## Skills" section, or in a section
+// of its own when there is none. A file that names it already is returned
+// unchanged, with false.
+func ListSkill(agents []byte) ([]byte, bool) {
+	text := strings.ReplaceAll(string(agents), "\r\n", "\n")
+	if strings.Contains(text, "`admin-panel`") {
+		return agents, false
+	}
+	lines := strings.Split(text, "\n")
+	section := slices.IndexFunc(lines, func(l string) bool { return strings.TrimSpace(l) == "## Skills" })
+	if section < 0 {
+		text = strings.TrimRight(text, "\n") + "\n\n## Skills\n\nLoad the relevant skill under `.agents/skills/` when working on these areas:\n\n" + skillLine + "\n"
+	} else {
+		at := section + 1
+		for i := section + 1; i < len(lines) && !strings.HasPrefix(lines[i], "#"); i++ {
+			if strings.HasPrefix(lines[i], "- ") {
+				at = i + 1
+			}
+		}
+		lines = slices.Insert(lines, at, skillLine)
+		text = strings.Join(lines, "\n")
+	}
+	if strings.Contains(string(agents), "\r\n") {
+		text = strings.ReplaceAll(text, "\n", "\r\n")
+	}
+	return []byte(text), true
 }
 
 // appModule reads the module path of a Laravel for Go app's go.mod.

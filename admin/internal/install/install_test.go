@@ -67,7 +67,7 @@ func TestInstallIntoAFreshApp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"write panel/posts.go", "write panel/users.go", "write panel/panel.go", "write bootstrap/app.go", "write .env.example", "write .agents/skills/admin-panel/SKILL.md"} {
+	for _, want := range []string{"write panel/posts.go", "write panel/users.go", "write panel/panel.go", "write bootstrap/app.go", "write .env.example", "write .agents/skills/admin-panel/SKILL.md", "write AGENTS.md"} {
 		if !strings.Contains(strings.Join(rep.Changes, "\n"), want) {
 			t.Errorf("changes lack %q: %v", want, rep.Changes)
 		}
@@ -93,6 +93,10 @@ func TestInstallIntoAFreshApp(t *testing.T) {
 	}
 	if env := read(t, dir, ".env.example"); !strings.Contains(env, "\nADMIN_EMAILS=\n") || !strings.HasPrefix(env, "APP_NAME=App\n") {
 		t.Errorf(".env.example:\n%s", env)
+	}
+
+	if agents := read(t, dir, "AGENTS.md"); !strings.Contains(agents, "- `database-and-models` — Models, queries and migrations.\n"+skillLine+"\n\n## Notes") {
+		t.Errorf("AGENTS.md does not list the skill last among the skills:\n%s", agents)
 	}
 
 	// Again: nothing to change.
@@ -165,5 +169,22 @@ func TestRefusesWhatIsNotALaravelApp(t *testing.T) {
 	}
 	if _, err := Run(Options{Dir: dir, Admin: adminPath}); err == nil || !strings.Contains(err.Error(), "not a Laravel for Go app") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestListSkill(t *testing.T) {
+	// No section: one of its own at the end.
+	got, changed := ListSkill([]byte("# App\n\nNotes.\n"))
+	if want := "# App\n\nNotes.\n\n## Skills\n\nLoad the relevant skill under `.agents/skills/` when working on these areas:\n\n" + skillLine + "\n"; !changed || string(got) != want {
+		t.Errorf("without a section:\n%s", got)
+	}
+	// The last section of the file, in CRLF.
+	got, changed = ListSkill([]byte("# App\r\n\r\n## Skills\r\n\r\n- `a` — A.\r\n"))
+	if want := "# App\r\n\r\n## Skills\r\n\r\n- `a` — A.\r\n" + skillLine + "\r\n"; !changed || string(got) != want {
+		t.Errorf("in CRLF: %q", got)
+	}
+	// Listed already: unchanged.
+	if again, changed := ListSkill(got); changed || string(again) != string(got) {
+		t.Errorf("a second run changed it: %q", again)
 	}
 }

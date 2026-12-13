@@ -15,7 +15,7 @@ var docsNav = []struct {
 	Section string
 	Pages   []string
 }{
-	{"Getting started", []string{"introduction", "installation", "first-resource", "access", "coming-from-filament", "troubleshooting"}},
+	{"Getting started", []string{"introduction", "installation", "first-resource", "ai-agents", "access", "coming-from-filament", "troubleshooting"}},
 	{"Resources", []string{"resources", "tables", "forms", "filters-and-tabs", "actions", "detail-and-relations"}},
 	{"Features", []string{"dashboard", "user-dashboards", "media", "tags-and-translations", "pages-and-settings"}},
 	{"Appearance", []string{"branding", "themes"}},
@@ -150,6 +150,53 @@ func (set *docSet) llmsFull() []byte {
 	}
 	return []byte(b.String())
 }
+
+// llmsIndex is the short guide for AI agents at /llms.txt, in the
+// llmstxt.org format: what Tungsten is, where the whole documentation is,
+// and each page with its first sentence.
+func (set *docSet) llmsIndex() []byte {
+	var b strings.Builder
+	b.WriteString("# Tungsten\n\n> The admin panel for Laravel for Go (" + modulePath() + "/admin): describe a model in Go and get a full admin panel at /admin, compiled into the app's binary. Laravel for Go is not Laravel PHP: never guess its APIs from PHP.\n\n")
+	b.WriteString("- Every page below in one file: " + SiteURL + "/llms-full.txt\n")
+	b.WriteString("- The agent skill, the panel's rules in one page, which the installer copies to .agents/skills/admin-panel/SKILL.md: " + RepoURL + "/blob/main/admin/.agents/skills/admin-panel/SKILL.md\n")
+	b.WriteString("- The Go API: https://pkg.go.dev/" + modulePath() + "/admin\n")
+	for _, sec := range set.Sections {
+		b.WriteString("\n## " + sec.Title + "\n\n")
+		for _, p := range sec.Pages {
+			b.WriteString("- [" + p.Title + "](" + SiteURL + "/docs/" + p.Slug + "/)")
+			if s := firstSentence(p.Source); s != "" {
+				b.WriteString(": " + s)
+			}
+			b.WriteString("\n")
+		}
+	}
+	return []byte(b.String())
+}
+
+// firstSentence is the first sentence of a page's first paragraph, without
+// Markdown: what the page is about, in a line.
+func firstSentence(src string) string {
+	src = reFence.ReplaceAllString(src, "")
+	for para := range strings.SplitSeq(src, "\n\n") {
+		para = strings.TrimSpace(para)
+		if para == "" || reNotProse.MatchString(para) {
+			continue
+		}
+		text := reLink.ReplaceAllString(strings.Join(strings.Fields(para), " "), "$1")
+		text = strings.NewReplacer("`", "", "**", "").Replace(text)
+		if loc := reSentenceEnd.FindStringIndex(text); loc != nil {
+			text = text[:loc[0]+1]
+		}
+		return text
+	}
+	return ""
+}
+
+var (
+	reFence       = regexp.MustCompile("(?ms)^```.*?^```[ \t]*$")
+	reNotProse    = regexp.MustCompile(`^(#|\||!\[|- |\d+\. |<|>)`)
+	reSentenceEnd = regexp.MustCompile(`[.:]\s+[A-Z(]`)
+)
 
 // docsRedirect is /docs/ in an exported site, which has no server to
 // redirect: a page that sends the browser to the first page.

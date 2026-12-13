@@ -15,6 +15,7 @@ import (
 	"go.laravel.com/console"
 
 	"github.com/tungstengo/tungsten/admin/internal/gen"
+	"github.com/tungstengo/tungsten/admin/internal/install"
 	"github.com/tungstengo/tungsten/admin/internal/lg"
 )
 
@@ -101,7 +102,8 @@ func modulePath(goMod string) (string, error) {
 }
 
 // skillsCommand is admin:skills: it copies the panel's agent skill into the
-// application, so AI agents working on the app follow the panel's rules.
+// application, so AI agents working on the app follow the panel's rules,
+// and lists it in AGENTS.md, which tells agents which skills to load.
 type skillsCommand struct {
 	dir   string
 	force bool
@@ -130,5 +132,13 @@ func (c *skillsCommand) Run(ctx context.Context, con *console.Console) error {
 		return err
 	}
 	con.Successf("Copied the admin-panel skill to %s", path)
+	if text, err := os.ReadFile("AGENTS.md"); err == nil {
+		if listed, changed := install.ListSkill(text); changed {
+			if err := os.WriteFile("AGENTS.md", listed, 0o644); err != nil {
+				return err
+			}
+			con.Successf("Listed it in AGENTS.md")
+		}
+	}
 	return nil
 }
