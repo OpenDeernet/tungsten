@@ -23,3 +23,20 @@ func HasAuth(r *web.Request) (ok bool) {
 	auth.Check(r)
 	return true
 }
+
+// Attempt checks email and password against the app's users and signs the
+// user in: an *web.InputError when they do not match.
+func Attempt(r *web.Request, email, password string, remember bool) error {
+	return auth.Attempt(r, email, password, remember)
+}
+
+// Login signs user in without a password, once another proof was given.
+func Login[U auth.Authenticatable](r *web.Request, user *U, remember bool) error {
+	return auth.Login(r, user, remember)
+}
+
+// Logout signs the user out and renews the session.
+func Logout(r *web.Request) error { return auth.Logout(r) }
+
+// CheckPassword reports whether password is the signed-in user's.
+func CheckPassword(r *web.Request, password string) bool { return auth.CheckPassword(r, password) }

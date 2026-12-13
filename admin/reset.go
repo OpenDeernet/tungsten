@@ -9,8 +9,9 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/mail"
-	"go.laravel.com/rate"
 	"go.laravel.com/web"
+
+	"github.com/tungstengo/tungsten/admin/internal/lg"
 )
 
 // PasswordResets lets panel users who forgot their password get a link by
@@ -55,7 +56,7 @@ func PasswordReset[T auth.Authenticatable, P interface {
 
 // forgotLimit is how many reset links one address may ask for per minute,
 // whatever the email: each request costs a lookup and maybe an email.
-var forgotLimit = rate.PerMinute(5)
+var forgotLimit = lg.PerMinute(5)
 
 // minPassword is the shortest new password a reset accepts.
 const minPassword = 8
@@ -90,14 +91,15 @@ func (p *Panel) forgotPassword(r *web.Request) *web.Response {
 	}
 
 	key := "admin-forgot:" + r.IP()
-	if _, err := rate.Check(r, key, forgotLimit); err != nil {
-		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			errs.add("email", "throttled", int(tooMany.RetryAfter.Seconds()+0.999))
-			return invalid(errs)
-		}
+	wait, err := lg.Wait(r, key, forgotLimit)
+	if err != nil {
 		return web.Fail(err)
 	}
-	if err := rate.Hit(r, key, forgotLimit); err != nil {
+	if wait > 0 {
+		errs.add("email", "throttled", wait)
+		return invalid(errs)
+	}
+	if err := lg.Hit(r, key, forgotLimit); err != nil {
 		return web.Fail(err)
 	}
 	if err := p.cfg.PasswordReset.send(r, email); err != nil {
@@ -121,7 +123,7 @@ func (p *Panel) checkReset(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !ok {
-		if err := rate.Hit(r, resetCheckKey(r), resetCheckLimit); err != nil {
+		if err := lg.Hit(r, resetCheckKey(r), resetCheckLimit); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -131,19 +133,19 @@ func (p *Panel) checkReset(r *web.Request) *web.Response {
 // resetCheckLimit caps the wrong reset links one address may try, on the
 // check and on the reset itself: tokens are long and random, so this is
 // defence in depth and a bound on the work they cost.
-var resetCheckLimit = rate.PerMinute(10)
+var resetCheckLimit = lg.PerMinute(10)
 
 func resetCheckKey(r *web.Request) string { return "admin-reset-check:" + r.IP() }
 
 // resetThrottled answers 429 once an address has tried too many wrong
 // links, or nil.
 func resetThrottled(r *web.Request) *web.Response {
-	if _, err := rate.Check(r, resetCheckKey(r), resetCheckLimit); err != nil {
-		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return web.JSON(map[string]any{"message": "Too many attempts.", "retry_after": int(tooMany.RetryAfter.Seconds() + 0.999)}).
-				WithStatus(http.StatusTooManyRequests)
-		}
+	wait, err := lg.Wait(r, resetCheckKey(r), resetCheckLimit)
+	if err != nil {
 		return web.Fail(err)
+	}
+	if wait > 0 {
+		return web.JSON(map[string]any{"message": "Too many attempts.", "retry_after": wait}).WithStatus(http.StatusTooManyRequests)
 	}
 	return nil
 }
@@ -181,7 +183,7 @@ func (p *Panel) resetPassword(r *web.Request) *web.Response {
 	}
 	if err := p.cfg.PasswordReset.reset(r, email, token, password); err != nil {
 		if _, bad := errors.AsType[*web.InputError](err); bad {
-			if err := rate.Hit(r, resetCheckKey(r), resetCheckLimit); err != nil {
+			if err := lg.Hit(r, resetCheckKey(r), resetCheckLimit); err != nil {
 				return web.Fail(err)
 			}
 			errs.add("email", "reset_invalid", nil)

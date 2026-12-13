@@ -459,31 +459,13 @@ func (p *Panel) store(r *web.Request) *web.Response {
 		return invalid(errs)
 	}
 
-	picked := takeMany(fields, values)
-	media := takeMedia(fields, values)
-	tags := takeTags(fields, values)
-	if err := prepareMedia(r, fields, media); err != nil {
-		return web.Fail(err)
-	}
 	var id any
-	err = p.inTransaction(r, len(picked) > 0 || len(media) > 0 || len(tags) > 0 || hasUploads(res), func(tr *web.Request) error {
+	picked, err := p.saveForm(r, res, fields, values, false, func(tr *web.Request) (string, error) {
 		var err error
-		if id, err = res.create(tr, res, values); err != nil {
-			return err
-		}
-		if err := p.syncMedia(tr, res, fields, fmt.Sprint(id), media); err != nil {
-			return err
-		}
-		if err := p.syncTags(tr, res, fields, fmt.Sprint(id), tags); err != nil {
-			return err
-		}
-		if err := p.syncMany(tr, res, fields, fmt.Sprint(id), picked); err != nil {
-			return err
-		}
-		return claimUploads(tr, fields, values, media)
+		id, err = res.create(tr, res, values)
+		return fmt.Sprint(id), err
 	})
 	if err != nil {
-		discardPrepared(r, fields, media)
 		if resp := brokeUnique(err, fields); resp != nil {
 			return resp
 		}
@@ -497,6 +479,42 @@ func (p *Panel) store(r *web.Request) *web.Response {
 	}
 	p.logActivity(r, res, id, p.titleFor(r, res, fmt.Sprint(id)), activityCreated, logged)
 	return web.JSON(map[string]any{"id": id}).WithStatus(http.StatusCreated)
+}
+
+// saveForm is what a create and an update share once the input is valid:
+// the relation, media and tag values come out of values; then, in one
+// transaction when any of them (or uploads, or force) needs it, write puts
+// the record and returns its id, and its media, tags and links follow and
+// its uploads are claimed. Files prepared for it are discarded if it fails.
+// It returns the links picked, for the activity log.
+func (p *Panel) saveForm(r *web.Request, res Resource, fields []field.Field, values map[string]any, force bool, write func(tr *web.Request) (string, error)) (map[string][]string, error) {
+	picked := takeMany(fields, values)
+	media := takeMedia(fields, values)
+	tags := takeTags(fields, values)
+	if err := prepareMedia(r, fields, media); err != nil {
+		return nil, err
+	}
+	err := p.inTransaction(r, force || len(picked) > 0 || len(media) > 0 || len(tags) > 0 || hasUploads(res), func(tr *web.Request) error {
+		id, err := write(tr)
+		if err != nil {
+			return err
+		}
+		if err := p.syncMedia(tr, res, fields, id, media); err != nil {
+			return err
+		}
+		if err := p.syncTags(tr, res, fields, id, tags); err != nil {
+			return err
+		}
+		if err := p.syncMany(tr, res, fields, id, picked); err != nil {
+			return err
+		}
+		return claimUploads(tr, fields, values, media)
+	})
+	if err != nil {
+		discardPrepared(r, fields, media)
+		return nil, err
+	}
+	return picked, nil
 }
 
 func (p *Panel) updateRecord(r *web.Request) *web.Response {
@@ -534,41 +552,20 @@ func (p *Panel) updateRecord(r *web.Request) *web.Response {
 		return invalid(errs)
 	}
 
-	picked := takeMany(fields, values)
-	media := takeMedia(fields, values)
-	tags := takeTags(fields, values)
-	if err := prepareMedia(r, fields, media); err != nil {
-		return web.Fail(err)
-	}
 	// The version is checked again with the row locked: an edit saved since
 	// the check above is not overwritten...
-	err = p.inTransaction(r, len(picked) > 0 || len(media) > 0 || len(tags) > 0 || seen != "" || hasUploads(res), func(tr *web.Request) error {
+	picked, err := p.saveForm(r, res, fields, values, seen != "", func(tr *web.Request) (string, error) {
 		if seen != "" {
 			current, err := res.lockedVersion(tr, res, key)
 			if err != nil {
-				return err
+				return "", err
 			}
 			if current != "" && current != seen {
-				return errStale
+				return "", errStale
 			}
 		}
-		if err := res.update(tr, res, key, values); err != nil {
-			return err
-		}
-		if err := p.syncMedia(tr, res, fields, key, media); err != nil {
-			return err
-		}
-		if err := p.syncTags(tr, res, fields, key, tags); err != nil {
-			return err
-		}
-		if err := p.syncMany(tr, res, fields, key, picked); err != nil {
-			return err
-		}
-		return claimUploads(tr, fields, values, media)
+		return key, res.update(tr, res, key, values)
 	})
-	if err != nil {
-		discardPrepared(r, fields, media)
-	}
 	if errors.Is(err, errStale) {
 		return p.conflict(r, res, key, p.version(r, res, key))
 	}

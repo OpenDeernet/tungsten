@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
 	"github.com/tungstengo/tungsten/admin/internal/lg"
@@ -33,14 +32,14 @@ type UserInfo struct {
 // may fill the last to keep the owner out, so a browser that signed in as
 // the account before skips it (device.go), and filling it is logged.
 var (
-	loginLimit        = rate.PerMinute(5)
-	loginAddressLimit = rate.PerMinute(20)
-	loginAccountLimit = rate.PerHour(30)
+	loginLimit        = lg.PerMinute(5)
+	loginAddressLimit = lg.PerMinute(20)
+	loginAccountLimit = lg.PerHour(30)
 )
 
 type loginBucket struct {
 	key   string
-	limit rate.Limit
+	limit lg.Limit
 	// cleared by the right password; an address keeps its count, as an
 	// office shares one.
 	cleared bool
@@ -176,12 +175,13 @@ func (p *Panel) login(r *web.Request) *web.Response {
 
 	buckets := p.loginBuckets(r, email)
 	for _, b := range buckets {
-		if _, err := rate.Check(r, b.key, b.limit); err != nil {
-			if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-				errs.add("email", "throttled", int(tooMany.RetryAfter.Seconds()+0.999))
-				return invalid(errs)
-			}
+		wait, err := lg.Wait(r, b.key, b.limit)
+		if err != nil {
 			return web.Fail(err)
+		}
+		if wait > 0 {
+			errs.add("email", "throttled", wait)
+			return invalid(errs)
 		}
 	}
 
@@ -189,11 +189,11 @@ func (p *Panel) login(r *web.Request) *web.Response {
 	if err != nil {
 		if _, failed := errors.AsType[*web.InputError](err); failed {
 			for _, b := range buckets {
-				if hitErr := rate.Hit(r, b.key, b.limit); hitErr != nil {
+				if hitErr := lg.Hit(r, b.key, b.limit); hitErr != nil {
 					return web.Fail(hitErr)
 				}
 				if b.account {
-					if q, _ := rate.Check(r, b.key, b.limit); q.Remaining == 0 {
+					if left, _ := lg.Left(r, b.key, b.limit); left == 0 {
 						slog.WarnContext(r, "admin: sign-in held for an hour after many wrong passwords; browsers that signed in as it before may still try", "email", email)
 					}
 				}
@@ -207,7 +207,7 @@ func (p *Panel) login(r *web.Request) *web.Response {
 		if !b.cleared {
 			continue
 		}
-		if err := rate.Clear(r, b.key); err != nil {
+		if err := lg.Clear(r, b.key); err != nil {
 			return web.Fail(err)
 		}
 	}
@@ -219,7 +219,7 @@ func (p *Panel) login(r *web.Request) *web.Response {
 	// A valid account without panel access is signed out again, so a
 	// customer's login cannot linger in the admin's session cookie...
 	if err := p.access(r); err != nil {
-		_ = auth.Logout(r)
+		_ = lg.Logout(r)
 		return web.JSON(map[string]string{"message": "This account cannot use the admin panel."}).WithStatus(http.StatusForbidden)
 	}
 
@@ -230,7 +230,7 @@ func (p *Panel) login(r *web.Request) *web.Response {
 // on, holds the sign-in until their code.
 func (p *Panel) signIn(r *web.Request, email, password string, remember bool) (twoStep bool, err error) {
 	if p.cfg.TwoFactor == nil {
-		return false, auth.Attempt(r, email, password, remember)
+		return false, lg.Attempt(r, email, password, remember)
 	}
 	r.Session().Forget(pendingKey)
 	return p.beginTwoFactor(r, email, password, remember)
@@ -242,7 +242,7 @@ func (p *Panel) logout(r *web.Request) *web.Response {
 		r.Session().Forget(pendingKey)
 	}
 	if auth.ID(r) != "" {
-		if err := auth.Logout(r); err != nil {
+		if err := lg.Logout(r); err != nil {
 			return web.Fail(err)
 		}
 	}

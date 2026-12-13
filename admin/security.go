@@ -2,13 +2,11 @@ package admin
 
 import (
 	"crypto/rand"
-	"errors"
 	"net/url"
 	"slices"
 	"strings"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/rate"
 	"go.laravel.com/vite"
 	"go.laravel.com/web"
 
@@ -108,23 +106,23 @@ func (p *Panel) contentSecurityPolicy(nonce string) string {
 // passwordLimit is how many wrong passwords a signed-in user may give per
 // minute where the panel asks for it again (profile, two-factor): someone
 // at a session left open must not try passwords at full speed.
-var passwordLimit = rate.PerMinute(5)
+var passwordLimit = lg.PerMinute(5)
 
 // checkPassword checks the signed-in user's password, counting wrong ones.
 // It answers the rule to report on the password field, or "".
 func checkPassword(r *web.Request, password string) (rule string, retryAfter int, err error) {
 	key := "admin-password:" + auth.ID(r)
-	if _, err := rate.Check(r, key, passwordLimit); err != nil {
-		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
-			return "throttled", int(tooMany.RetryAfter.Seconds() + 0.999), nil
+	if wait, err := lg.Wait(r, key, passwordLimit); err != nil || wait > 0 {
+		if wait > 0 {
+			return "throttled", wait, nil
 		}
 		return "", 0, err
 	}
 	if password == "" {
 		return "required", 0, nil
 	}
-	if !auth.CheckPassword(r, password) {
-		return "current_password", 0, rate.Hit(r, key, passwordLimit)
+	if !lg.CheckPassword(r, password) {
+		return "current_password", 0, lg.Hit(r, key, passwordLimit)
 	}
-	return "", 0, rate.Clear(r, key)
+	return "", 0, lg.Clear(r, key)
 }

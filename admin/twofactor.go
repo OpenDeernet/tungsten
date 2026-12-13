@@ -23,9 +23,10 @@ import (
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
-	"go.laravel.com/rate"
 	"go.laravel.com/schema"
 	"go.laravel.com/web"
+
+	"github.com/tungstengo/tungsten/admin/internal/lg"
 )
 
 // TwoFactors adds time-based one-time codes (TOTP, RFC 6238) to the panel's
@@ -60,7 +61,7 @@ func TwoFactor[T auth.Authenticatable]() *TwoFactors {
 			if len(rows) == 0 {
 				return errors.New("admin: the signing-in user is gone")
 			}
-			return auth.Login(r, &rows[0], remember)
+			return lg.Login(r, &rows[0], remember)
 		},
 	}
 }
@@ -102,8 +103,8 @@ const (
 // codeDayLimit caps a day's guesses, so a known password and a patient
 // attacker still stand little chance against the six digits.
 var (
-	codeLimit    = rate.PerMinute(5)
-	codeDayLimit = rate.PerDay(30)
+	codeLimit    = lg.PerMinute(5)
+	codeDayLimit = lg.PerDay(30)
 )
 
 // passedKey holds, in the session, the id of the user who showed a code (or
@@ -283,14 +284,15 @@ func (p *Panel) loginTwoFactor(r *web.Request) *web.Response {
 	key, dayKey := "admin-2fa:"+pending.ID, "admin-2fa-day:"+pending.ID
 	for _, limit := range []struct {
 		key   string
-		limit rate.Limit
+		limit lg.Limit
 	}{{key, codeLimit}, {dayKey, codeDayLimit}} {
-		if _, err := rate.Check(r, limit.key, limit.limit); err != nil {
-			if tooMany, isLimit := errors.AsType[*rate.TooManyAttemptsError](err); isLimit {
-				errs.add(field, "throttled", int(tooMany.RetryAfter.Seconds()+0.999))
-				return invalid(errs)
-			}
+		wait, err := lg.Wait(r, limit.key, limit.limit)
+		if err != nil {
 			return web.Fail(err)
+		}
+		if wait > 0 {
+			errs.add(field, "throttled", wait)
+			return invalid(errs)
 		}
 	}
 
@@ -299,16 +301,16 @@ func (p *Panel) loginTwoFactor(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !passed {
-		if err := rate.Hit(r, key, codeLimit); err != nil {
+		if err := lg.Hit(r, key, codeLimit); err != nil {
 			return web.Fail(err)
 		}
-		if err := rate.Hit(r, dayKey, codeDayLimit); err != nil {
+		if err := lg.Hit(r, dayKey, codeDayLimit); err != nil {
 			return web.Fail(err)
 		}
 		errs.add(field, "two_factor", nil)
 		return invalid(errs)
 	}
-	if err := rate.Clear(r, key); err != nil {
+	if err := lg.Clear(r, key); err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Forget(pendingKey)
@@ -317,7 +319,7 @@ func (p *Panel) loginTwoFactor(r *web.Request) *web.Response {
 	}
 	r.Session().Put(passedKey, pending.ID)
 	if err := p.access(r); err != nil {
-		_ = auth.Logout(r)
+		_ = lg.Logout(r)
 		return web.JSON(map[string]string{"message": "This account cannot use the admin panel."}).WithStatus(http.StatusForbidden)
 	}
 	return web.JSON(map[string]string{"redirect": safeNext(fmt.Sprint(body["next"]), p.cfg.Path)})
@@ -483,17 +485,18 @@ func (p *Panel) confirmTwoFactor(r *web.Request) *web.Response {
 	// be able to try codes without end.
 	errs := fieldErrors{}
 	key := "admin-2fa-confirm:" + auth.ID(r)
-	if _, err := rate.Check(r, key, codeLimit); err != nil {
-		if tooMany, isLimit := errors.AsType[*rate.TooManyAttemptsError](err); isLimit {
-			errs.add("code", "throttled", int(tooMany.RetryAfter.Seconds()+0.999))
-			return invalid(errs)
-		}
+	wait, err := lg.Wait(r, key, codeLimit)
+	if err != nil {
 		return web.Fail(err)
+	}
+	if wait > 0 {
+		errs.add("code", "throttled", wait)
+		return invalid(errs)
 	}
 	code, _ := body["code"].(string)
 	step := checkCode(secret, code, date.Now(r), 0)
 	if step == 0 {
-		if err := rate.Hit(r, key, codeLimit); err != nil {
+		if err := lg.Hit(r, key, codeLimit); err != nil {
 			return web.Fail(err)
 		}
 		errs.add("code", "two_factor", nil)

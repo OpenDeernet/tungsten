@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	"go.laravel.com/auth"
-	"go.laravel.com/rate"
 	"go.laravel.com/web"
 
 	"github.com/tungstengo/tungsten/admin/column"
@@ -42,7 +41,7 @@ func (p *Panel) upload(r *web.Request) *web.Response {
 	if who == "" {
 		who = r.IP()
 	}
-	if _, err := rate.Attempt(r, "admin-upload:"+who, uploadLimit); err != nil {
+	if err := lg.Throttle(r, "admin-upload:"+who, uploadLimit); err != nil {
 		return web.Fail(err)
 	}
 
@@ -142,7 +141,7 @@ func (p *Panel) filesAllowed(r *web.Request, res Resource, spec field.Spec, valu
 
 // uploadLimit is how many files one user may upload a minute: plenty for a
 // gallery dropped at once, slow for someone filling the disk.
-var uploadLimit = rate.PerMinute(60)
+var uploadLimit = lg.PerMinute(60)
 
 // safePath reports whether a stored file path sent by a form is a plain
 // relative path, so a request cannot point a record at ../.env or /etc.
