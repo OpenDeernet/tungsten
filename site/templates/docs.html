@@ -45,6 +45,12 @@
 
 <div class="wrap docs-layout">
   <nav class="docs-side" aria-label="Documentation">
+    <div class="docs-search" data-search hidden>
+      <label class="docs-search-label" for="docs-search-input">Search the docs</label>
+      <input id="docs-search-input" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false" aria-describedby="docs-search-status" aria-controls="docs-search-results">
+      <p id="docs-search-status" class="docs-search-status" aria-live="polite"></p>
+      <ul id="docs-search-results" class="docs-search-results"></ul>
+    </div>
     <details class="docs-menu" open>
       <summary>Contents</summary>
       {{range .Sections}}

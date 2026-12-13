@@ -88,3 +88,17 @@
   .docs-pager { grid-template-columns: 1fr; }
   .docs-next { grid-column: 1; }
 }
+
+/* Search: hidden without script, as it needs it. */
+.docs-search { margin-bottom: var(--space-m); }
+.docs-search-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.docs-search input { width: 100%; padding: 8px 12px; border: 1px solid var(--color-line); border-radius: var(--radius-s); background: var(--color-surface); color: var(--color-ink); font: inherit; font-size: 0.9375rem; }
+.docs-search input::placeholder { color: var(--color-muted); opacity: 1; }
+.docs-search-status { margin: var(--space-xs) 0 0; font-size: 0.8125rem; color: var(--color-muted); }
+.docs-search-status:empty { display: none; }
+.docs-search-results { margin: var(--space-xs) 0 0; padding: 0; list-style: none; }
+.docs-search-results a { display: block; margin-left: 0; padding: 8px 10px; border-radius: var(--radius-s); color: var(--color-ink); text-decoration: none; }
+.docs-search-results a:hover, .docs-search-results a[aria-selected="true"] { background: var(--color-paper-2); }
+.docs-search-results strong { display: block; font-weight: 600; font-size: 0.9375rem; }
+.docs-search-results span { display: block; margin-top: 2px; font-size: 0.8125rem; color: var(--color-muted); overflow-wrap: anywhere; }
+.docs-search-results mark { background: none; color: var(--color-accent-text); font-weight: 600; }

@@ -238,6 +238,16 @@ func handler(dev bool) (http.Handler, error) {
 		w.Header().Set("Cache-Control", "no-cache")
 		_, _ = w.Write(page)
 	})
+	mux.HandleFunc("GET /docs/search.json", func(w http.ResponseWriter, r *http.Request) {
+		cur, err := current()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = w.Write(cur.docs.searchIndex())
+	})
 	mux.HandleFunc("GET /llms-full.txt", func(w http.ResponseWriter, r *http.Request) {
 		cur, err := current()
 		if err != nil {
@@ -312,6 +322,9 @@ func export(out string) error {
 		if err := os.WriteFile(filepath.Join(dir, "index.html"), html, 0o644); err != nil {
 			return err
 		}
+	}
+	if err := os.WriteFile(filepath.Join(out, "docs", "search.json"), s.docs.searchIndex(), 0o644); err != nil {
+		return err
 	}
 	if err := os.WriteFile(filepath.Join(out, "llms-full.txt"), s.docs.llmsFull(), 0o644); err != nil {
 		return err

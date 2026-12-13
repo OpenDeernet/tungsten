@@ -80,4 +80,102 @@
   if (current && side.scrollHeight > side.clientHeight) {
     side.scrollTop = current.offsetTop - side.clientHeight / 2;
   }
+
+  // Docs search: docs/search.json, fetched the first time the box is used,
+  // holds every page cut at its headings. A section matches when it holds
+  // every word typed; a match in the page title or the heading ranks first.
+  var box = document.querySelector('[data-search]');
+  if (box) {
+    var input = box.querySelector('input');
+    var list = box.querySelector('ul');
+    var status = box.querySelector('[aria-live]');
+    var index = null;
+    var loading = null;
+    var picked = -1;
+    box.hidden = false;
+
+    var load = function () {
+      if (!loading) {
+        loading = fetch('../search.json')
+          .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+          .then(function (entries) {
+            index = entries.map(function (e) {
+              return { e: e, title: (e.p + ' ' + (e.h || '')).toLowerCase(), text: e.t.toLowerCase() };
+            });
+          })
+          .catch(function () { status.textContent = 'Search could not load; reload the page to try again.'; loading = null; });
+      }
+      return loading;
+    };
+    var escapeHTML = function (s) {
+      return s.replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+    };
+    var escapeRE = function (s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); };
+    // snippet is a few words of the section around the first word typed,
+    // with the words typed marked.
+    var snippet = function (text, words) {
+      var at = text.toLowerCase().indexOf(words[0]);
+      var from = Math.max(0, at - 60);
+      var part = (from > 0 ? '… ' : '') + text.slice(from, from + 160) + (from + 160 < text.length ? ' …' : '');
+      var html = escapeHTML(part);
+      words.forEach(function (w) {
+        html = html.replace(new RegExp('(' + escapeRE(escapeHTML(w)) + ')', 'ig'), '<mark>$1</mark>');
+      });
+      return html;
+    };
+    var select = function (i) {
+      list.querySelectorAll('a').forEach(function (a, j) { a.setAttribute('aria-selected', String(i === j)); });
+      picked = i;
+    };
+    var render = function () {
+      var q = input.value.trim().toLowerCase();
+      list.innerHTML = '';
+      picked = -1;
+      if (q.length < 2) { status.textContent = ''; return; }
+      if (!index) { status.textContent = 'Loading…'; load().then(function () { if (index) render(); }); return; }
+      var words = q.split(/\s+/);
+      var shown = [];
+      index.forEach(function (x) {
+        var all = x.title + ' ' + x.text;
+        if (!words.every(function (w) { return all.indexOf(w) >= 0; })) return;
+        var score = 0;
+        words.forEach(function (w) {
+          if (x.title.indexOf(w) >= 0) score += 10;
+          score += Math.min(x.text.split(w).length - 1, 5);
+        });
+        shown.push({ x: x, score: score });
+      });
+      shown.sort(function (a, b) { return b.score - a.score; });
+      shown = shown.slice(0, 8);
+      status.textContent = shown.length ? '' : 'No results for “' + input.value.trim() + '”.';
+      shown.forEach(function (r) {
+        var li = document.createElement('li');
+        var a = document.createElement('a');
+        a.href = r.x.e.u;
+        a.innerHTML = '<strong>' + escapeHTML(r.x.e.p + (r.x.e.h ? ' › ' + r.x.e.h : '')) + '</strong>' +
+          (r.x.e.t ? '<span>' + snippet(r.x.e.t, words) + '</span>' : '');
+        li.appendChild(a);
+        list.appendChild(li);
+      });
+    };
+
+    var timer;
+    input.addEventListener('focus', load);
+    input.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(render, 80); });
+    input.addEventListener('keydown', function (ev) {
+      var links = list.querySelectorAll('a');
+      if (ev.key === 'ArrowDown' && links.length) { ev.preventDefault(); select(Math.min(picked + 1, links.length - 1)); }
+      else if (ev.key === 'ArrowUp' && links.length) { ev.preventDefault(); select(Math.max(picked - 1, 0)); }
+      else if (ev.key === 'Enter' && links.length) { ev.preventDefault(); links[Math.max(picked, 0)].click(); }
+      else if (ev.key === 'Escape') { input.value = ''; render(); }
+    });
+    // "/" anywhere but in a field jumps to the search.
+    document.addEventListener('keydown', function (ev) {
+      var t = ev.target;
+      if (ev.key !== '/' || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return;
+      ev.preventDefault();
+      input.focus();
+    });
+  }
 })();
