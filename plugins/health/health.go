@@ -12,6 +12,9 @@ package health
 
 import (
 	"context"
+	"fmt"
+	"slices"
+	"strings"
 	"time"
 
 	"go.laravel.com/date"
@@ -36,7 +39,8 @@ var started = time.Now()
 
 // Plugin is the health page. Build it with New.
 type Plugin struct {
-	can func(*web.Request) error
+	can  func(*web.Request) error
+	skip []string
 }
 
 // New returns the health page. Without Can it follows the panel's rules
@@ -50,14 +54,37 @@ func (p *Plugin) Can(can func(*web.Request) error) *Plugin {
 	return p
 }
 
+// Skip leaves checks out, by name, case ignored: "queue" and "scheduler"
+// for an app that runs no worker or scheduler, which would otherwise fail
+// them for good. Without the scheduler check, the plugin schedules no
+// heartbeat.
+func (p *Plugin) Skip(names ...string) *Plugin {
+	p.skip = append(p.skip, names...)
+	return p
+}
+
+func (p *Plugin) skipped(name string) bool {
+	return slices.ContainsFunc(p.skip, func(s string) bool { return strings.EqualFold(s, name) })
+}
+
+// run runs the checks not skipped, in order.
+func (p *Plugin) run(r *web.Request) []Result {
+	return runChecks(r, func(name string) bool { return !p.skipped(name) })
+}
+
 // Name is "health".
 func (*Plugin) Name() string { return Name }
 
 // Register adds the page, its table and the scheduler heartbeat.
 func (p *Plugin) Register(r *admin.Registry) error {
+	for _, name := range p.skip {
+		if !slices.ContainsFunc(checks, func(c check) bool { return strings.EqualFold(c.name, name) }) {
+			return fmt.Errorf("health: Skip(%q) names no check; the checks are database, cache, storage, queue, scheduler and production settings", name)
+		}
+	}
 	r.Migrations(db.Migration{Name: "2026_12_13_000000_create_health_state_table", Run: createState})
 	r.Pages(p.page())
-	if app := r.App(); app != nil {
+	if app := r.App(); app != nil && !p.skipped("scheduler") {
 		app.Schedule(func(_ context.Context, s *schedule.Schedule) {
 			s.Call(heartbeatTask, beat).EveryMinute()
 		})

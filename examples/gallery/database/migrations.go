@@ -5,6 +5,7 @@ package database
 import (
 	"context"
 
+	"go.laravel.com/cache"
 	"go.laravel.com/db"
 	"go.laravel.com/schema"
 	"go.laravel.com/session"
@@ -14,6 +15,9 @@ import (
 var Migrations = []db.Migration{
 	{Name: "2026_12_11_000000_create_users_table", Run: createUsers},
 	{Name: "2026_12_11_000001_create_gallery_tables", Run: createGallery},
+	// The cache, rate limits and locks live in the database (CACHE_STORE),
+	// as a new Laravel for Go app has them.
+	{Name: "2026_12_13_000000_create_cache_table", Run: cache.CreateTables},
 }
 
 func createUsers(ctx context.Context) error {

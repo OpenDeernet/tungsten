@@ -24,3 +24,9 @@ c.Plugins = []admin.Plugin{health.New()}
 Then `go run . migrate` (one table, `health_state`, for the scheduler's heartbeat). Laravel for Go's own `/up` stays what a load balancer should ask; this page is for people.
 
 The page follows the panel's rules for pages: with roles on it is the super role's. `health.New().Can(func(r *web.Request) error { ... })` narrows it further.
+
+An app that runs no queue worker or scheduler leaves those checks out, which would otherwise fail for good; without the scheduler check no heartbeat is scheduled:
+
+```go
+health.New().Skip("queue", "scheduler")
+```

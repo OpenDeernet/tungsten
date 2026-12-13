@@ -2,6 +2,7 @@ package health_test
 
 import (
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -17,7 +18,7 @@ import (
 	"github.com/tungstengo/tungsten/plugins/health"
 )
 
-func newApp(t *testing.T, env map[string]string) *laraveltest.Client {
+func newApp(t *testing.T, env map[string]string, plugin ...*health.Plugin) *laraveltest.Client {
 	t.Helper()
 	vars := map[string]string{
 		"DATABASE_URL":     "sqlite::memory:",
@@ -27,12 +28,16 @@ func newApp(t *testing.T, env map[string]string) *laraveltest.Client {
 	for k, v := range env {
 		vars[k] = v
 	}
+	p := health.New()
+	if len(plugin) > 0 {
+		p = plugin[0]
+	}
 	return laraveltest.New(t, laravel.Options{
 		Drivers:    []db.Driver{sqlite.Driver},
 		Migrations: []db.Migration{{Name: "0001_create_jobs_table", Run: queue.CreateTables}},
 		Packages: []laravel.Package{admin.New(func(c *admin.Config) {
 			c.CanAccess = func(*web.Request) error { return nil }
-			c.Plugins = []admin.Plugin{health.New()}
+			c.Plugins = []admin.Plugin{p}
 		})},
 	}, laraveltest.Env(vars), laraveltest.FakeDisk("local"), laraveltest.RefreshDatabase)
 }
@@ -60,6 +65,26 @@ func TestProductionSettings(t *testing.T) {
 	client.GetJSON("/admin/api/pages/health").AssertOK().
 		AssertJSONPath(jsonPath(5, "status"), "fail").
 		AssertJSONPath(jsonPath(5, "detail"), "APP_DEBUG is on: error pages show messages and stacks to anyone; APP_URL is not https")
+}
+
+// An app without a worker or scheduler leaves those checks out: the page
+// lists the rest, all passing, and nothing is scheduled.
+func TestSkip(t *testing.T) {
+	client := newApp(t, nil, health.New().Skip("Queue", "scheduler"))
+	page := client.GetJSON("/admin/api/pages/health").AssertOK().AssertJSONMissing(jsonPath(4, "check"))
+	for i, want := range []string{"Database", "Cache", "Storage", "Production settings"} {
+		page.AssertJSONPath(jsonPath(i, "check"), want).AssertJSONPath(jsonPath(i, "status"), "ok")
+	}
+	page.AssertJSONPath("blocks.0.widgets.0.data.value", 4)
+	client.Command("schedule:list").AssertSuccessful().AssertOutputMissing("health-heartbeat")
+	newApp(t, nil).Command("schedule:list").AssertSuccessful().AssertOutputContains("health-heartbeat")
+}
+
+func TestSkipAnUnknownCheck(t *testing.T) {
+	err := health.New().Skip("disk").Register(nil)
+	if err == nil || !strings.Contains(err.Error(), `Skip("disk")`) {
+		t.Errorf("Register = %v", err)
+	}
 }
 
 func jsonPath(row int, col string) string {

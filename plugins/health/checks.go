@@ -52,11 +52,18 @@ var checks = []check{
 
 // Run runs every check, in order.
 func Run(r *web.Request) []Result {
-	out := make([]Result, len(checks))
-	for i, c := range checks {
+	return runChecks(r, func(string) bool { return true })
+}
+
+func runChecks(r *web.Request, keep func(name string) bool) []Result {
+	var out []Result
+	for _, c := range checks {
+		if !keep(c.name) {
+			continue
+		}
 		start := time.Now()
 		status, detail := c.run(r)
-		out[i] = Result{Check: c.name, Status: status, Detail: detail, Took: time.Since(start)}
+		out = append(out, Result{Check: c.name, Status: status, Detail: detail, Took: time.Since(start)})
 	}
 	return out
 }

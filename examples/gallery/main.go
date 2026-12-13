@@ -22,6 +22,8 @@ import (
 	"go.laravel.com/web"
 
 	"github.com/tungstengo/tungsten/admin"
+	"github.com/tungstengo/tungsten/plugins/health"
+	"github.com/tungstengo/tungsten/plugins/logs"
 
 	"gallery/database"
 	"gallery/models"
@@ -68,6 +70,11 @@ func Options() laravel.Options {
 				}
 				c.Resources = []admin.Resource{panel.Cars{}, panel.Makes{}, panel.Inquiries{}}
 				c.Widgets = panel.Widgets()
+				// Two official plugins: the system's health, and the app's
+				// warnings and errors. The demo runs no worker or scheduler,
+				// so those checks are left out. (Backups would hand every
+				// visitor the database: not on a public demo.)
+				c.Plugins = []admin.Plugin{health.New().Skip("queue", "scheduler"), logs.New()}
 				c.ActivityLog = true
 				c.Notifications = true
 				c.SavedViews = true

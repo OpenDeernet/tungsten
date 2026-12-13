@@ -7,11 +7,18 @@
 
 # Tungsten
 
+[![CI](https://github.com/tungstengo/tungsten/actions/workflows/ci.yml/badge.svg)](https://github.com/tungstengo/tungsten/actions/workflows/ci.yml)
+[![Nightly compatibility](https://github.com/tungstengo/tungsten/actions/workflows/compat.yml/badge.svg)](https://github.com/tungstengo/tungsten/actions/workflows/compat.yml)
+[![Go Reference](https://pkg.go.dev/badge/github.com/tungstengo/tungsten/admin.svg)](https://pkg.go.dev/github.com/tungstengo/tungsten/admin)
+[![Go 1.27+](https://img.shields.io/badge/Go-1.27%2B-00ADD8?logo=go&logoColor=white)](https://go.dev)
+[![Laravel for Go v0.3](https://img.shields.io/badge/Laravel%20for%20Go-v0.3-FF2D20)](https://laravel.com/go)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
 The admin panel for [Laravel for Go](https://laravel.com/go). Describe a model in a few lines of Go and get lists with search, filters and tabs, forms with validation, detail pages, bulk actions, exports, roles, two-factor sign-in and dashboards at `/admin`. The interface is a React app embedded in the package, so your app needs no Node of its own: `go build` gives one binary with the panel inside.
 
 ![The admin panel: dashboard, filtered list, Ctrl+K search, a form, dark theme](admin/docs/demo.gif)
 
-**Try it:** [demo.tungstengo.com](https://demo.tungstengo.com/admin), a car dealership's site and panel (sign in as dealer@example.com / password). It resets every hour.
+**Try it:** [demo.tungstengo.com](https://demo.tungstengo.com/admin), a car dealership's site and panel, with the system health and log viewer plugins (sign in as dealer@example.com / password). It resets every hour.
 
 **Docs: [tungstengo.com/docs](https://tungstengo.com/docs/)** · Status: before v0.1 (January 2027) · Go 1.27+ · MIT
 
@@ -56,6 +63,24 @@ go run github.com/tungstengo/tungsten/admin/cmd/install@latest
 
 It writes a resource for each model, registers the panel in `bootstrap/app.go`, adds `ADMIN_EMAILS` to `.env` and copies the panel's agent skill, and never overwrites your files. Then put your email in `ADMIN_EMAILS`, run `go run . migrate` and open `/admin` (a new app has no users yet: `go run . db:seed` makes `test@example.com` / `password`). [admin/README.md](admin/README.md) has the whole guide.
 
+## Official plugins
+
+Each is a Go module of its own: `go get` it, add it to `c.Plugins`, run `migrate`.
+
+| Plugin | What it adds |
+| --- | --- |
+| [Queue monitor](plugins/queue) | Jobs pending, delayed and running; failed jobs with Retry; the scheduler's heartbeat and each task's runs |
+| [System health](plugins/health) | The database, cache, disk, queue, scheduler and production settings checked; memory, uptime and the running build |
+| [Log viewer](plugins/logs) | The app's warnings and errors from its server and workers, searchable, kept 14 days |
+| [Backups](plugins/backup) | The database copied every day and on demand, the last few kept, to download |
+| [Impersonation](plugins/impersonate) | "Sign in as" on your users, with a banner and one click back |
+
+```go
+c.Plugins = []admin.Plugin{queuepanel.New(), health.New(), logs.New(), backup.New(), impersonate.New[models.User]()}
+```
+
+Writing your own is a type with two methods; [Plugins](https://tungstengo.com/docs/plugins/) has the guide and what a plugin may count on.
+
 ## Run the examples locally
 
 [`demo-app/`](demo-app) is a Laravel for Go app that uses the panel on a business-directory dataset; [`examples/shop`](examples/shop) is a shop's back office; [`examples/gallery`](examples/gallery) is a car dealership whose public site and back office are one binary.
@@ -68,7 +93,7 @@ go run .                          # http://127.0.0.1:8000/admin
 
 ## Versions and limits
 
-Alpha releases (`admin/v0.1.0-alpha.N`) may still change the API; each change is in the [changelog](CHANGELOG.md) with what to write instead, and migrations are forward-only. The panel is built on Laravel for Go, itself in beta (tested with v0.3.0). 0.1 is planned for late January 2027. [Versions and limits](https://tungstengo.com/docs/versions/) has the promises, the road to 0.1 and the known limits: ready-made widgets read the whole table, row visibility belongs in `Query`, plugins run inside your app, and the project has one maintainer so far.
+Alpha releases (`admin/v0.1.0-alpha.N`) may still change the API; each change is in the [changelog](CHANGELOG.md) with what to write instead, and migrations are forward-only. The panel is built on Laravel for Go, itself in beta (tested with v0.3.0). 0.1 is planned for late January 2027. [Versions and limits](https://tungstengo.com/docs/versions/) has the promises, the compatibility table, the road to 0.1 and the known limits: row visibility belongs in `Query`, plugins run inside your app, and the project has one maintainer so far. Every night CI tests the panel against the newest Laravel for Go.
 
 ## parity
 

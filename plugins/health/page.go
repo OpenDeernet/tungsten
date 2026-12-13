@@ -22,12 +22,12 @@ func (p *Plugin) page() page.Page {
 		Can(p.allowed).
 		Blocks(
 			page.Widgets(
-				widget.NewStat("Checks passing", passing),
+				widget.NewStat("Checks passing", p.passing),
 				widget.NewStat("Memory in use", memory),
 				widget.NewStat("Up for", uptime),
 				widget.NewStat("Goroutines", goroutines).DownIsGood(),
 			),
-			page.Table("Checks", checkRows).With(
+			page.Table("Checks", p.checkRows).With(
 				column.Text("check").Label("Check"),
 				column.Badge("status").Label("Status").Map(statusLabels).Tones(statusTones),
 				column.Text("detail").Label("Found"),
@@ -40,8 +40,8 @@ func (p *Plugin) page() page.Page {
 		)
 }
 
-func passing(r *web.Request) (widget.Stat, error) {
-	results := Run(r)
+func (p *Plugin) passing(r *web.Request) (widget.Stat, error) {
+	results := p.run(r)
 	ok, warn := 0, 0
 	for _, res := range results {
 		switch res.Status {
@@ -82,8 +82,8 @@ func goroutines(*web.Request) (widget.Stat, error) {
 	return widget.Stat{Value: float64(runtime.NumGoroutine()), Hint: "running now"}, nil
 }
 
-func checkRows(r *web.Request) ([]map[string]any, error) {
-	results := Run(r)
+func (p *Plugin) checkRows(r *web.Request) ([]map[string]any, error) {
+	results := p.run(r)
 	rows := make([]map[string]any, len(results))
 	for i, res := range results {
 		rows[i] = map[string]any{"check": res.Check, "status": string(res.Status), "detail": res.Detail, "ms": res.Took.Milliseconds()}

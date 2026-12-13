@@ -103,7 +103,7 @@ try {
         document.querySelector('form').requestSubmit();
     })()`);
     await sleep(2500);
-    await run(`localStorage.setItem('admin:theme', 'light'); localStorage.setItem('admin:locale', 'en')`);
+    await run(`localStorage.setItem('admin:mode', 'light'); localStorage.removeItem('admin:theme'); localStorage.setItem('admin:locale', 'en')`);
 
     await go(base, 2500);
     await hold(1.6);
@@ -128,11 +128,15 @@ try {
     await sleep(600);
     await hold(1.6);
 
-    // …and the same panel in the dark.
-    await run(`localStorage.setItem('admin:theme', 'dark')`);
+    // An official plugin's page: the system's health...
+    await go(`${base}/p/health`, 2500);
+    await hold(1.4);
+
+    // …and the panel in the dark.
+    await run(`localStorage.setItem('admin:mode', 'dark')`);
     await go(base, 2500);
     await hold(1.4);
-    await run(`localStorage.setItem('admin:theme', 'light')`);
+    await run(`localStorage.setItem('admin:mode', 'light')`);
 } finally {
     ws.close();
     browser.kill();
