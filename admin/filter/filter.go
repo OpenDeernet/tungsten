@@ -10,6 +10,7 @@
 package filter
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -98,7 +99,7 @@ func (f Filter) Labels(trueLabel, falseLabel string) Filter {
 func (f Filter) Options(options any) Filter {
 	switch o := options.(type) {
 	case []Option:
-		f.spec.Options = o
+		f.spec.Options = slices.Clone(o)
 	case []string:
 		f.spec.Options = make([]Option, len(o))
 		for i, v := range o {
@@ -109,7 +110,9 @@ func (f Filter) Options(options any) Filter {
 		for v, l := range o {
 			f.spec.Options = append(f.spec.Options, Option{Value: v, Label: l})
 		}
-		slices.SortFunc(f.spec.Options, func(a, b Option) int { return strings.Compare(a.Label, b.Label) })
+		slices.SortFunc(f.spec.Options, func(a, b Option) int {
+			return cmp.Or(strings.Compare(a.Label, b.Label), strings.Compare(fmt.Sprint(a.Value), fmt.Sprint(b.Value)))
+		})
 	default:
 		panic(fmt.Sprintf("filter: Options takes []string, map[string]string or []filter.Option, not %T", options))
 	}

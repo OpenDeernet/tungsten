@@ -2,6 +2,7 @@ package lg
 
 import (
 	"fmt"
+	"math"
 	"reflect"
 	"strconv"
 	"time"
@@ -88,33 +89,42 @@ func assign(dst reflect.Value, value any) error {
 	return fmt.Errorf("cannot store %T in %s", value, dst.Type())
 }
 
+// toInt reads any Go integer or whole float, or decimal text, as an int64:
+// drivers and JSON hand back different number types for one column.
 func toInt(value any) (int64, error) {
-	switch n := value.(type) {
-	case int:
-		return int64(n), nil
-	case int64:
-		return n, nil
-	case float64:
-		if n != float64(int64(n)) {
-			return 0, fmt.Errorf("%v is not a whole number", n)
+	v := reflect.ValueOf(value)
+	switch v.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return v.Int(), nil
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		if v.Uint() > math.MaxInt64 {
+			return 0, fmt.Errorf("%d does not fit in an int64", v.Uint())
 		}
-		return int64(n), nil
-	case string:
-		return strconv.ParseInt(n, 10, 64)
+		return int64(v.Uint()), nil
+	case reflect.Float32, reflect.Float64:
+		f := v.Float()
+		if f != math.Trunc(f) || f < math.MinInt64 || f >= math.MaxInt64 {
+			return 0, fmt.Errorf("%v is not a whole number", f)
+		}
+		return int64(f), nil
+	case reflect.String:
+		return strconv.ParseInt(v.String(), 10, 64)
 	}
 	return 0, fmt.Errorf("cannot use %T as a number", value)
 }
 
+// toFloat reads any Go number, or decimal text, as a float64.
 func toFloat(value any) (float64, error) {
-	switch n := value.(type) {
-	case float64:
-		return n, nil
-	case int64:
-		return float64(n), nil
-	case int:
-		return float64(n), nil
-	case string:
-		return strconv.ParseFloat(n, 64)
+	v := reflect.ValueOf(value)
+	switch v.Kind() {
+	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
+		return float64(v.Int()), nil
+	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr:
+		return float64(v.Uint()), nil
+	case reflect.Float32, reflect.Float64:
+		return v.Float(), nil
+	case reflect.String:
+		return strconv.ParseFloat(v.String(), 64)
 	}
 	return 0, fmt.Errorf("cannot use %T as a number", value)
 }

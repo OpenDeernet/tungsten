@@ -10,6 +10,7 @@
 package field
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -463,7 +464,7 @@ func (f Field) Pattern() *regexp.Regexp { return f.regex }
 func toOptions(options any) []Option {
 	switch o := options.(type) {
 	case []Option:
-		return o
+		return slices.Clone(o)
 	case []string:
 		out := make([]Option, len(o))
 		for i, v := range o {
@@ -483,5 +484,9 @@ func toOptions(options any) []Option {
 }
 
 func sortOptions(opts []Option) {
-	slices.SortFunc(opts, func(a, b Option) int { return strings.Compare(a.Label, b.Label) })
+	// By label, then value: two equal labels must not swap places between
+	// loads, as a map's order would make them.
+	slices.SortFunc(opts, func(a, b Option) int {
+		return cmp.Or(strings.Compare(a.Label, b.Label), strings.Compare(fmt.Sprint(a.Value), fmt.Sprint(b.Value)))
+	})
 }

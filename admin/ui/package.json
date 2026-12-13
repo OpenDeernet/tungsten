@@ -6,7 +6,7 @@
     "dev": "vite build --watch",
     "build": "tsc --noEmit && vite build && node compress.mjs",
     "types": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test test/markdown.test.mjs"
+    "test": "node --experimental-strip-types --import ./test/setup.mjs --test test/*.test.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.0.0",
