@@ -8,8 +8,26 @@ Each part of the repository is a Go module with tags of its own: the panel is `g
 
 - **Semantic versioning.** Until 0.1 the releases are alphas (`v0.1.0-alpha.N`): an alpha may change the public API, and every such change is in the [changelog](https://github.com/tungstengo/tungsten/blob/main/CHANGELOG.md) under **Changed**, with what to write instead. From 0.1 on, a patch release (0.1.x) never breaks your code; before 1.0 a minor release (0.2) may, and lists how.
 - **Migrations are forward-only.** A released migration is never renamed or edited, so an upgrade only adds tables or columns: run `migrate` after updating.
-- **Plugins.** The `Plugin` interface is two methods and stays so; what a plugin may do grows as new `Registry` methods, which never break a plugin already written. A plugin's `go.mod` names the panel release it needs.
+- **Plugins.** The `Plugin` interface is two methods and stays so; what a plugin may do grows as new `Registry` methods, which never break a plugin already written. A plugin's `go.mod` names the panel release it needs ([plugin compatibility](../plugins/#compatibility)).
 - **Releases.** An alpha comes out when fixes or features land, about weekly until 0.1. Each has notes on GitHub and a line in the changelog.
+
+## Compatibility
+
+| Panel | Laravel for Go | Go | Databases | Status |
+| --- | --- | --- | --- | --- |
+| `admin/v0.1.0-alpha.8` | v0.3.0 | 1.27 | SQLite, PostgreSQL 17, MySQL 8.4 | Current |
+| `admin/v0.1.0-alpha.1` to `alpha.7` | v0.3.0 | 1.27 | SQLite, PostgreSQL 17, MySQL 8.4 | Superseded: upgrade to the current alpha |
+| `main` | v0.3.0, and the newest each night | 1.27, and the newest stable each night | SQLite, PostgreSQL 17, MySQL 8.4 | In development |
+
+| Official plugin | Release | Needs the panel at least |
+| --- | --- | --- |
+| Queue monitor | `plugins/queue/v0.1.0-alpha.2` | `alpha.7` |
+| System health | `plugins/health/v0.1.0-alpha.1` | `alpha.7` |
+| Log viewer | `plugins/logs/v0.1.0-alpha.1` | `alpha.7` |
+| Backups | `plugins/backup/v0.1.0-alpha.1` | `alpha.7` |
+| Impersonation | `plugins/impersonate/v0.1.0-alpha.1` | `alpha.7` |
+
+Only the current alpha gets fixes until 0.1; from 0.1 on, the newest patch of the newest minor does. A newer Laravel for Go is supported once a panel release names it here: until then, keep the version above, as the panel's own `go.mod` does.
 
 ## Laravel for Go
 
@@ -31,6 +49,6 @@ Every night, CI also runs the whole test suite against the newest published Lara
 - **Two ready-made widgets read the whole table.** `widget.CountStat` and `widget.PerDay` count rows inside the current tenant, but not through a resource's `Query`. Use `widget.Count` and `widget.CountPerDay`, which count what the user's list shows, or give the table ones `VisibleTo` ([Dashboard](../dashboard/)).
 - **Row visibility belongs in `Query`.** A `Can` that refuses to view one record does not take it out of a list; `Query` does ([Security](../security/)).
 - **Plugins run inside your app.** A plugin has the app's own rights, as a Go package does. Install the ones you trust.
-- **An account's sign-in limit can be filled by anyone.** Thirty wrong passwords an hour for one account, from any address, keep its owner out for up to an hour. Two-factor sign-in is the stronger answer ([Security](../security/)).
+- **An account's sign-in limit can be filled by anyone.** Thirty wrong passwords an hour for one account, from any address, hold its sign-in for up to an hour. Browsers that signed in as the account before may still try, so its owner gets in from their usual browser, but not from a new one in that hour. Two-factor sign-in is the stronger answer ([Security](../security/)).
 - **One maintainer so far.** The project is young; issues, discussions and pull requests are welcome ([CONTRIBUTING.md](https://github.com/tungstengo/tungsten/blob/main/CONTRIBUTING.md)).
 - **The history starts on 11 December 2026.** Earlier work was folded into the first commit when the history was cleaned of files that did not belong in it.
