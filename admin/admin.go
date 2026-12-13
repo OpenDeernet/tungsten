@@ -279,6 +279,12 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 	if err := p.checkPivots(); err != nil {
 		return err
 	}
+	if err := p.checkRelated(); err != nil {
+		return err
+	}
+	if err := p.checkFilters(); err != nil {
+		return err
+	}
 	if err := p.checkForms(); err != nil {
 		return err
 	}

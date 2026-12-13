@@ -12,12 +12,28 @@ import (
 
 	"github.com/tungstengo/tungsten/admin/column"
 	"github.com/tungstengo/tungsten/admin/filter"
+	"github.com/tungstengo/tungsten/admin/internal/lg"
 )
 
 // filterResource is a Resource with list filters.
 type filterResource interface {
 	Resource
 	Filters() []filter.Filter
+}
+
+// checkFilters stops the app when a filter names a column the model does
+// not have, at startup rather than when someone first picks it. A Tags
+// filter reads the panel's shared tags and names no column.
+func (p *Panel) checkFilters() error {
+	for _, res := range p.cfg.Resources {
+		for _, f := range filtersOf(res) {
+			if f.Type == "tags" || lg.HasColumn(res.modelType(), f.Name) {
+				continue
+			}
+			return fmt.Errorf("admin: filter %s of %q is not a column of %s", f.Name, res.Meta().Slug, res.modelType().Name())
+		}
+	}
+	return nil
 }
 
 func filtersOf(res Resource) []filter.Spec {

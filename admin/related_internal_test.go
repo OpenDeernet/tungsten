@@ -1,0 +1,70 @@
+package admin
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/tungstengo/tungsten/admin/action"
+	"github.com/tungstengo/tungsten/admin/column"
+	"github.com/tungstengo/tungsten/admin/field"
+	"github.com/tungstengo/tungsten/admin/filter"
+)
+
+// relatedItems names other resources in each of the places that can.
+type relatedItems struct {
+	editableItems
+	filters   []filter.Filter
+	actions   []action.Action
+	relations []Relation
+}
+
+func (r relatedItems) Filters() []filter.Filter { return r.filters }
+func (r relatedItems) Actions() []action.Action { return r.actions }
+func (r relatedItems) Relations() []Relation    { return r.relations }
+func (r relatedItems) Detail() []column.Column  { return r.table }
+
+func TestRelatedResourcesMustBeRegistered(t *testing.T) {
+	text := []column.Column{column.Text("name")}
+	cases := map[string]struct {
+		res      relatedItems
+		settings []field.Field
+		want     string
+	}{
+		"registered":   {res: relatedItems{editableItems: editableItems{table: []column.Column{column.BelongsTo("item_id", "items")}}}},
+		"field":        {res: relatedItems{editableItems: editableItems{table: text, form: []field.Field{field.BelongsTo("tag_id", "tags")}}}, want: `field tag_id of "items" names resource "tags"`},
+		"many field":   {res: relatedItems{editableItems: editableItems{table: text, form: []field.Field{field.BelongsToMany("tags", "tags")}}}, want: `names resource "tags"`},
+		"column":       {res: relatedItems{editableItems: editableItems{table: []column.Column{column.BelongsTo("tag_id", "tags")}}}, want: `column tag_id of "items"`},
+		"filter":       {res: relatedItems{editableItems: editableItems{table: text}, filters: []filter.Filter{filter.BelongsTo("tag_id", "tags")}}, want: `filter tag_id of "items"`},
+		"action field": {res: relatedItems{editableItems: editableItems{table: text}, actions: []action.Action{action.Bulk("move", "Move").Form(field.BelongsTo("tag_id", "tags")).Handle(nil)}}, want: `action move's field tag_id`},
+		"relation":     {res: relatedItems{editableItems: editableItems{table: text}, relations: []Relation{HasMany("tags", "item_id")}}, want: `relation item_id of "items"`},
+		"setting":      {res: relatedItems{editableItems: editableItems{table: text}}, settings: []field.Field{field.BelongsTo("home_tag", "tags")}, want: `field home_tag of "settings"`},
+	}
+	for name, c := range cases {
+		p := &Panel{cfg: Config{Resources: []Resource{c.res}, Settings: c.settings}, bySlug: map[string]Resource{"items": c.res}}
+		err := p.checkRelated()
+		switch {
+		case c.want == "" && err != nil:
+			t.Errorf("%s: %v", name, err)
+		case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want) || !strings.Contains(err.Error(), "not registered")):
+			t.Errorf("%s: err = %v, want it to say %q", name, err, c.want)
+		}
+	}
+}
+
+func TestFiltersMustNameModelColumns(t *testing.T) {
+	cases := map[string]struct {
+		filter filter.Filter
+		want   string
+	}{
+		"column":      {filter.Text("name"), ""},
+		"shared tags": {filter.Tags("topics"), ""},
+		"no column":   {filter.Select("colour").Options([]string{"red"}), `filter colour of "items" is not a column of item`},
+	}
+	for name, c := range cases {
+		res := relatedItems{editableItems: editableItems{table: []column.Column{column.Text("name")}}, filters: []filter.Filter{c.filter}}
+		err := (&Panel{cfg: Config{Resources: []Resource{res}}}).checkFilters()
+		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("%s: err = %v, want %q", name, err, c.want)
+		}
+	}
+}

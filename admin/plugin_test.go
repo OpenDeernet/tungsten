@@ -44,7 +44,7 @@ func pluginApp(t *testing.T, access func(*web.Request) error, plugins ...admin.P
 			Migrations: testMigrations,
 			Packages: []laravel.Package{admin.New(func(c *admin.Config) {
 				c.CanAccess = access
-				c.Resources = []admin.Resource{Companies{}}
+				c.Resources = []admin.Resource{Companies{}, Categories{}}
 				c.Settings = []field.Field{field.Text("site_name")}
 				c.Plugins = plugins
 			})},

@@ -88,6 +88,59 @@ func (p *Panel) checkDetails() error {
 	return nil
 }
 
+// checkRelated stops the app when a field, column, filter, action form or
+// relation names a resource that is not registered, at startup rather than
+// when someone first opens the screen.
+func (p *Panel) checkRelated() error {
+	check := func(slug, part, name, related string) error {
+		if related == "" {
+			return nil
+		}
+		if _, ok := p.bySlug[related]; ok {
+			return nil
+		}
+		return fmt.Errorf("admin: %s %s of %q names resource %q, which is not registered; add it to Config.Resources (or a plugin's), or fix the slug", part, name, slug, related)
+	}
+	for _, res := range p.cfg.Resources {
+		slug := res.Meta().Slug
+		for _, f := range formOf(res) {
+			if err := check(slug, "field", f.Spec().Name, f.Spec().Resource); err != nil {
+				return err
+			}
+		}
+		for _, c := range append(specs(res.Table()), detailOf(res)...) {
+			if err := check(slug, "column", c.Name, c.Resource); err != nil {
+				return err
+			}
+		}
+		for _, f := range filtersOf(res) {
+			if err := check(slug, "filter", f.Name, f.Resource); err != nil {
+				return err
+			}
+		}
+		for _, a := range actionsOf(res) {
+			for _, f := range a.Fields() {
+				if err := check(slug, "action "+a.Spec().Name+"'s field", f.Spec().Name, f.Spec().Resource); err != nil {
+					return err
+				}
+			}
+		}
+		if rr, ok := res.(relationResource); ok {
+			for _, rel := range rr.Relations() {
+				if err := check(slug, "relation", rel.spec.ForeignKey, rel.spec.Resource); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	for _, f := range p.cfg.Settings {
+		if err := check("settings", "field", f.Spec().Name, f.Spec().Resource); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func detailOf(res Resource) []column.Spec {
 	if d, ok := res.(detailResource); ok {
 		return specs(d.Detail())

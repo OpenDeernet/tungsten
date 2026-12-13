@@ -64,6 +64,7 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - `Config.ImageSources` (`ADMIN_IMAGE_SOURCES`) limits the images the panel loads to your own site and the origins you list, instead of any https address. `DemoAccounts` set with `APP_ENV=production` log a warning at start.
 - Accessibility: the faint text colour meets WCAG AA contrast (4.5:1) in every built-in theme, light and dark; the keyboard shortcuts window keeps focus inside it and gives it back when it closes.
 - Tests of their own for the field, column, filter, action, page and widget packages, for `TimeBucket` on each database, and for the UI's money and content-language code.
+- Fixed: a `BelongsTo` field, column or filter, an action form's field, a setting or a `Relations()` entry naming a resource that is not registered now stops the app at startup with the resource and the slug, and so does a filter on a column the model lacks, as the docs said; before, each failed only when someone opened that screen.
 
 ### Changed before the first release
 

@@ -54,7 +54,7 @@ func TestCustomPage(t *testing.T) {
 		Migrations: testMigrations,
 		Packages: []laravel.Package{admin.New(func(c *admin.Config) {
 			c.CanAccess = allow
-			c.Resources = []admin.Resource{Companies{}}
+			c.Resources = []admin.Resource{Companies{}, Categories{}}
 			c.Pages = []page.Page{reportsPage(&allowed, &got)}
 		})},
 	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL()}), resetIDs, laraveltest.RefreshDatabase)
