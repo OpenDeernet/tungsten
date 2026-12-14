@@ -16,6 +16,8 @@ c.Plugins = []admin.Plugin{blog.New()}
 | [System health](https://github.com/tungstengo/tungsten/tree/main/plugins/health) | Checks the database, cache, disk, queue, scheduler and production settings; memory, uptime and the running build |
 | [Impersonation](https://github.com/tungstengo/tungsten/tree/main/plugins/impersonate) | "Sign in as" on your users, to see the app as one of them; a banner with the way back; each start and return logged |
 
+All five run in the [full demo](https://full.tungstengo.com/admin), which resets every hour. Backup downloads are off for its demo accounts.
+
 ```shell
 go get github.com/tungstengo/tungsten/plugins/queue
 go get github.com/tungstengo/tungsten/plugins/backup
