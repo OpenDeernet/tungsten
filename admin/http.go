@@ -67,6 +67,7 @@ func (p *Panel) routes(route *routing.Router, _ *config.Config) {
 	route.Post(base+"/api/tenant", p.guard(p.switchTenant)).Name("admin.tenant")
 	route.Put(base+"/api/roles", p.guard(p.updateRoles)).Name("admin.roles.update")
 	route.Get(base+"/api/dashboard", p.guard(throttled("dashboard", dashboardRate, p.dashboard))).Name("admin.dashboard")
+	route.Get(base+"/api/totals", p.guard(throttled("dashboard", dashboardRate, p.totals))).Name("admin.totals")
 	route.Post(base+"/api/upload", p.guard(p.upload)).Name("admin.upload")
 	route.Get(base+"/api/r/{resource}", p.guard(p.list)).Name("admin.list")
 	route.Post(base+"/api/r/{resource}", p.guard(p.store)).Name("admin.store")

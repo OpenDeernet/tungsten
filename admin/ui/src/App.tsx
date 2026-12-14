@@ -10,7 +10,7 @@ import { AppearancePage } from './AppearancePage';
 import { DashboardsPage } from './DashboardsPage';
 import { forgetMissingTheme } from './theme';
 import { setContentLocales } from './contentLocale';
-import { ApiError, fetchDashboard, fetchSchema, pressBanner, switchTenant, type Banner, type PageSpec, type ResourceSchema, type Tenant } from './api';
+import { ApiError, fetchSchema, fetchTotals, pressBanner, switchTenant, type Banner, type PageSpec, type ResourceSchema, type Tenant } from './api';
 import { CustomPage } from './CustomPage';
 import { CommandPalette, usePaletteHotkey } from './CommandPalette';
 import { ShortcutsDialog, useShortcuts } from './Shortcuts';
@@ -36,8 +36,10 @@ export function App({ path, brand }: { path: string; brand: string }) {
     const [toast, setToast] = useState<{ id: number; message: string }>();
     const [palette, setPalette] = useState(false);
     usePaletteHotkey(useCallback(() => setPalette(true), []));
-    // Menu counts come from the dashboard's numbers, cached and shared with it.
-    const counts = useQuery({ queryKey: ['dashboard'], queryFn: () => fetchDashboard(path), enabled: !onLogin && schema.isSuccess });
+    // Menu counts are the dashboard's totals without its rows. The key sits
+    // under 'dashboard', so whatever refreshes the dashboard after a write
+    // refreshes them too.
+    const counts = useQuery({ queryKey: ['dashboard', 'totals'], queryFn: () => fetchTotals(path), enabled: !onLogin && schema.isSuccess });
     const countOf = (slug: string) => counts.data?.resources.find((r) => r.slug === slug)?.total;
 
     useEffect(() => {

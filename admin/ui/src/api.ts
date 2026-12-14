@@ -444,6 +444,12 @@ export function fetchDashboard(path: string): Promise<DashboardData> {
     return get<DashboardData>(`${path}/api/dashboard`);
 }
 
+// fetchTotals is every resource's record count, for the menu: the
+// dashboard's numbers without its rows.
+export function fetchTotals(path: string): Promise<{ resources: { slug: string; total: number }[] }> {
+    return get(`${path}/api/totals`);
+}
+
 export async function uploadFile(path: string, slug: string, field: string, file: File): Promise<{ path: string; url: string }> {
     const body = new FormData();
     body.append('file', file);

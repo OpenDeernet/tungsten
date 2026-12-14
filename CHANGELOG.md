@@ -66,6 +66,7 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - Tests of their own for the field, column, filter, action, page and widget packages, for `TimeBucket` on each database, and for the UI's money and content-language code.
 - Fixed: a `BelongsTo` field, column or filter, an action form's field, a setting or a `Relations()` entry naming a resource that is not registered now stops the app at startup with the resource and the slug, and so does a filter on a column the model lacks, as the docs said; before, each failed only when someone opened that screen.
 - AI agents: the installer and `laravel admin:skills` list the panel's skill in the app's `AGENTS.md`, which tells agents which skills to load; the skill covers the official plugins, `widget.Count`, `action.Redirect`, every field, column and setting, and common errors, and a test holds it to the code. The site serves `/llms.txt`, and the docs have a page on building with AI agents.
+- Large tables: the menu's record counts come from `/api/totals`, which counts and reads no rows. Every page used to load the dashboard for them, and its latest records sort each table by `created_at`, a full scan where that column has no index (about 230 ms a page on 1,000,000 rows in SQLite, against 31 ms for the count).
 
 ### Changed before the first release
 

@@ -122,5 +122,7 @@ func TestCachedCountsFollowEachUsersScope(t *testing.T) {
 		ankara.GetJSON("/admin/api/r/companies").AssertOK().AssertJSONPath("total", 1)
 		izmir.GetJSON("/admin/api/dashboard").AssertOK().AssertJSONPath("resources.0.total", 2)
 		ankara.GetJSON("/admin/api/dashboard").AssertOK().AssertJSONPath("resources.0.total", 1)
+		izmir.GetJSON("/admin/api/totals").AssertOK().AssertJSONPath("resources.0.total", 2)
+		ankara.GetJSON("/admin/api/totals").AssertOK().AssertJSONPath("resources.0.total", 1)
 	}
 }

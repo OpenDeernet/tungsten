@@ -1,6 +1,8 @@
 package admin
 
 import (
+	"sync"
+
 	"go.laravel.com/web"
 
 	"github.com/tungstengo/tungsten/admin/internal/lg"
@@ -43,6 +45,36 @@ func (p *Panel) dashboard(r *web.Request) *web.Response {
 		cleanRichColumns(table, page.Data)
 		labels = imageURLs(r, table, page.Data, labels)
 		out = append(out, dashboardResource{Slug: meta.Slug, Total: page.Total, Recent: page.Data, Labels: labels})
+	}
+	return web.JSON(map[string]any{"resources": out})
+}
+
+type resourceTotal struct {
+	Slug  string `json:"slug"`
+	Total int    `json:"total"`
+}
+
+// totals answers GET {path}/api/totals: every visible resource's record
+// count, for the menu's badges. Every page asks for it, so it reads no rows:
+// the dashboard's latest records are ordered by created_at, which a large
+// table may not index, and the menu never shows them. The counts run side
+// by side and come from the panel's count cache (querycache.go).
+func (p *Panel) totals(r *web.Request) *web.Response {
+	visible := p.visible(r)
+	out := make([]resourceTotal, len(visible))
+	errs := make([]error, len(visible))
+	var wg sync.WaitGroup
+	for i, res := range visible {
+		wg.Go(func() {
+			n, err := res.countWhere(r, res, listQuery{})
+			out[i], errs[i] = resourceTotal{Slug: res.Meta().Slug, Total: n}, err
+		})
+	}
+	wg.Wait()
+	for _, err := range errs {
+		if err != nil {
+			return failRecord(err)
+		}
 	}
 	return web.JSON(map[string]any{"resources": out})
 }
