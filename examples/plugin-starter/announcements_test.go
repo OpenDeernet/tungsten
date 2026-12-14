@@ -14,7 +14,7 @@ import (
 
 	"github.com/tungstengo/tungsten/admin"
 
-	"github.com/tungstengo/tungsten/examples/plugin-starter"
+	announcements "github.com/tungstengo/tungsten/examples/plugin-starter"
 )
 
 // member is a signed-in user for the tests; the plugin needs no user table.
