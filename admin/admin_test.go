@@ -278,6 +278,28 @@ func TestListSearchTakesWildcardsLiterally(t *testing.T) {
 	client.GetJSON("/admin/api/r/companies?search=y%200").AssertOK().AssertJSONPath("total", 9)
 }
 
+func TestListSearchFoldsUnicodeCase(t *testing.T) {
+	client := newApp(t, allow)
+	for _, name := range []string{"Ärger Öl", "Über Café", "Soğuk Çay"} {
+		c := Company{Name: name, City: "Ankara", Secret: "tok", Published: true, CreatedAt: time.Now().UTC()}
+		if err := model.Create(client.Context(), &c); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// SQLite's LIKE only folds ASCII; these must still match after folding.
+	for _, q := range []struct{ term, want string }{
+		{"ärger", "Ärger Öl"},
+		{"über", "Über Café"},
+		{"soğuk", "Soğuk Çay"},
+		{"SOĞUK", "Soğuk Çay"},
+	} {
+		client.GetJSON("/admin/api/r/companies?search="+url.QueryEscape(q.term)).AssertOK().
+			AssertJSONPath("total", 1).
+			AssertJSONPath("data.0.name", q.want)
+	}
+}
+
 func TestListIgnoresUnsortableColumns(t *testing.T) {
 	client := newApp(t, allow)
 	seed(t, client, 3)

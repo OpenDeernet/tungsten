@@ -41,7 +41,9 @@ func iLikeExpr(ctx context.Context, expr, pattern string) (string, any) {
 	case db.MySQL, db.MariaDB:
 		return "lower(" + expr + ") like lower(?)" + tail, pattern
 	default:
-		return expr + " like ?" + tail, pattern
+		// SQLite's LIKE and lower() only fold ASCII A–Z. admin_fold uses
+		// Go's Unicode ToLower (registered in fold_sqlite.go).
+		return "admin_fold(" + expr + ") like admin_fold(?)" + tail, pattern
 	}
 }
 
