@@ -379,8 +379,18 @@ func (b Base[T]) filtered(r *web.Request, self Resource, q listQuery, table []co
 	if term := strings.TrimSpace(q.Search); term != "" {
 		cols := searchColumns(table, meta)
 		if len(cols) > 0 {
+			translated := map[string]bool{}
+			for _, name := range translatableNames(formOf(self)) {
+				translated[name] = true
+			}
+			locales := contentLocalesOf(r)
 			query = query.WhereGroup(func(g *model.Builder[T]) *model.Builder[T] {
 				for _, c := range cols {
+					if translated[c] {
+						sql, args := lg.ContainsTranslated(r, c, term, locales)
+						g = g.OrWhereRaw(sql, args...)
+						continue
+					}
 					g = g.OrWhereRaw(lg.Contains(r, c, term))
 				}
 				return g

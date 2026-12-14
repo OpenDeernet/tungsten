@@ -2,6 +2,7 @@ package admin_test
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -82,6 +83,37 @@ func TestTranslatableFields(t *testing.T) {
 	if !strings.Contains(csv, "\nTea\n") || strings.Contains(csv, "{") {
 		t.Fatalf("export:\n%s", csv)
 	}
+}
+
+func TestTranslatableSearchMatchesTextNotJSON(t *testing.T) {
+	client := newWorldApp(t)
+	client.PostJSON("/admin/api/r/gifts", map[string]any{"name": map[string]any{"en": "Tea", "tr": "Çay"}}).AssertCreated()
+	client.PostJSON("/admin/api/r/gifts", map[string]any{"name": map[string]any{"en": "Biscotti", "tr": "Bisküvi"}}).AssertCreated()
+	// Plain string becomes the default language only.
+	client.PostJSON("/admin/api/r/gifts", map[string]any{"name": "Mug"}).AssertCreated()
+
+	// Language keys and JSON punctuation are not searchable text.
+	for _, q := range []string{"en", "tr", "{", "}"} {
+		client.GetJSON("/admin/api/r/gifts?search="+url.QueryEscape(q)).AssertOK().AssertJSONPath("total", 0)
+		client.GetJSON("/admin/api/search?q="+url.QueryEscape(q)).AssertOK().AssertJSONCount("groups", 0)
+	}
+
+	// Real text in any language still matches; hits show the default language.
+	client.GetJSON("/admin/api/r/gifts?search=tea").AssertOK().AssertJSONPath("total", 1)
+	client.GetJSON("/admin/api/r/gifts?search="+url.QueryEscape("Çay")).AssertOK().AssertJSONPath("total", 1)
+	client.GetJSON("/admin/api/r/gifts?search=biscotti").AssertOK().AssertJSONPath("total", 1)
+	client.GetJSON("/admin/api/r/gifts?search=mug").AssertOK().
+		AssertJSONPath("total", 1).
+		AssertJSONPath("data.0.name.en", "Mug")
+	client.GetJSON("/admin/api/search?q=biscotti").AssertOK().
+		AssertJSONPath("groups.0.hits.0.title", "Biscotti")
+
+	// Legacy plain text (stored before the field was Translatable) still matches.
+	now := time.Now()
+	if err := db.Table("gifts").Insert(client.Context(), db.Values{"name": "PlainBox", "created_at": now, "updated_at": now}); err != nil {
+		t.Fatal(err)
+	}
+	client.GetJSON("/admin/api/r/gifts?search=plainbox").AssertOK().AssertJSONPath("total", 1)
 }
 
 func TestTranslation(t *testing.T) {
