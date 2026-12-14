@@ -96,12 +96,13 @@ func (p *Panel) guard(next web.Handler) web.Handler {
 			}
 			r = withGrants
 		}
-		ctx := context.WithValue(withContentLocales(withCountCache(r.Context(), p.countCache), p.cfg.Locales), panelKey{}, p)
+		ctx := context.WithValue(withContentLocales(withCountCache(r.Context(), p.countCache, auth.ID(r)), p.cfg.Locales), panelKey{}, p)
 		res := next(r.WithContext(scope.With(ctx, p.scopedRows)))
 		// A write through the panel may have changed any count or total;
-		// the request is over, so what it wrote is committed.
+		// the request is over, so what it wrote is committed, and its user
+		// is given only counts computed from now on.
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			p.countCache.changed()
+			p.countCache.changed(auth.ID(r))
 		}
 		return res
 	})

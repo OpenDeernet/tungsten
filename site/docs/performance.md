@@ -32,7 +32,7 @@ On the demo's data grown to a million companies, timed on the server with a warm
 | Tab counts (5 tabs) | 4.2 ms | 4.3 ms |
 | Export to CSV, streamed | 4.5 s | 107 s |
 
-A count the cache does not hold yet reads every matching row: the first search of a million rows took about 10 s, the next ones milliseconds. Counts, totals and widgets are cached for 15 seconds and dropped after any write made in the panel.
+A count the cache does not hold yet reads every matching row: the first search of a million rows took about 10 s, the next ones milliseconds. Counts, totals and widgets are cached for 15 seconds. A user who saves something is given only counts computed after their save; other users see it within those 15 seconds, as they do a write made outside the panel. Requests that need the same count at once share one query.
 
 ## Index for your lists
 

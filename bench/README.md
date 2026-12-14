@@ -85,7 +85,7 @@ The first comparison had this panel level with Filament on opening the list and 
 
 ## Large tables
 
-`bench/make-big-db.py` grows the demo data to 100,000 and 1,000,000 companies; `bench/big.ps1 -Db go-1m.sqlite` starts the demo on it and times each request on the server's side (median of 5, a warm cache). The list reads only its page: ids from an index with `LIMIT`/`OFFSET`, then those rows. Counts, totals and dashboard widgets are cached for 15 seconds and dropped after any write.
+`bench/make-big-db.py` grows the demo data to 100,000 and 1,000,000 companies; `bench/big.ps1 -Db go-1m.sqlite` starts the demo on it and times each request on the server's side (median of 5, a warm cache). The list reads only its page: ids from an index with `LIMIT`/`OFFSET`, then those rows. Counts, totals and dashboard widgets are cached for 15 seconds; a user's own write makes them out of date for that user, and others see it within the 15 seconds.
 
 | Request | 100,000 rows | 1,000,000 rows |
 | --- | ---: | ---: |

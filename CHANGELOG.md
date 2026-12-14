@@ -11,7 +11,7 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - Resources described in Go (`admin.Base[T]`): list with search, sorting, filters, tabs with counts, totals, saved views, column toggles; forms with sections, tabs, steps, repeaters, key-value pairs, rich text, uploads and galleries; detail pages with related records; bulk, row and header actions with forms; trash; CSV import and streamed CSV export; activity log; dashboard widgets.
 - Own pages (`page.New`), notifications, settings, profile page, password reset, two-factor sign-in, a role matrix (`Config.Roles`), tenants (`Config.Tenancy`), plugins (`Config.Plugins`) and the `admin.RecordChanged` event.
 - Every optional resource method is checked at startup, as are actions without a handler and resource slugs.
-- Large tables: the list reads only its page (ids from an index, then those rows); counts, totals and widgets are cached for 15 seconds and dropped after a write. Measured on 1,000,000 rows (`bench/README.md`).
+- Large tables: the list reads only its page (ids from an index, then those rows); counts, totals and widgets are cached for 15 seconds, and a user's own write makes them out of date for that user. Measured on 1,000,000 rows (`bench/README.md`).
 - Money (integer cents, formatted by currency), Time and CheckboxList fields; the activity log shows them readably and no longer reports JSON values that only differ in key order as changes.
 - Editable table cells (`column.X(...).Editable()`), saved through the form field with its rules and permissions.
 - Excel export next to CSV: a streamed workbook with numbers, amounts and dates as real values and the header frozen; 100,000 rows in 9 s with the server at 48 MB.
@@ -67,6 +67,7 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - Fixed: a `BelongsTo` field, column or filter, an action form's field, a setting or a `Relations()` entry naming a resource that is not registered now stops the app at startup with the resource and the slug, and so does a filter on a column the model lacks, as the docs said; before, each failed only when someone opened that screen.
 - AI agents: the installer and `laravel admin:skills` list the panel's skill in the app's `AGENTS.md`, which tells agents which skills to load; the skill covers the official plugins, `widget.Count`, `action.Redirect`, every field, column and setting, and common errors, and a test holds it to the code. The site serves `/llms.txt`, and the docs have a page on building with AI agents.
 - Large tables: the menu's record counts come from `/api/totals`, which counts and reads no rows. Every page used to load the dashboard for them, and its latest records sort each table by `created_at`, a full scan where that column has no index (about 230 ms a page on 1,000,000 rows in SQLite, against 31 ms for the count).
+- Large tables: a save no longer makes every user's counts out of date. Only its author is given counts computed after it; others see it within the cache's 15 seconds, like a write from outside the panel, and requests that need the same count at once share one query. With many people saving on a table of a million rows, every save used to cost each of them a full COUNT.
 
 ### Changed before the first release
 
