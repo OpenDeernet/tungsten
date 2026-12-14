@@ -305,6 +305,22 @@ func TestDashboard(t *testing.T) {
 	newApp(t, nil).GetJSON("/admin/api/dashboard").AssertUnauthorized()
 }
 
+// The latest records are the last ones added, found by the integer key,
+// whose index serves the order: a created_at set by hand (an import) does
+// not move a record, and a large table is not sorted by an unindexed
+// column.
+func TestDashboardFindsLatestByKey(t *testing.T) {
+	client := newApp(t, allow)
+	ids := seed(t, client, 6)
+	// The newest record carries the oldest date.
+	if _, err := db.Table("companies").WhereEq("id", ids[5]).Update(client.Context(), db.Values{"created_at": time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)}); err != nil {
+		t.Fatal(err)
+	}
+	client.GetJSON("/admin/api/dashboard").AssertOK().
+		AssertJSONPath("resources.0.recent.0.name", "Company 06").
+		AssertJSONPath("resources.0.recent.4.name", "Company 02")
+}
+
 // The menu's badges ask for totals on every page, so the answer carries
 // counts and no rows: a dashboard's latest records sort a whole table that
 // may have no index for it.

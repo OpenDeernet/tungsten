@@ -27,10 +27,7 @@ func (p *Panel) dashboard(r *web.Request) *web.Response {
 	out := make([]dashboardResource, 0, len(visible))
 	for _, res := range visible {
 		meta, table := metaFor(r, res), tableFor(r, res)
-		q := listQuery{Page: 1, PerPage: dashboardRecent, Sort: meta.DefaultSort}
-		if lg.HasColumn(res.modelType(), "created_at") {
-			q.Order = "-created_at"
-		}
+		q := listQuery{Page: 1, PerPage: dashboardRecent, Sort: meta.DefaultSort, Order: newestFirst(res)}
 		page, err := res.list(r, res, q, table, meta)
 		if err != nil {
 			return web.Fail(err)
@@ -47,6 +44,21 @@ func (p *Panel) dashboard(r *web.Request) *web.Response {
 		out = append(out, dashboardResource{Slug: meta.Slug, Total: page.Total, Recent: page.Data, Labels: labels})
 	}
 	return web.JSON(map[string]any{"resources": out})
+}
+
+// newestFirst is the order of a resource's latest records. An integer key
+// grows with each record and its primary key index serves the order, where
+// created_at is often not indexed: on a large table, sorting by it reads
+// every row. Other keys (a UUID) need not grow, so those records go by
+// created_at, and a model with neither keeps its default sort.
+func newestFirst(res Resource) string {
+	switch t := res.modelType(); {
+	case lg.IsInteger(t, "id"):
+		return "-id"
+	case lg.HasColumn(t, "created_at"):
+		return "-created_at"
+	}
+	return ""
 }
 
 type resourceTotal struct {
