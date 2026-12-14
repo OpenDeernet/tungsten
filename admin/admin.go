@@ -286,6 +286,9 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 	if err := p.checkFilters(); err != nil {
 		return err
 	}
+	if err := p.checkColumns(); err != nil {
+		return err
+	}
 	if err := p.checkForms(); err != nil {
 		return err
 	}

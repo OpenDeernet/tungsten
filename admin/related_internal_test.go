@@ -68,3 +68,26 @@ func TestFiltersMustNameModelColumns(t *testing.T) {
 		}
 	}
 }
+
+// A table, detail or form name the model lacks, a typo included, stops the
+// app at startup; parts kept elsewhere (layout, BelongsToMany, Media,
+// shared Tags) need no column.
+func TestColumnsMustNameModelColumns(t *testing.T) {
+	text := []column.Column{column.Text("name")}
+	cases := map[string]struct {
+		res  relatedItems
+		want string
+	}{
+		"columns":      {res: relatedItems{editableItems: editableItems{table: text, form: []field.Field{field.Text("name")}}}},
+		"kept apart":   {res: relatedItems{editableItems: editableItems{table: append([]column.Column{column.Section("About"), column.BelongsToMany("tags", "items"), column.Media("photos"), column.Tags("topics").Shared()}, text...), form: []field.Field{field.Section("About"), field.Tab("More"), field.BelongsToMany("tags", "items"), field.Media("photos"), field.Tags("topics").Shared(), field.Text("name")}}}},
+		"table typo":   {res: relatedItems{editableItems: editableItems{table: []column.Column{column.Text("nmae")}}}, want: `table column "nmae" of "items" is not a column of item`},
+		"form typo":    {res: relatedItems{editableItems: editableItems{table: text, form: []field.Field{field.Text("nmae")}}}, want: `form field "nmae" of "items" is not a column of item`},
+		"unshared tag": {res: relatedItems{editableItems: editableItems{table: text, form: []field.Field{field.Tags("topics")}}}, want: `form field "topics"`},
+	}
+	for name, c := range cases {
+		err := (&Panel{cfg: Config{Resources: []Resource{c.res}}}).checkColumns()
+		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("%s: err = %v, want %q", name, err, c.want)
+		}
+	}
+}

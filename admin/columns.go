@@ -1,0 +1,58 @@
+package admin
+
+import (
+	"fmt"
+
+	"github.com/tungstengo/tungsten/admin/column"
+	"github.com/tungstengo/tungsten/admin/internal/lg"
+)
+
+// checkColumns stops the app when a resource's table, detail page or form
+// names a column its model lacks, a typo such as "nmae" included. The
+// panel reads and writes those names on the model, so such a column would
+// show empty and such a field would fail to save; the startup says which
+// one instead. Parts that keep their data elsewhere are left out: layout
+// markers, BelongsToMany and Media (in their own tables), and shared Tags
+// (a Shared field or column).
+func (p *Panel) checkColumns() error {
+	for _, res := range p.cfg.Resources {
+		slug, model := res.Meta().Slug, res.modelType()
+		elsewhere := map[string]bool{}
+		for _, f := range formOf(res) {
+			if isSharedTags(f.Spec()) {
+				elsewhere[f.Spec().Name] = true
+			}
+		}
+		stored := func(kind, name string) bool {
+			switch kind {
+			case "section", "tab", "step", manyType, mediaType:
+				return false
+			}
+			return kind != "tags" || !elsewhere[name]
+		}
+		check := func(part string, c column.Spec) error {
+			if !stored(c.Type, c.Name) || (c.Type == "tags" && c.Shared != "") || lg.HasColumn(model, c.Name) {
+				return nil
+			}
+			return fmt.Errorf("admin: %s column %q of %q is not a column of %s; fix the name, or add the field to the model", part, c.Name, slug, model.Name())
+		}
+		for _, c := range specs(res.Table()) {
+			if err := check("table", c); err != nil {
+				return err
+			}
+		}
+		for _, c := range detailOf(res) {
+			if err := check("detail", c); err != nil {
+				return err
+			}
+		}
+		for _, f := range formOf(res) {
+			s := f.Spec()
+			if !f.IsInput() || !stored(s.Type, s.Name) || lg.HasColumn(model, s.Name) {
+				continue
+			}
+			return fmt.Errorf("admin: form field %q of %q is not a column of %s; fix the name, or add the field to the model", s.Name, slug, model.Name())
+		}
+	}
+	return nil
+}

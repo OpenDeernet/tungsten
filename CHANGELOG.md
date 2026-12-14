@@ -72,6 +72,7 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - Large tables: the dashboard's latest records are found by an integer `id`, through the primary key index, instead of sorting the table by `created_at`, which is often not indexed; a key that need not grow, such as a UUID, still goes by `created_at`.
 - `admin:doctor` checks the panel against the database it runs on: every migration of the panel and its plugins has run, and every resource's table exists and has a column for each field of its model. It names each problem with what to do, exits with status 1 when it finds one (for deploy scripts), and prints JSON with `--json`.
 - Public demos: a user signed in with one of `Config.DemoAccounts` may try everything but the account itself. The panel refuses their profile changes and two-factor setup and sends no reset link for a demo account's email; the backups plugin lists backups to them without download links. Plugins ask with `admin.IsDemoAccount(r)`. `demo-app` has a Dockerfile and an entrypoint that serves it from a freshly seeded database for an hour at a time.
+- Fixed: a table column, detail column or form field naming a column the model lacks (a typo such as `"nmae"`) now stops the app at startup with the resource and the name, as the docs said; before, the column showed empty and the field failed on save. Layout markers, BelongsToMany, Media and shared Tags, which keep their data elsewhere, need no column.
 
 ### Changed before the first release
 
