@@ -55,6 +55,7 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - The installer gives each generated resource a menu icon guessed from the model's name, and names with a letter such as "Ü" are labelled right.
 - System health plugin: `health.New().Skip("queue", "scheduler")` leaves out checks an app has no use for, which would otherwise fail for good.
 - The hosted demo shows the system health and log viewer plugins, and keeps its cache in the database.
+- Security: with roles on, the queue monitor's page and the system health page let every role in, not only the super role as their docs say. Both now follow `admin.Super` first, and `Can` narrows it further.
 - Fixed: models with embedded structs (`db:",embed"`, or embedded anonymously) map to the columns Laravel for Go uses (`total_amount`), so their columns can be form fields, table columns and filters; contract tests hold the panel's model mapping to the framework's on each database.
 - CI compares the public API of the panel and of each official plugin with its last release on every change, and fails on a breaking change the changelog does not name (`scripts/apidiff.sh`).
 - A nightly CI job tests every module against the newest Laravel for Go and Go on SQLite, PostgreSQL and MySQL, and opens an issue when that fails (`scripts/compat.sh` to try a version locally).

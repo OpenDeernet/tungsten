@@ -48,7 +48,8 @@ type Plugin struct {
 // everyone's the panel lets in.
 func New() *Plugin { return &Plugin{} }
 
-// Can limits the page to the users can allows.
+// Can limits the page to the users can allows, on top of the panel's
+// rules.
 func (p *Plugin) Can(can func(*web.Request) error) *Plugin {
 	p.can = can
 	return p
@@ -104,7 +105,13 @@ func beat(ctx context.Context) error {
 	return err
 }
 
+// allowed is the page's rule: admin.Super, the rule of a page without
+// Can (the page has one, so the panel does not apply it), then Can, which
+// narrows it.
 func (p *Plugin) allowed(r *web.Request) error {
+	if err := admin.Super(r); err != nil {
+		return err
+	}
 	if p.can == nil {
 		return nil
 	}

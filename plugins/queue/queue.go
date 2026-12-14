@@ -64,7 +64,13 @@ func (p *Plugin) Register(r *admin.Registry) error {
 	return nil
 }
 
+// allowed is the page's rule: admin.Super, the rule of a page without
+// Can (the page has one, so the panel does not apply it), then Can, which
+// narrows it.
 func (p *Plugin) allowed(r *web.Request) error {
+	if err := admin.Super(r); err != nil {
+		return err
+	}
 	if p.can == nil {
 		return nil
 	}
