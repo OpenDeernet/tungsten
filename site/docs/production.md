@@ -22,6 +22,14 @@ The panel creates its own tables, and only for the features you turn on: the act
 
 The panel's migrations are never renamed or edited once released, so upgrading the package only adds new ones.
 
+Then check the panel against the database it will run on:
+
+```shell
+./app admin:doctor
+```
+
+It reports any of the panel's or its plugins' migrations that has not run, and any resource whose table is missing or lacks a column its model has (which the startup checks cannot see: they read your Go code, not the database). Each problem comes with what to do, and the command exits with status 1, so a deploy script stops on it. `--json` prints the same as JSON.
+
 ## Environment
 
 ```sh
@@ -70,7 +78,7 @@ The panel sends its own security headers, including a Content-Security-Policy wi
 ## Checklist
 
 - `APP_DEBUG=false`, a production `APP_KEY`, `APP_URL` with `https://`
-- `./app migrate --force` in every deploy
+- `./app migrate --force` in every deploy, then `./app admin:doctor`
 - The scheduler running (`schedule:run` every minute), if a form takes files
 - `CACHE_STORE` and `SESSION_DRIVER` shared by every server
 - Upload and media fields on a shared disk

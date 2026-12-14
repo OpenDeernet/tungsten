@@ -2,6 +2,10 @@
 
 The problems people meet first, with what causes each and what fixes it. If yours is not here, [ask in Discussions](https://github.com/tungstengo/tungsten/discussions/categories/q-a) or [open an issue](https://github.com/tungstengo/tungsten/issues/new/choose).
 
+## A page fails because a table or column does not exist
+
+A feature that keeps data (the activity log, notifications, media, tags, a plugin) adds a migration that has not run, or a model has a field its table lacks. Run `go run . admin:doctor`: it names each missing migration, table and column with what to do. Usually that is `go run . migrate`.
+
 ## "This account cannot use the admin panel."
 
 The password was right, but `CanAccess` refused the user. An app set up with the installer lets in only the emails in `ADMIN_EMAILS`, so with none listed the panel stays locked for everyone. Put your email in `.env`, comma-separated for more, and restart the app:

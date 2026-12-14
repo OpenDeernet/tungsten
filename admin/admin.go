@@ -321,41 +321,10 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 		return err
 	}
 
-	if p.cfg.ActivityLog {
-		app.Migrations(db.Migration{Name: ActivityMigration, Run: createActivityTable})
-	}
-	if len(p.cfg.Settings) > 0 {
-		app.Migrations(db.Migration{Name: SettingsMigration, Run: createSettingsTable})
-	}
-	if p.cfg.Notifications {
-		app.Migrations(db.Migration{Name: NotificationsMigration, Run: createNotificationsTable})
-	}
-	if p.cfg.Roles != nil {
-		app.Migrations(db.Migration{Name: RolesMigration, Run: p.createPermissionsTable})
-	}
-	if p.cfg.ActivityLog && p.cfg.Tenancy != nil {
-		app.Migrations(db.Migration{Name: ActivityTenantMigration, Run: addActivityTenant})
-	}
-	if p.cfg.TwoFactor != nil {
-		app.Migrations(db.Migration{Name: TwoFactorMigration, Run: createTwoFactorTable})
-	}
-	if p.usesMedia() {
-		app.Migrations(db.Migration{Name: MediaMigration, Run: createMediaTable})
-	}
-	if p.usesTags() {
-		app.Migrations(db.Migration{Name: TagsMigration, Run: createTagTables})
-	}
-	if p.cfg.Dashboards {
-		app.Migrations(db.Migration{Name: DashboardsMigration, Run: createDashboardsTable})
-	}
-	if len(p.pluginMigrations) > 0 {
-		app.Migrations(p.pluginMigrations...)
-	}
-	if p.cfg.SavedViews {
-		app.Migrations(db.Migration{Name: ViewsMigration, Run: createViewsTable})
+	if migrations := p.migrations(); len(migrations) > 0 {
+		app.Migrations(migrations...)
 	}
 	if p.usesUploads() {
-		app.Migrations(db.Migration{Name: UploadsMigration, Run: createUploadsTable})
 		app.Schedule(func(_ context.Context, s *schedule.Schedule) {
 			s.Call("admin-prune-uploads", func(ctx context.Context) error {
 				_, err := p.pruneUploads(ctx)
@@ -364,9 +333,53 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 		})
 	}
 	app.Web(p.routes)
-	app.Commands(&resourceCommand{}, &skillsCommand{})
+	app.Commands(&resourceCommand{}, &skillsCommand{}, &doctorCommand{p: p})
 	if p.usesUploads() {
 		app.Commands(&pruneCommand{p: p})
 	}
 	return nil
+}
+
+// migrations are the panel's own and its plugins' migrations for this
+// configuration: Register adds them to the app, and admin:doctor checks
+// that each has run.
+func (p *Panel) migrations() []db.Migration {
+	var out []db.Migration
+	if p.cfg.ActivityLog {
+		out = append(out, db.Migration{Name: ActivityMigration, Run: createActivityTable})
+	}
+	if len(p.cfg.Settings) > 0 {
+		out = append(out, db.Migration{Name: SettingsMigration, Run: createSettingsTable})
+	}
+	if p.cfg.Notifications {
+		out = append(out, db.Migration{Name: NotificationsMigration, Run: createNotificationsTable})
+	}
+	if p.cfg.Roles != nil {
+		out = append(out, db.Migration{Name: RolesMigration, Run: p.createPermissionsTable})
+	}
+	if p.cfg.ActivityLog && p.cfg.Tenancy != nil {
+		out = append(out, db.Migration{Name: ActivityTenantMigration, Run: addActivityTenant})
+	}
+	if p.cfg.TwoFactor != nil {
+		out = append(out, db.Migration{Name: TwoFactorMigration, Run: createTwoFactorTable})
+	}
+	if p.usesMedia() {
+		out = append(out, db.Migration{Name: MediaMigration, Run: createMediaTable})
+	}
+	if p.usesTags() {
+		out = append(out, db.Migration{Name: TagsMigration, Run: createTagTables})
+	}
+	if p.cfg.Dashboards {
+		out = append(out, db.Migration{Name: DashboardsMigration, Run: createDashboardsTable})
+	}
+	if len(p.pluginMigrations) > 0 {
+		out = append(out, p.pluginMigrations...)
+	}
+	if p.cfg.SavedViews {
+		out = append(out, db.Migration{Name: ViewsMigration, Run: createViewsTable})
+	}
+	if p.usesUploads() {
+		out = append(out, db.Migration{Name: UploadsMigration, Run: createUploadsTable})
+	}
+	return out
 }

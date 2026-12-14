@@ -70,6 +70,7 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - Large tables: a save no longer makes every user's counts out of date. Only its author is given counts computed after it; others see it within the cache's 15 seconds, like a write from outside the panel, and requests that need the same count at once share one query. With many people saving on a table of a million rows, every save used to cost each of them a full COUNT.
 - Fixed: changing one's password on the profile page signed that browser out too, as the new hash was written as a plain column. It now goes through Laravel for Go's `auth.UpdatePassword`: that browser stays signed in, every other session and remember-me cookie ends. The access docs say how long a session lasts.
 - Large tables: the dashboard's latest records are found by an integer `id`, through the primary key index, instead of sorting the table by `created_at`, which is often not indexed; a key that need not grow, such as a UUID, still goes by `created_at`.
+- `admin:doctor` checks the panel against the database it runs on: every migration of the panel and its plugins has run, and every resource's table exists and has a column for each field of its model. It names each problem with what to do, exits with status 1 when it finds one (for deploy scripts), and prints JSON with `--json`.
 
 ### Changed before the first release
 

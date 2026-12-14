@@ -1,0 +1,140 @@
+package admin
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"go.laravel.com/console"
+
+	"github.com/tungstengo/tungsten/admin/internal/lg"
+)
+
+// doctorCommand is admin:doctor: it checks the panel's configuration
+// against the database the app runs on, which the startup checks cannot
+// see: that the panel's and its plugins' migrations have run, and that
+// every resource's table has a column for each field of its model. It
+// prints what is wrong and how to fix it, or JSON with --json, and exits
+// with status 1 when it found something.
+type doctorCommand struct {
+	p    *Panel
+	json bool
+}
+
+func (*doctorCommand) Name() string { return "admin:doctor" }
+
+func (*doctorCommand) Description() string {
+	return "Check that the admin panel's migrations have run and its resources match their tables"
+}
+
+func (c *doctorCommand) Flags(flags *flag.FlagSet) {
+	flags.BoolVar(&c.json, "json", false, "Print the result as JSON")
+}
+
+// doctorProblem is one thing admin:doctor found wrong.
+type doctorProblem struct {
+	Check   string `json:"check"`   // "migration", "table" or "column"
+	Subject string `json:"subject"` // the migration, resource or column
+	Message string `json:"message"`
+	Fix     string `json:"fix"`
+}
+
+type doctorReport struct {
+	OK         bool            `json:"ok"`
+	Migrations int             `json:"migrations"`
+	Resources  int             `json:"resources"`
+	Problems   []doctorProblem `json:"problems"`
+}
+
+func (c *doctorCommand) Run(ctx context.Context, con *console.Console) error {
+	report, err := c.p.diagnose(ctx)
+	if err != nil {
+		return err
+	}
+	if c.json {
+		out, err := json.MarshalIndent(report, "", "  ")
+		if err != nil {
+			return err
+		}
+		con.Line(string(out))
+	} else {
+		for _, problem := range report.Problems {
+			con.Errorf("%s\n  %s", problem.Message, problem.Fix)
+		}
+		if report.OK {
+			con.Successf("The panel's %d migrations have run, and its %d resources match their tables.", report.Migrations, report.Resources)
+		} else {
+			if n := len(report.Problems); n == 1 {
+				con.Error("1 problem found.")
+			} else {
+				con.Errorf("%d problems found.", n)
+			}
+		}
+	}
+	if !report.OK {
+		return console.Exit(1)
+	}
+	return nil
+}
+
+// diagnose checks the panel against ctx's database.
+func (p *Panel) diagnose(ctx context.Context) (doctorReport, error) {
+	report := doctorReport{Problems: []doctorProblem{}}
+
+	migrations := p.migrations()
+	report.Migrations = len(migrations)
+	pending, err := lg.PendingMigrations(ctx, migrations)
+	if err != nil {
+		return report, err
+	}
+	for _, name := range pending {
+		message := fmt.Sprintf("The migration %s has not run.", name)
+		// The panel's own migrations are owned by "the panel"; a plugin's
+		// by the plugin, which is named so the reader knows where it came
+		// from.
+		plugins := slices.DeleteFunc(slices.Clone(p.owners["migration "+name]), func(o string) bool { return o == "the panel" })
+		if len(plugins) > 0 {
+			message = fmt.Sprintf("The migration %s of the plugin %s has not run.", name, strings.Join(plugins, ", "))
+		}
+		report.Problems = append(report.Problems, doctorProblem{
+			Check: "migration", Subject: name, Message: message,
+			Fix: "Run `go run . migrate` (or `laravel migrate`).",
+		})
+	}
+
+	slugs := slices.Sorted(maps.Keys(p.bySlug))
+	report.Resources = len(slugs)
+	for _, slug := range slugs {
+		res := p.bySlug[slug]
+		table := res.tableName(ctx)
+		columns, exists, err := lg.TableColumns(ctx, table)
+		if err != nil {
+			return report, err
+		}
+		model := res.modelType()
+		if !exists {
+			report.Problems = append(report.Problems, doctorProblem{
+				Check: "table", Subject: slug,
+				Message: fmt.Sprintf("The resource %q reads the table %s, which does not exist.", slug, table),
+				Fix:     fmt.Sprintf("Create it in a migration, or check the table name of %s.", model.Name()),
+			})
+			continue
+		}
+		for _, column := range lg.Columns(model) {
+			if columns[column] {
+				continue
+			}
+			report.Problems = append(report.Problems, doctorProblem{
+				Check: "column", Subject: slug + "." + column,
+				Message: fmt.Sprintf("%s has a field for the column %s, which the table %s lacks: the resource %q fails to save.", model.Name(), column, table, slug),
+				Fix:     `Add the column in a migration, or tag the field db:"-" if it is not stored.`,
+			})
+		}
+	}
+	report.OK = len(report.Problems) == 0
+	return report, nil
+}
