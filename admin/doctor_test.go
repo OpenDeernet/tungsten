@@ -4,11 +4,27 @@ import (
 	"encoding/json"
 	"testing"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/db"
-	"go.laravel.com/schema"
+	"go.laravel.com/laraveltest"
 
 	"github.com/tungstengo/tungsten/admin"
+	"github.com/tungstengo/tungsten/admin/column"
 )
+
+// Office is a company with a region, which the companies table has no
+// column for.
+type Office struct {
+	Company
+	Region string `json:"region"`
+}
+
+func (Office) TableName() string { return "companies" }
+
+type Offices struct{ admin.Base[Office] }
+
+func (Offices) Meta() admin.Meta       { return admin.Meta{Slug: "offices", Label: "Offices"} }
+func (Offices) Table() []column.Column { return []column.Column{column.Text("name")} }
 
 func TestDoctorPassesAMigratedApp(t *testing.T) {
 	client := newActivityApp(t)
@@ -21,18 +37,25 @@ func TestDoctorPassesAMigratedApp(t *testing.T) {
 // lacks, are each named with what to do; the command then fails, so a
 // deploy script can stop on it.
 func TestDoctorNamesWhatIsMissing(t *testing.T) {
-	client := newActivityApp(t)
-	ctx := client.Context()
-	if _, err := db.Table("migrations").WhereEq("migration", admin.ActivityMigration).Delete(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if err := schema.Alter(ctx, "companies", func(table *schema.Blueprint) { table.DropColumn("city") }); err != nil {
+	// No table is changed here: on MySQL a schema change commits the test's
+	// transaction and would outlive it. Offices reads companies with a
+	// field of its own instead.
+	client := laraveltest.New(t, laravel.Options{
+		Drivers:    testDrivers,
+		Migrations: testMigrations,
+		Packages: []laravel.Package{admin.New(func(c *admin.Config) {
+			c.CanAccess = allow
+			c.Resources = []admin.Resource{Companies{}, Categories{}, Offices{}}
+			c.ActivityLog = true
+		})},
+	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL()}), laraveltest.FakeDisk("public"), resetIDs, laraveltest.RefreshDatabase)
+	if _, err := db.Table("migrations").WhereEq("migration", admin.ActivityMigration).Delete(client.Context()); err != nil {
 		t.Fatal(err)
 	}
 
 	client.Command("admin:doctor").AssertExitCode(1).
 		AssertErrorOutputContains("The migration " + admin.ActivityMigration + " has not run.").
-		AssertErrorOutputContains("has a field for the column city, which the table companies lacks").
+		AssertErrorOutputContains("Office has a field for the column region, which the table companies lacks").
 		AssertErrorOutputContains("2 problems found.")
 
 	result := client.Command("admin:doctor --json").AssertExitCode(1)
@@ -47,7 +70,7 @@ func TestDoctorNamesWhatIsMissing(t *testing.T) {
 	}
 	if report.OK || len(report.Problems) != 2 ||
 		report.Problems[0].Check != "migration" || report.Problems[0].Subject != admin.ActivityMigration ||
-		report.Problems[1].Check != "column" || report.Problems[1].Subject != "companies.city" {
+		report.Problems[1].Check != "column" || report.Problems[1].Subject != "offices.region" {
 		t.Errorf("report = %+v", report)
 	}
 }
