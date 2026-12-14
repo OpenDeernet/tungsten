@@ -46,7 +46,7 @@ c.User = func(r *web.Request) admin.UserInfo {
 ## What sign-in does for you
 
 - **Rate limits.** Repeated failed attempts for one email from one address are slowed down, then refused for a while; the page says how long.
-- **Remember me.** "Keep me signed in" uses your app's remember-me cookie.
+- **Remember me.** "Keep me signed in" uses your app's remember-me cookie (see [How long a session lasts](#how-long-a-session-lasts)).
 - **Session fixation.** The session is renewed on sign-in and sign-out.
 - **CSRF.** Every write needs the token the page carries.
 
@@ -59,6 +59,23 @@ c.TwoFactor = admin.TwoFactor[models.User]()         // authenticator codes and 
 ```
 
 Run `go run . migrate` after switching any of them on.
+
+## How long a session lasts
+
+The panel signs users in with your app's own sessions, so the app's session settings decide how long someone stays signed in:
+
+| Setting | What it does | Default |
+|---|---|---|
+| `SESSION_LIFETIME` | Minutes without a request before the session ends | `120` |
+| `SESSION_EXPIRE_ON_CLOSE` | End the session when the browser closes | `false` |
+| `SESSION_DRIVER` | Where sessions are kept: use `database` or `redis` in production, so signing out ends a session on the server too, not only in the browser | |
+
+- **Keep me signed in.** Ticking it gives the browser Laravel for Go's remember-me cookie, which lasts 400 days: when the session ends, the next visit signs the user in again. Leave it unticked on a shared computer.
+- **Two-factor sign-in.** A user with codes on shows a code again whenever a new session starts, one restored from the remember-me cookie included.
+- **A new password.** Changing the password on the profile page keeps that browser signed in and signs the user out everywhere else, remember-me cookies included.
+- **Signing out** ends the session in that browser.
+
+The panel has no idle timeout of its own yet: a shorter `SESSION_LIFETIME` applies to the whole app.
 
 ## Narrower rules
 

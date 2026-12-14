@@ -70,3 +70,24 @@ func TestProfileEmailNeedsThePasswordAndGuessesAreLimited(t *testing.T) {
 		AssertUnprocessable().AssertJSONPath("errors.current_password.0.rule", "throttled")
 	client.AssertDatabaseHas("users", map[string]any{"id": 1, "email": "Admin@Example.com"})
 }
+
+// A new password keeps the browser that set it signed in and signs every
+// other one out, remembered ones included: a session left open elsewhere
+// ends with the old password.
+func TestProfilePasswordSignsOtherBrowsersOut(t *testing.T) {
+	client := newAuthApp(t, func(c *admin.Config) { c.Profile = admin.Profile[User]() })
+	login := map[string]any{"email": "admin@example.com", "password": "password"}
+	client.PostJSON("/admin/api/login", login).AssertOK()
+	other := client.NewBrowser()
+	other.PostJSON("/admin/api/login", login).AssertOK()
+	remembered := client.NewBrowser()
+	remembered.PostJSON("/admin/api/login", map[string]any{"email": "admin@example.com", "password": "password", "remember": true}).AssertOK()
+
+	client.PatchJSON("/admin/api/profile", map[string]any{"name": "Ayşe Y.", "password": "new-password", "current_password": "password"}).AssertOK()
+
+	client.GetJSON("/admin/api/me").AssertOK()
+	client.AssertDatabaseHas("users", db.Values{"id": 1, "name": "Ayşe Y."})
+	other.GetJSON("/admin/api/me").AssertUnauthorized()
+	remembered.GetJSON("/admin/api/me").AssertUnauthorized()
+	other.PostJSON("/admin/api/login", map[string]any{"email": "admin@example.com", "password": "new-password"}).AssertOK()
+}

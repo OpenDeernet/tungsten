@@ -38,5 +38,10 @@ func Login[U auth.Authenticatable](r *web.Request, user *U, remember bool) error
 // Logout signs the user out and renews the session.
 func Logout(r *web.Request) error { return auth.Logout(r) }
 
+// UpdatePassword stores a new password for the signed-in user. This
+// browser stays signed in; every other session and remember-me cookie of
+// the user stops working.
+func UpdatePassword(r *web.Request, password string) error { return auth.UpdatePassword(r, password) }
+
 // CheckPassword reports whether password is the signed-in user's.
 func CheckPassword(r *web.Request, password string) bool { return auth.CheckPassword(r, password) }

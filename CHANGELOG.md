@@ -68,6 +68,7 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - AI agents: the installer and `laravel admin:skills` list the panel's skill in the app's `AGENTS.md`, which tells agents which skills to load; the skill covers the official plugins, `widget.Count`, `action.Redirect`, every field, column and setting, and common errors, and a test holds it to the code. The site serves `/llms.txt`, and the docs have a page on building with AI agents.
 - Large tables: the menu's record counts come from `/api/totals`, which counts and reads no rows. Every page used to load the dashboard for them, and its latest records sort each table by `created_at`, a full scan where that column has no index (about 230 ms a page on 1,000,000 rows in SQLite, against 31 ms for the count).
 - Large tables: a save no longer makes every user's counts out of date. Only its author is given counts computed after it; others see it within the cache's 15 seconds, like a write from outside the panel, and requests that need the same count at once share one query. With many people saving on a table of a million rows, every save used to cost each of them a full COUNT.
+- Fixed: changing one's password on the profile page signed that browser out too, as the new hash was written as a plain column. It now goes through Laravel for Go's `auth.UpdatePassword`: that browser stays signed in, every other session and remember-me cookie ends. The access docs say how long a session lasts.
 
 ### Changed before the first release
 

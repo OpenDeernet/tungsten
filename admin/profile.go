@@ -10,6 +10,7 @@ import (
 
 	"github.com/tungstengo/tungsten/admin/column"
 	"github.com/tungstengo/tungsten/admin/field"
+	"github.com/tungstengo/tungsten/admin/internal/lg"
 )
 
 // formOnly lets the panel's own pages (profile, settings) reuse a form's
@@ -116,10 +117,40 @@ func (p *Panel) updateProfile(r *web.Request) *web.Response {
 	if len(errs) > 0 {
 		return invalid(errs)
 	}
-	if err := page.res.update(r, page.res, id, values); err != nil {
-		return failRecord(err)
+	// The account's own password goes through Laravel's password change:
+	// it keeps this browser signed in and signs every other session and
+	// remember-me cookie out. Written as a plain column, the new hash would
+	// sign this browser out as well.
+	password, changing := "", false
+	if _, ok := values[accountPassword]; ok && isPasswordField(page.fields, accountPassword) {
+		password, _ = body[accountPassword].(string)
+		delete(values, accountPassword)
+		changing = true
+	}
+	if len(values) > 0 {
+		if err := page.res.update(r, page.res, id, values); err != nil {
+			return failRecord(err)
+		}
+	}
+	if changing {
+		if err := lg.UpdatePassword(r, password); err != nil {
+			return web.Fail(err)
+		}
 	}
 	return web.JSON(map[string]any{"saved": true})
+}
+
+// accountPassword is the users column Laravel keeps the password hash in,
+// the profile's password field.
+const accountPassword = "password"
+
+func isPasswordField(fields []field.Field, name string) bool {
+	for _, f := range fields {
+		if f.Spec().Name == name && f.Spec().Type == "password" {
+			return true
+		}
+	}
+	return false
 }
 
 func (p *Panel) profileTarget(r *web.Request) (*ProfilePage, string, *web.Response) {
