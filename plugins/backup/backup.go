@@ -58,7 +58,7 @@ func (p *Plugin) Keep(n int) *Plugin {
 	return p
 }
 
-// Can sets who may make, download and delete backups. The default,
+// Can sets who may make, list and download backups. The default,
 // admin.Super, is the super role with roles on and everyone the panel
 // lets in without them: a backup is the whole database, password hashes
 // included.

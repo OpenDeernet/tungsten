@@ -1,0 +1,62 @@
+# Impersonation
+
+The impersonation plugin adds "Sign in as" to your users, so support staff can see the app as a user who reports a problem, and go back to their own account in one click.
+
+![An admin signed in as Eddie Editor: the panel shows the editor's menu, with the banner and Back to my account above it](/static/img/plugin-impersonate-light.webp)
+
+## Install
+
+```shell
+go get github.com/tungstengo/tungsten/plugins/impersonate
+```
+
+Build it once for your user model, add it to the panel, and give your users resource its row action:
+
+```go
+var Impersonate = impersonate.New[models.User]()
+
+c.Plugins = []admin.Plugin{Impersonate}
+
+func (Users) Actions() []action.Action { return []action.Action{Impersonate.Action()} }
+```
+
+No migration: the plugin keeps who started it in the session.
+
+## How it works
+
+- **Sign in as** asks first, then signs you in as that user and sends the browser to `/`.
+- While it lasts the panel shows a banner, "You are signed in as Ada.", with **Back to my account**. The banner shows also when the user you became may not use the panel: open `/admin` and it is there.
+- The way back is `POST /impersonate/stop`, an app route behind the web group's CSRF check, so it works for users the panel does not let in. It signs you back in and sends you to the panel.
+- You cannot sign in as yourself, or as someone else while you already are someone else.
+- Each start and return is logged at warning level with both users' IDs (`impersonation started by=1 as=7`), so the [log viewer](../log-viewer/) keeps them.
+- If you showed a two-factor code to reach the panel, the impersonated session counts as having shown one, and so does your return.
+
+Your own layout can offer the way back too, with a template function `impersonating` that calls `impersonate.Active(r)`:
+
+```html
+{{if impersonating}}
+<form method="post" action="/impersonate/stop">{{csrfField}}<button>Back to my account</button></form>
+{{end}}
+```
+
+## Options
+
+| Option | Default | |
+| --- | --- | --- |
+| `Allow(func(r *web.Request, target *U) error)` | `admin.Super` | Who may sign in as whom; it sees the target |
+| `Then(path)` | `"/"` | Where the impersonated user lands; `"/admin"` for users who may use the panel |
+| `Label(func(*U) string)` | the user's `Name`, else `Email` | How the banner names the user |
+
+## Who may
+
+By default only the super role may start one when [roles](../roles/) are on; without roles, everyone the panel lets in may. Keep admins from being impersonated:
+
+```go
+impersonate.New[models.User]().Allow(func(r *web.Request, target *models.User) error {
+    return auth.Allow(models.CurrentUser(r).IsAdmin && !target.IsAdmin)
+})
+```
+
+While you are someone else, the app treats you as that user everywhere, the panel's rules included: you see their menu, and what they cannot do, you cannot either until you go back.
+
+[Versions](../versions/#compatibility) lists the plugin's current release and the panel release it needs.

@@ -1,6 +1,6 @@
 # Impersonation for the Tungsten admin panel
 
-An official [Tungsten](https://tungstengo.com) plugin: "Sign in as" on your users, to see the app as one of them when they report a problem, and one click back to your own account.
+An official [Tungsten](https://tungstengo.com) plugin: "Sign in as" on your users, to see the app as one of them when they report a problem, and one click back to your own account. Its page in the docs: [tungstengo.com/docs/impersonation](https://tungstengo.com/docs/impersonation/).
 
 ```sh
 go get github.com/tungstengo/tungsten/plugins/impersonate

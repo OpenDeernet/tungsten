@@ -68,6 +68,7 @@ type Tour struct {
 	Alt                  string
 	Points               []string
 	Install              string // a plugin's go get line
+	Docs                 string // a plugin's docs page slug
 }
 
 var tour = []Tour{
@@ -197,6 +198,7 @@ var plugins = []Tour{
 			"Each scheduled task's runs: when, how long, and whether it failed",
 		},
 		Install: "go get github.com/tungstengo/tungsten/plugins/queue",
+		Docs:    "queue-monitor",
 	},
 	{
 		ID: "plugin-health", Tab: "System health", Shot: "plugin-health",
@@ -208,6 +210,7 @@ var plugins = []Tour{
 			"Checks an app has no use for can be left out",
 		},
 		Install: "go get github.com/tungstengo/tungsten/plugins/health",
+		Docs:    "system-health",
 	},
 	{
 		ID: "plugin-logs", Tab: "Log viewer", Shot: "plugin-logs",
@@ -219,6 +222,7 @@ var plugins = []Tour{
 			"Its own tab for errors, and the full record on each entry",
 		},
 		Install: "go get github.com/tungstengo/tungsten/plugins/logs",
+		Docs:    "log-viewer",
 	},
 	{
 		ID: "plugin-backups", Tab: "Backups", Shot: "plugin-backups",
@@ -230,6 +234,7 @@ var plugins = []Tour{
 			"Only the super role may make or download them",
 		},
 		Install: "go get github.com/tungstengo/tungsten/plugins/backup",
+		Docs:    "backups",
 	},
 	{
 		ID: "plugin-impersonate", Tab: "Impersonation", Shot: "plugin-impersonate",
@@ -241,5 +246,6 @@ var plugins = []Tour{
 			"Every start and return is logged",
 		},
 		Install: "go get github.com/tungstengo/tungsten/plugins/impersonate",
+		Docs:    "impersonation",
 	},
 }

@@ -145,6 +145,7 @@
           <p>{{$t.Body}}</p>
           <ul class="ticks">{{range $t.Points}}<li>{{.}}</li>{{end}}</ul>
           <div class="code tour-install" data-copy="sh"><pre><code>{{hl "sh" $t.Install}}</code></pre></div>
+          {{if $t.Docs}}<p class="tour-more"><a href="docs/{{$t.Docs}}/">Options and who may use it</a></p>{{end}}
         </div>
         <div class="shot">
           <img class="shot-light" src="{{asset (printf "img/%s-light.webp" $t.Shot)}}" width="1600" height="1000" alt="{{$t.Alt}}" loading="lazy">

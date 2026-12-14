@@ -10,13 +10,13 @@ c.Plugins = []admin.Plugin{blog.New()}
 
 | Plugin | What it adds |
 | --- | --- |
-| [Queue monitor](https://github.com/tungstengo/tungsten/tree/main/plugins/queue) | Jobs pending, delayed and running; failed jobs with Retry; jobs per hour; the scheduler's heartbeat and each task's runs |
-| [Backups](https://github.com/tungstengo/tungsten/tree/main/plugins/backup) | The database copied every day and on demand (SQLite with VACUUM INTO, PostgreSQL and MySQL with their dump tools), the last few kept, to download |
-| [Log viewer](https://github.com/tungstengo/tungsten/tree/main/plugins/logs) | The app's warnings and errors from its server and workers, searchable and filtered by level, kept 14 days |
-| [System health](https://github.com/tungstengo/tungsten/tree/main/plugins/health) | Checks the database, cache, disk, queue, scheduler and production settings; memory, uptime and the running build |
-| [Impersonation](https://github.com/tungstengo/tungsten/tree/main/plugins/impersonate) | "Sign in as" on your users, to see the app as one of them; a banner with the way back; each start and return logged |
+| [Queue monitor](../queue-monitor/) | Jobs pending, delayed and running; failed jobs with Retry; jobs per hour; the scheduler's heartbeat and each task's runs |
+| [Backups](../backups/) | The database copied every day and on demand (SQLite with VACUUM INTO, PostgreSQL and MySQL with their dump tools), the last few kept, to download |
+| [Log viewer](../log-viewer/) | The app's warnings and errors from its server and workers, searchable and filtered by level, kept 14 days |
+| [System health](../system-health/) | Checks the database, cache, disk, queue, scheduler and production settings; memory, uptime and the running build |
+| [Impersonation](../impersonation/) | "Sign in as" on your users, to see the app as one of them; a banner with the way back; each start and return logged |
 
-All five run in the [full demo](https://full.tungstengo.com/admin), which resets every hour. Backup downloads are off for its demo accounts.
+Each has a page of its own, with its options and who may use it. All five run in the [full demo](https://full.tungstengo.com/admin), which resets every hour. Backup downloads are off for its demo accounts.
 
 ```shell
 go get github.com/tungstengo/tungsten/plugins/queue

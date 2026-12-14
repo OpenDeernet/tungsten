@@ -1,6 +1,6 @@
 # Database backups for the Tungsten admin panel
 
-An official [Tungsten](https://tungstengo.com) plugin: a copy of the database on a disk, made every day and on demand, the last few kept, listed in the panel to download.
+An official [Tungsten](https://tungstengo.com) plugin: a copy of the database on a disk, made every day and on demand, the last few kept, listed in the panel to download. Its page in the docs: [tungstengo.com/docs/backups](https://tungstengo.com/docs/backups/).
 
 ```sh
 go get github.com/tungstengo/tungsten/plugins/backup

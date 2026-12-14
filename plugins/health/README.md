@@ -1,6 +1,6 @@
 # System health for the Tungsten admin panel
 
-An official [Tungsten](https://tungstengo.com) plugin: a page that checks, when it opens, whether what a Laravel for Go app depends on works.
+An official [Tungsten](https://tungstengo.com) plugin: a page that checks, when it opens, whether what a Laravel for Go app depends on works. Its page in the docs: [tungstengo.com/docs/system-health](https://tungstengo.com/docs/system-health/).
 
 | Check | How |
 | --- | --- |

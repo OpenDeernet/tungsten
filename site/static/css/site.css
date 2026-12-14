@@ -203,6 +203,7 @@ button:disabled, .btn[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed;
 .trust-list strong { display: block; margin-bottom: 2px; color: var(--color-ink); font-weight: 600; }
 .trust-list a { color: var(--color-accent-text); white-space: nowrap; }
 .tour-install { margin-top: var(--space-m); }
+.tour-copy .tour-more { margin: var(--space-s) 0 0; font-size: var(--text-sm); }
 .tour-install pre { font-size: 0.75rem; padding-right: 5.5rem; }
 
 /* ---------- code ---------- */

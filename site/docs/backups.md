@@ -1,0 +1,60 @@
+# Backups
+
+The backups plugin copies the database onto a disk every day and on demand, keeps the last few, and lists them in the panel to download.
+
+![The Backups page: the last backup and how many are kept, Back up now, and the list of backups with their sizes](/static/img/plugin-backups-light.webp)
+
+## Install
+
+```shell
+go get github.com/tungstengo/tungsten/plugins/backup
+```
+
+```go
+c.Plugins = []admin.Plugin{backup.New()}
+```
+
+No migration: backups are files on a disk. **Backups** is in the menu's **System** group.
+
+## How a backup is made
+
+- **SQLite** is copied with `VACUUM INTO`: a consistent copy while the app keeps writing, with nothing to install.
+- **PostgreSQL** uses `pg_dump --format=custom` and **MySQL** `mysqldump --single-transaction`. The database's client tools must be on the server's `PATH`; without them the backup fails and says which is missing.
+- Each backup is gzipped onto the disk, named by its time in UTC: `backups/2026-12-13-030000.sqlite.gz` (`.pgdump.gz` for PostgreSQL, `.sql.gz` for MySQL).
+- A backup runs every day at 03:00 UTC through the scheduler, from the page's **Back up now**, or from `go run . backup:run`. **Back up now** waits for the copy, so a large database takes a while. After each backup, those past the last 7 are deleted.
+
+## Options
+
+| Option | Default | |
+| --- | --- | --- |
+| `Disk(name)` | `"local"` | The disk backups go to; one off the server, such as `s3`, survives it |
+| `At("HH:MM")` | `"03:00"` | The daily backup's time, UTC; `""` turns the daily backup off and leaves the button and the command |
+| `Keep(n)` | 7 | How many backups are kept, at least 1 |
+| `Can(func(*web.Request) error)` | `admin.Super` | Who may make, list and download backups |
+
+```go
+backup.New().
+    Disk("s3").
+    At("01:30").
+    Keep(14)
+```
+
+`(*backup.Plugin).Run(ctx)` makes a backup from code of your own and returns its path on the disk.
+
+## Who may
+
+A backup is the whole database, password hashes included. By default (`admin.Super`) only the super role may make, list and download backups when [roles](../roles/) are on; without roles, everyone the panel lets in may. Downloads go through the panel's sign-in and answer only for a name the list gives.
+
+On a public demo, a visitor signed in with one of `Config.DemoAccounts` sees the list without download links, and a download is refused ([A public demo](../access/#a-public-demo)).
+
+## Restoring
+
+Restoring is left to you, on purpose: a button that overwrites the database is one click from a disaster. Download a backup, stop the app, then:
+
+- SQLite: `gunzip` it and put it in place of the database file.
+- PostgreSQL: `gunzip` it, then `pg_restore --clean --no-owner -d <url> backup.pgdump`.
+- MySQL: `gunzip` it, then `mysql <database> < backup.sql`.
+
+Try a restore before you need one: a backup is only as good as the last time it was restored.
+
+[Versions](../versions/#compatibility) lists the plugin's current release and the panel release it needs.

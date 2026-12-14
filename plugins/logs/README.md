@@ -1,6 +1,6 @@
 # Log viewer for the Tungsten admin panel
 
-An official [Tungsten](https://tungstengo.com) plugin: the app's warnings and errors, from its web server and its queue workers, kept in the database and listed in the panel. Search the message and the fields, filter by level and day, open one to read its fields, delete what is dealt with.
+An official [Tungsten](https://tungstengo.com) plugin: the app's warnings and errors, from its web server and its queue workers, kept in the database and listed in the panel. Search the message and the fields, filter by level and day, open one to read its fields, delete what is dealt with. Its page in the docs: [tungstengo.com/docs/log-viewer](https://tungstengo.com/docs/log-viewer/).
 
 ```sh
 go get github.com/tungstengo/tungsten/plugins/logs

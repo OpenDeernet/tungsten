@@ -1,6 +1,6 @@
 # Queue monitor for the Tungsten admin panel
 
-An official [Tungsten](https://tungstengo.com) plugin: the queue and the scheduler of a Laravel for Go app, in its admin panel.
+An official [Tungsten](https://tungstengo.com) plugin: the queue and the scheduler of a Laravel for Go app, in its admin panel. Its page in the docs: [tungstengo.com/docs/queue-monitor](https://tungstengo.com/docs/queue-monitor/).
 
 - **Queue page:** jobs pending, delayed and running on the default queue; failed jobs; whether the scheduler runs and when it last did; jobs and failures per hour over the last 24 hours; each job's count, failures and average time; each scheduled task's last run.
 - **Failed jobs:** every job that failed for good, newest first, searchable (its payload too), with **Retry** (back onto its queue, one or many) and Delete.
