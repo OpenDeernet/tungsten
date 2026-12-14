@@ -4,6 +4,7 @@ use (
 	./admin
 	./demo-app
 	./examples/gallery
+	./examples/plugin-starter
 	./examples/shop
 	./plugins/backup
 	./plugins/health

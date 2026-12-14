@@ -28,6 +28,12 @@ go get github.com/tungstengo/tungsten/plugins/impersonate
 
 ## Writing one
 
+The quickest start is the [plugin starter](https://github.com/tungstengo/tungsten/tree/main/examples/plugin-starter): a small plugin with its own table, a resource, a page, a dashboard widget, a setting, a banner and tests, to copy and rename.
+
+```shell
+go run golang.org/x/tools/cmd/gonew@latest github.com/tungstengo/tungsten/examples/plugin-starter example.com/you/yourplugin
+```
+
 A plugin has a name and a `Register` method that adds its parts through the `Registry` it is given:
 
 ```go
