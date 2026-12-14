@@ -1,0 +1,103 @@
+package admin
+
+import (
+	"net/http"
+	"slices"
+	"strings"
+	"sync"
+
+	"go.laravel.com/auth"
+	"go.laravel.com/web"
+)
+
+// A demo account is shared by everyone trying the panel, so what one
+// visitor does to the account itself would lock the next one out: a new
+// password or email, two-factor sign-in, a reset link. Those are refused
+// for a user who signed in through one of Config.DemoAccounts; everything
+// else (records, roles, settings) stays theirs to try. Plugins ask with
+// IsDemoAccount, as the backups plugin does before a download.
+
+// A demo visitor is known three ways: the session that signed in on the
+// panel's page with a demo account's email, any later session of that user
+// (a remember-me cookie, kept in memory until a restart), and, for a
+// sign-in elsewhere, the email Config.User reports.
+
+// demoUsers holds the ids of the users who signed in with a demo account's
+// email on the panel's sign-in page.
+type demoUsers struct {
+	sync.Mutex
+	ids map[string]bool
+}
+
+func (d *demoUsers) add(id string) {
+	d.Lock()
+	defer d.Unlock()
+	if d.ids == nil {
+		d.ids = map[string]bool{}
+	}
+	d.ids[id] = true
+}
+
+func (d *demoUsers) has(id string) bool {
+	d.Lock()
+	defer d.Unlock()
+	return d.ids[id]
+}
+
+// isDemoEmail reports whether email is one of Config.DemoAccounts.
+func (p *Panel) isDemoEmail(email string) bool {
+	return slices.ContainsFunc(p.cfg.DemoAccounts, func(d DemoAccount) bool { return strings.EqualFold(d.Email, strings.TrimSpace(email)) })
+}
+
+// demoSessionKey marks a session that signed in with a demo account. It
+// follows the session, so a demo admin who signs in as another user (the
+// impersonation plugin) is still a demo visitor.
+const demoSessionKey = "admin.demo"
+
+// markDemo notes the signed-in user, and the session, as a demo account's
+// when email is one.
+func (p *Panel) markDemo(r *web.Request, email string) {
+	id := auth.ID(r)
+	if id == "" || !p.isDemoEmail(email) {
+		return
+	}
+	p.demo.add(id)
+	if r.HasSession() {
+		r.Session().Put(demoSessionKey, true)
+	}
+}
+
+func (p *Panel) demoUser(r *web.Request) bool {
+	if len(p.cfg.DemoAccounts) == 0 || auth.ID(r) == "" {
+		return false
+	}
+	if r.HasSession() {
+		if marked, ok := r.Session().Value[bool](demoSessionKey); ok && marked {
+			return true
+		}
+	}
+	if p.demo.has(auth.ID(r)) {
+		return true
+	}
+	// Signed in some other way (the app's own sign-in page, a remember-me
+	// cookie after a restart): Config.User says who it is.
+	return p.cfg.User != nil && p.isDemoEmail(p.cfg.User(r).Email)
+}
+
+// IsDemoAccount reports whether the request's user signed in as one of
+// Config.DemoAccounts, whose password everyone can read on the sign-in
+// page. A plugin refuses what would leak others' data or lock the account
+// for the next visitor, such as downloading a backup. It is false outside
+// a panel request.
+func IsDemoAccount(r *web.Request) bool {
+	p, ok := r.Context().Value(panelKey{}).(*Panel)
+	return ok && p.demoUser(r)
+}
+
+// refuseDemo answers a demo account's attempt to change the account itself.
+func (p *Panel) refuseDemo(r *web.Request) *web.Response {
+	if !p.demoUser(r) {
+		return nil
+	}
+	return web.JSON(map[string]string{"message": "This is a shared demo account: its password, email and sign-in settings stay as they are for the next visitor."}).WithStatus(http.StatusForbidden)
+}

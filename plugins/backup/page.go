@@ -16,6 +16,7 @@ import (
 	"go.laravel.com/storage"
 	"go.laravel.com/web"
 
+	"github.com/tungstengo/tungsten/admin"
 	"github.com/tungstengo/tungsten/admin/action"
 	"github.com/tungstengo/tungsten/admin/page"
 	"github.com/tungstengo/tungsten/admin/widget"
@@ -81,10 +82,21 @@ func (p *Plugin) list(r *web.Request) (string, error) {
 	// path is what comes before /api/.
 	base, _, _ := strings.Cut(r.URL.Path, "/api/")
 	now := date.Now(r)
+	// A demo account's password is on the sign-in page, so a backup, which
+	// holds every visitor's data and every password hash, is not theirs to
+	// download: they see the list without links.
+	demo := admin.IsDemoAccount(r)
 	var b strings.Builder
 	b.WriteString("**Backups**\n\n")
 	for _, info := range infos {
+		if demo {
+			fmt.Fprintf(&b, "- %s · %s · %s\n", info.name, size(info.size), ago(now, info.made))
+			continue
+		}
 		fmt.Fprintf(&b, "- [%s](%s/plugins/backup/download?file=%s) · %s · %s\n", info.name, base, url.QueryEscape(info.name), size(info.size), ago(now, info.made))
+	}
+	if demo {
+		b.WriteString("\nDownloads are off for demo accounts.\n")
 	}
 	return b.String(), nil
 }
@@ -125,6 +137,9 @@ func (p *Plugin) routes(route *routing.Router) {
 	route.Get("/download", func(r *web.Request) *web.Response {
 		if err := p.can(r); err != nil {
 			return web.Fail(err)
+		}
+		if admin.IsDemoAccount(r) {
+			return web.Abort(http.StatusForbidden)
 		}
 		name := r.URL.Query().Get("file")
 		files, err := p.backups(r)

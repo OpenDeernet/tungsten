@@ -93,3 +93,9 @@ c.DemoAccounts = []admin.DemoAccount{
 ```
 
 > Never set `DemoAccounts` in a real app: it prints the passwords on the page.
+
+Everyone who tries the demo shares these accounts, so the panel keeps each one as the sign-in page shows it. Signed in as a demo account, a visitor may try everything else (records, roles, settings, plugins), but the panel refuses to change the account itself: its profile (name, email, password), its two-factor sign-in, and reset links, which are never sent for a demo account's email. The backups plugin lists backups without letting a demo account download them, as a backup holds every visitor's data.
+
+The panel knows a demo account by the email it was signed in with on the panel's sign-in page, and for a sign-in elsewhere (your app's own login page) by the email `Config.User` reports, so set `Config.User` when the app has a sign-in page of its own. A plugin asks with `admin.IsDemoAccount(r)` before doing what a shared account should not.
+
+Data visitors change stays until you reset it: the hosted demos start from a freshly seeded database every hour (`demo-app/demo.sh`).

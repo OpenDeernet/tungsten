@@ -243,6 +243,7 @@ func (p *Panel) login(r *web.Request) *web.Response {
 		return web.JSON(map[string]string{"message": "This account cannot use the admin panel."}).WithStatus(http.StatusForbidden)
 	}
 
+	p.markDemo(r, email)
 	return p.rememberDevice(r, web.JSON(map[string]string{"redirect": safeNext(fmt.Sprint(body["next"]), p.cfg.Path)}), email)
 }
 

@@ -91,3 +91,38 @@ func TestBackUpNow(t *testing.T) {
 		t.Fatalf("%d backups, want 1", n)
 	}
 }
+
+type visitor struct{ ID string }
+
+func (v visitor) AuthIdentifier() string  { return v.ID }
+func (visitor) AuthPassword() string      { return "" }
+func (visitor) AuthRememberToken() string { return "" }
+
+// A demo account's password is on the sign-in page: its visitors see the
+// backups listed, without links, and a download is refused.
+func TestDemoAccountsDoNotDownload(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{
+		Drivers: []db.Driver{sqlite.Driver},
+		Packages: []laravel.Package{admin.New(func(c *admin.Config) {
+			c.CanAccess = func(*web.Request) error { return nil }
+			c.Plugins = []admin.Plugin{backup.New()}
+			c.DemoAccounts = []admin.DemoAccount{{Label: "Admin", Email: "demo@example.com", Password: "password"}}
+			c.User = func(*web.Request) admin.UserInfo { return admin.UserInfo{Name: "Demo", Email: "demo@example.com"} }
+		})},
+	}, laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite::memory:"}), laraveltest.FakeDisk("local"))
+	client.Command("backup:run").AssertSuccessful()
+	demo := client.ActingAs(&visitor{ID: "7"})
+
+	body := demo.GetJSON("/admin/api/pages/backups").AssertOK().Body
+	if strings.Contains(body, "/plugins/backup/download") || !strings.Contains(body, "Downloads are off for demo accounts") {
+		t.Errorf("a demo visitor's page: %s", body)
+	}
+	var name string
+	for f, err := range client.Disk("local").Files(client.Context(), "backups") {
+		if err != nil {
+			t.Fatal(err)
+		}
+		name = f[len("backups/"):]
+	}
+	demo.Get("/admin/plugins/backup/download?file=" + name).AssertStatus(http.StatusForbidden)
+}

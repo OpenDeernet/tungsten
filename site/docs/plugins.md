@@ -65,6 +65,8 @@ func (*Plugin) Register(r *admin.Registry) error {
 
 A plugin's page or endpoint that should be the super role's, as a page without `Can` is, uses `admin.Super` as its rule.
 
+On a public demo, everyone shares the accounts on the sign-in page. A plugin that hands out something a shared account should not get, such as a file with other people's data, checks `admin.IsDemoAccount(r)` first: the backups plugin lists backups to a demo account without download links.
+
 ## Rules
 
 - **Names are unique.** A plugin's name is lowercase letters, digits and dashes. Two parts claiming one name, a resource slug, a page, a setting or a migration, stop the app with both owners named.

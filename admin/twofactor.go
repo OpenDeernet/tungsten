@@ -420,6 +420,9 @@ func (p *Panel) enableTwoFactor(r *web.Request) *web.Response {
 	if resp := p.twoFactorOn(); resp != nil {
 		return resp
 	}
+	if resp := p.refuseDemo(r); resp != nil {
+		return resp
+	}
 	body, bad := readBody(r)
 	if bad != nil {
 		return bad
@@ -464,6 +467,9 @@ func (p *Panel) enableTwoFactor(r *web.Request) *web.Response {
 // recovery codes, shown this once.
 func (p *Panel) confirmTwoFactor(r *web.Request) *web.Response {
 	if resp := p.twoFactorOn(); resp != nil {
+		return resp
+	}
+	if resp := p.refuseDemo(r); resp != nil {
 		return resp
 	}
 	body, bad := readBody(r)
@@ -521,6 +527,9 @@ func (p *Panel) disableTwoFactor(r *web.Request) *web.Response {
 	if resp := p.twoFactorOn(); resp != nil {
 		return resp
 	}
+	if resp := p.refuseDemo(r); resp != nil {
+		return resp
+	}
 	body, bad := readBody(r)
 	if bad != nil {
 		return bad
@@ -538,6 +547,9 @@ func (p *Panel) disableTwoFactor(r *web.Request) *web.Response {
 // {"password"}: fresh recovery codes replace the old ones.
 func (p *Panel) newRecovery(r *web.Request) *web.Response {
 	if resp := p.twoFactorOn(); resp != nil {
+		return resp
+	}
+	if resp := p.refuseDemo(r); resp != nil {
 		return resp
 	}
 	body, bad := readBody(r)

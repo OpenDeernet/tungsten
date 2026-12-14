@@ -102,8 +102,13 @@ func (p *Panel) forgotPassword(r *web.Request) *web.Response {
 	if err := lg.Hit(r, key, forgotLimit); err != nil {
 		return web.Fail(err)
 	}
-	if err := p.cfg.PasswordReset.send(r, email); err != nil {
-		return web.Fail(err)
+	// A demo account's password stays as the sign-in page shows it: no
+	// link is sent, and the answer is the same as for any address, so it
+	// says nothing about which addresses have accounts.
+	if !p.isDemoEmail(email) {
+		if err := p.cfg.PasswordReset.send(r, email); err != nil {
+			return web.Fail(err)
+		}
 	}
 	return web.JSON(map[string]bool{"sent": true})
 }

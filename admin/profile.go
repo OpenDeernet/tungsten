@@ -71,6 +71,9 @@ func (p *Panel) updateProfile(r *web.Request) *web.Response {
 	if resp != nil {
 		return resp
 	}
+	if resp := p.refuseDemo(r); resp != nil {
+		return resp
+	}
 	body, resp := readBody(r)
 	if resp != nil {
 		return resp
