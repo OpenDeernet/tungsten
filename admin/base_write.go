@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 
 	"go.laravel.com/date"
@@ -329,7 +330,13 @@ func (b Base[T]) options(r *web.Request, self Resource, display, search string, 
 		}
 		query = query.WhereIn("id", keys)
 	case strings.TrimSpace(search) != "":
-		query = query.WhereRaw(lg.Contains(r, display, strings.TrimSpace(search)))
+		term := strings.TrimSpace(search)
+		if slices.Contains(translatableNames(formOf(self)), display) {
+			sql, args := lg.ContainsTranslated(r, display, term, contentLocalesOf(r))
+			query = query.WhereRaw(sql, args...)
+		} else {
+			query = query.WhereRaw(lg.Contains(r, display, term))
+		}
 	}
 
 	rows, err := query.OrderBy(display).OrderBy("id").Limit(limit).Get(r)

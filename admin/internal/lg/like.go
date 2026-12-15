@@ -27,22 +27,97 @@ func EscapeLike(s string) string {
 // wildcards are left bare. column is a name the caller has checked against
 // the model ("name" or "companies.name").
 func ILike(ctx context.Context, column, pattern string) (string, any) {
+	return iLikeExpr(ctx, quote(db.From(ctx).Dialect(), column), pattern)
+}
+
+// iLikeExpr is ILike for a SQL expression already quoted or built by the
+// caller (a column name or json_extract(...)).
+func iLikeExpr(ctx context.Context, expr, pattern string) (string, any) {
 	dialect := db.From(ctx).Dialect()
-	left := quote(dialect, column)
 	tail := " escape '" + likeEscape + "'"
 	switch dialect {
 	case db.Postgres:
-		return left + "::text ilike ?" + tail, pattern
+		return "(" + expr + ")::text ilike ?" + tail, pattern
 	case db.MySQL, db.MariaDB:
-		return "lower(" + left + ") like lower(?)" + tail, pattern
+		return "lower(" + expr + ") like lower(?)" + tail, pattern
 	default:
-		return left + " like ?" + tail, pattern
+		return expr + " like ?" + tail, pattern
 	}
 }
 
 // Contains is ILike for "column holds term somewhere".
 func Contains(ctx context.Context, column, term string) (string, any) {
 	return ILike(ctx, column, "%"+EscapeLike(CleanText(term))+"%")
+}
+
+// ContainsTranslated is Contains for a Translatable column: it matches the
+// text of each content language, not the JSON keys or punctuation around
+// them. A value stored as plain text (before the field was Translatable)
+// still matches as a whole. locales are Config.Locales; with none, this is
+// Contains.
+func ContainsTranslated(ctx context.Context, column, term string, locales []string) (string, []any) {
+	pattern := "%" + EscapeLike(CleanText(term)) + "%"
+	if len(locales) == 0 {
+		sql, arg := ILike(ctx, column, pattern)
+		return sql, []any{arg}
+	}
+	dialect := db.From(ctx).Dialect()
+	left := quote(dialect, column)
+	var parts []string
+	var args []any
+	for _, locale := range locales {
+		sql, arg := iLikeExpr(ctx, jsonString(dialect, left, locale), pattern)
+		parts = append(parts, sql)
+		args = append(args, arg)
+	}
+	// Plain text kept before the field was Translatable: search the column
+	// as a whole when it is not a JSON object.
+	plain, arg := iLikeExpr(ctx, left, pattern)
+	parts = append(parts, "(not ("+isJSONObject(dialect, left)+") and "+plain+")")
+	args = append(args, arg)
+	return "(" + strings.Join(parts, " or ") + ")", args
+}
+
+// jsonString is the SQL expression for the string at locale in a JSON
+// object stored in left (a quoted column). Missing keys and non-objects
+// are empty. The CASE keeps json_extract off plain text rows: SQLite
+// errors if it runs on a value that is not JSON.
+func jsonString(dialect db.Dialect, left, locale string) string {
+	var extract string
+	switch dialect {
+	case db.Postgres:
+		extract = "(" + left + ")::jsonb ->> " + sqlString(locale)
+	case db.MySQL, db.MariaDB:
+		extract = "json_unquote(json_extract(" + left + ", " + jsonPath(locale) + "))"
+	default:
+		extract = "json_extract(" + left + ", " + jsonPath(locale) + ")"
+	}
+	return "case when " + isJSONObject(dialect, left) + " then coalesce(" + extract + ", '') else '' end"
+}
+
+// isJSONObject is true when left holds a JSON object (a Translatable value).
+func isJSONObject(dialect db.Dialect, left string) string {
+	switch dialect {
+	case db.Postgres:
+		// ::jsonb and jsonb_typeof throw on non-JSON. PostgreSQL does not
+		// guarantee AND evaluation order, and text that starts with "{"
+		// may still be invalid JSON (e.g. "{draft} notes"). CASE plus
+		// pg_input_is_valid (PostgreSQL 16+) keeps the cast off that text.
+		return "(case when pg_input_is_valid(" + left + ", 'jsonb') then jsonb_typeof((" + left + ")::jsonb) = 'object' else false end)"
+	case db.MySQL, db.MariaDB:
+		return "(json_valid(" + left + ") and json_type(" + left + ") = 'OBJECT')"
+	default:
+		return "(json_valid(" + left + ") and json_type(" + left + ") = 'object')"
+	}
+}
+
+func jsonPath(locale string) string {
+	// Quoted key form works for simple codes ("en") and tagged ones ("zh-CN").
+	return sqlString("$.\"" + strings.ReplaceAll(locale, "\"", "\\\"") + "\"")
+}
+
+func sqlString(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 }
 
 // CleanText makes text from a request safe to bind on every database: it
