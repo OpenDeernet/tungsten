@@ -128,6 +128,8 @@ func load() (*site, error) {
 // data is what the template reads.
 type data struct {
 	CSP           string
+	Description   string
+	LD            ld // the page's JSON-LD
 	Site          string
 	Repo          string
 	ParityRepo    string
@@ -153,7 +155,7 @@ func pageData() data {
 		max = maxf(max, maxf(r.Ours, r.Theirs))
 	}
 	return data{
-		CSP: csp, Site: SiteURL, Repo: RepoURL, ParityRepo: ParityRepoURL, Module: modulePath(), Year: time.Now().Year(),
+		CSP: csp, Description: homeDescription, Site: SiteURL, Repo: RepoURL, ParityRepo: ParityRepoURL, Module: modulePath(), Year: time.Now().Year(),
 		Bench: bench, BenchMax: max, Threats: threats, Tour: tour, Plugins: plugins,
 		HeroCode: heroCode, InstallCode: installCode(), BootCode: bootCode, DemoCode: demoCode,
 		CSPHeaders: cspHeaders, ParityRun: parityRun, ParityInstall: parityInstall(),
@@ -169,7 +171,9 @@ func maxf(a, b float64) float64 {
 
 func (s *site) render() ([]byte, error) {
 	var buf bytes.Buffer
-	err := s.tmpl.Execute(&buf, pageData())
+	d := pageData()
+	d.LD = s.homeLD()
+	err := s.tmpl.Execute(&buf, d)
 	return buf.Bytes(), err
 }
 

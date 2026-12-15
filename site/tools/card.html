@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- The link preview card, static/img/og.png. After a change, in site/:
+     msedge - -headless - -hide-scrollbars - -window-size=1200,630 - -screenshot=<full path>/static/img/og.png <file URL of this page>
+     (without the spaces between the dashes) -->
+<meta charset="utf-8">
+<style>
+@font-face{font-family:Plex;font-weight:100 900;src:url(../static/fonts/ibm-plex-sans-latin.woff2)}
+*{margin:0;box-sizing:border-box}
+body{width:1200px;height:630px;overflow:hidden;background:#f4f3ef;color:#1c1b19;font-family:Plex;position:relative}
+.logo{position:absolute;left:72px;top:112px;height:60px}
+h1{position:absolute;left:72px;top:222px;width:540px;font-size:70px;line-height:1.04;letter-spacing:-.035em;font-weight:700}
+p{position:absolute;left:72px;top:404px;width:540px;font-size:28px;line-height:1.42;color:#5b5850;font-weight:450}
+.shot{position:absolute;left:650px;top:104px;width:1000px;border-radius:16px;overflow:hidden;border:1px solid #cfcabf;box-shadow:0 30px 70px rgb(28 27 25/.22);background:#fff}
+.bar{height:34px;background:#e6e3dc;display:flex;gap:8px;align-items:center;padding:0 14px}
+.bar i{width:10px;height:10px;border-radius:9px;background:#c4bfb3}
+.shot img{display:block;width:100%}
+</style>
+<img class="logo" src="../static/brand/logo.svg" alt="">
+<h1>The admin panel for Laravel for Go</h1>
+<p>Describe a model in Go, get a full panel.<br>Compiled into your app. Open source.</p>
+<div class="shot"><div class="bar"><i></i><i></i><i></i></div><img src="card-panel.webp" alt=""></div>

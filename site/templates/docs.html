@@ -5,23 +5,30 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="{{.CSP}}">
 <title>{{.Page.Title}} · Tungsten docs</title>
-<meta name="description" content="{{.Page.Title}}: Tungsten, the admin panel for Laravel for Go.">
+<meta name="description" content="{{.Page.Description}}">
+<meta property="og:site_name" content="Tungsten">
 <meta property="og:title" content="{{.Page.Title}} · Tungsten docs">
-<meta property="og:description" content="{{.Page.Title}}: Tungsten, the admin panel for Laravel for Go.">
+<meta property="og:description" content="{{.Page.Description}}">
 <meta property="og:type" content="article">
 <meta property="og:url" content="{{.Site}}/docs/{{.Page.Slug}}/">
 <meta property="og:image" content="{{.Site}}/{{asset "img/og.png"}}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Tungsten, the admin panel for Laravel for Go, beside a list of records in the panel">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="Tungsten, the admin panel for Laravel for Go, beside a list of records in the panel">
 <link rel="canonical" href="{{.Site}}/docs/{{.Page.Slug}}/">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f4f3ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="{{.Root}}{{asset "brand/icon.svg"}}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{.Root}}{{asset "brand/apple-touch-icon.png"}}">
 <link rel="preload" href="{{.Root}}{{asset "fonts/ibm-plex-sans-latin.woff2"}}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{.Root}}{{asset "css/site.css"}}">
 <link rel="stylesheet" href="{{.Root}}{{asset "css/docs.css"}}">
 <script src="{{.Root}}{{asset "js/theme.js"}}"></script>
 <script src="{{.Root}}{{asset "js/site.js"}}" defer></script>
+<script type="application/ld+json">{{.LD}}</script>
 </head>
 <body class="docs-body">{{emailOff}}
 <a class="skip" href="#main">Skip to content</a>

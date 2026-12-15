@@ -30,6 +30,8 @@ type docPage struct {
 	Slug    string
 	Section string
 	Source  string // the Markdown, placeholders filled
+	// Description is the page in a search result or a link preview.
+	Description string
 	doc
 }
 
@@ -85,9 +87,12 @@ func loadDocs(files fs.FS, version map[string]string) (*docSet, error) {
 			if missing != nil {
 				return nil, missing
 			}
-			p := &docPage{Slug: slug, Section: sec.Section, Source: src, doc: page}
+			p := &docPage{Slug: slug, Section: sec.Section, Source: src, Description: docDescriptions[slug], doc: page}
 			if p.Title == "" {
 				return nil, fmt.Errorf("docs: %s.md has no \"# \" title", slug)
+			}
+			if p.Description == "" {
+				return nil, fmt.Errorf("docs: %s has no description in seo.go", slug)
 			}
 			if set.bySlug[slug] != nil {
 				return nil, fmt.Errorf("docs: %s is listed twice", slug)
@@ -110,6 +115,7 @@ type docData struct {
 	Root     string // from the page to the site's root: "../../"
 	Sections []docSection
 	Page     *docPage
+	LD       ld // the page's JSON-LD
 	Prev     *docPage
 	Next     *docPage
 	EditURL  string
@@ -122,7 +128,7 @@ func (s *site) renderDoc(set *docSet, slug string) ([]byte, error) {
 	}
 	d := docData{
 		CSP: csp, Site: SiteURL, Repo: RepoURL, Year: pageData().Year, Root: "../../",
-		Sections: set.Sections, Page: p,
+		Sections: set.Sections, Page: p, LD: s.docLD(p, set.Pages[0].Slug),
 		EditURL: RepoURL + "/edit/main/site/docs/" + slug + ".md",
 	}
 	for i, q := range set.Pages {
