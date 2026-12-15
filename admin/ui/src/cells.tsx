@@ -1,7 +1,7 @@
 // Renders one table cell by column type. Adding a column type means adding a
 // Go builder in admin/column and a case here.
 
-import { Check, Minus } from 'lucide-react';
+import { Check, ImageIcon, Minus } from 'lucide-react';
 
 import type { ColumnSpec, FieldSpec } from './api';
 import { pairsOf, tagsOf } from './fields-extra';
@@ -63,10 +63,15 @@ function BuiltinCell({ column, value, label, names, full, sub }: CellProps) {
         }
         label = undefined;
     }
-    // A missing image keeps its square, so the names beside it stay aligned...
+    // A missing image keeps its square, so the names beside it stay aligned,
+    // and shows an icon: an empty box looks like a picture that failed to load...
     if (column.type === 'image' && (!value || !label)) {
         if (full) return <span className="text-ink-faint">—</span>;
-        return <span aria-hidden="true" className="block size-8 shrink-0 rounded-md bg-surface-sunken ring-1 ring-line ring-inset" />;
+        return (
+            <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-md bg-surface-sunken text-ink-faint ring-1 ring-line ring-inset">
+                <ImageIcon className="size-4 opacity-60" strokeWidth={1.5} />
+            </span>
+        );
     }
     if (value === null || value === undefined || value === '') {
         return <span className="text-ink-faint">—</span>;

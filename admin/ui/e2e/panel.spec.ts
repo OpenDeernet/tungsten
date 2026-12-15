@@ -222,3 +222,14 @@ test('keeps every menu row its height when the menu is longer than the window', 
     expect(scrolls).toBe(true);
     expect(heights).toEqual([36]);
 });
+
+test('names every right on the roles page, and marks a record without an image', async ({ page }) => {
+    await signIn(page, accounts.admin);
+    await page.goto('roles');
+    const heads = page.locator('main thead th');
+    await expect(heads.filter({ hasText: 'Delete forever' })).toBeVisible();
+    for (const name of await heads.allInnerTexts()) expect(name.trim()).toMatch(/^[A-Z][^_]*$/);
+
+    await page.goto('r/companies?tab=no_logo');
+    await expect(page.locator('main table tbody tr').first().locator('td').nth(1).locator('svg')).toBeVisible();
+});
