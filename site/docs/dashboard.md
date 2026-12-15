@@ -22,7 +22,7 @@ c.Widgets = []widget.Widget{
 | `widget.CountStat(label, table)` | As `Count`, over every row of a table |
 | `widget.PerDay(label, table, column, days)` | As `CountPerDay`, over every row of a table |
 
-`Count` and `CountPerDay` take a resource's slug and count what its list shows the user: its `Query`, tenant and `Can` apply, and trashed records are left out. A user who may not view the resource does not get the widget, with roles on or off, so they need no `VisibleTo`. A name that is not a registered resource stops the app at start.
+`Count` and `CountPerDay` take a resource's slug and count what its list shows the user: its `Query`, tenant and `Can` apply, and trashed records are left out. A user who may not view the resource does not get the widget, with roles on or off, so they need no `VisibleTo`. A name that is not a registered resource stops the app at start, as does a column the resource's model lacks: `Count` reads `created_at` for its trend, `CountPerDay` the column it names.
 
 `CountStat` and `PerDay` read the table directly, inside the current tenant only: they count trashed rows and rows the resource's `Query` hides. Use them for a table without a resource, and give them `VisibleTo(admin.CanView("orders"))` or your own check.
 

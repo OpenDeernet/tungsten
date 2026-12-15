@@ -10,6 +10,7 @@ import (
 
 	"github.com/tungstengo/tungsten/admin"
 	"github.com/tungstengo/tungsten/admin/column"
+	"github.com/tungstengo/tungsten/admin/field"
 )
 
 // Office is a company with a region, which the companies table has no
@@ -87,4 +88,43 @@ func TestDoctorNamesThePluginOfAMigration(t *testing.T) {
 	client.Command("admin:doctor").AssertExitCode(1).
 		AssertErrorOutputContains("The migration 2027_01_01_000000_create_blog_posts_table of the plugin blog has not run.").
 		AssertErrorOutputContains("1 problem found.")
+}
+
+// Linked names tables outside its model: a Unique rule's and a pivot's.
+type Linked struct{ admin.Base[Company] }
+
+func (Linked) Meta() admin.Meta { return admin.Meta{Slug: "linked"} }
+
+func (Linked) Table() []column.Column {
+	return []column.Column{
+		column.Text("name"),
+		column.BelongsToMany("features", "features").Through("company_featurez", "company_id", "feature_id"),
+	}
+}
+
+func (Linked) Form() []field.Field {
+	return []field.Field{
+		field.Text("name").Unique("companies", "nmae"),
+		field.Text("city").Unique("companiez", "city"),
+		field.Text("contact_email").Unique("companies", "contact_email"),
+	}
+}
+
+// A Unique rule or a pivot that names a table or column the database lacks
+// fails only on save; the doctor names it before anyone saves.
+func TestDoctorChecksUniqueAndPivotTables(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{
+		Drivers:    testDrivers,
+		Migrations: testMigrations,
+		Packages: []laravel.Package{admin.New(func(c *admin.Config) {
+			c.CanAccess = allow
+			c.Resources = []admin.Resource{ManyCompanies{}, Features{}, Linked{}}
+		})},
+	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL()}), laraveltest.FakeDisk("public"), resetIDs, laraveltest.RefreshDatabase)
+
+	client.Command("admin:doctor").AssertExitCode(1).
+		AssertErrorOutputContains(`The field name of "linked" is Unique in the column companies.nmae, which does not exist`).
+		AssertErrorOutputContains(`The field city of "linked" is Unique in the table companiez, which does not exist`).
+		AssertErrorOutputContains(`The resource "linked" links records through the table company_featurez, which does not exist`).
+		AssertErrorOutputContains("3 problems found.")
 }

@@ -2,21 +2,34 @@ package admin
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/tungstengo/tungsten/admin/column"
 	"github.com/tungstengo/tungsten/admin/internal/lg"
 )
 
-// checkColumns stops the app when a resource's table, detail page or form
-// names a column its model lacks, a typo such as "nmae" included. The
-// panel reads and writes those names on the model, so such a column would
-// show empty and such a field would fail to save; the startup says which
-// one instead. Parts that keep their data elsewhere are left out: layout
+// checkColumns stops the app when a resource's table, detail page, form,
+// default sort or search columns name a column its model lacks, a typo
+// such as "nmae" included. The panel reads and writes those names on the
+// model, so such a column would show empty, such a field would fail to
+// save and such a sort or search would fail the list; the startup says
+// which one instead. Parts that keep their data elsewhere are left out: layout
 // markers, BelongsToMany and Media (in their own tables), and shared Tags
 // (a Shared field or column).
 func (p *Panel) checkColumns() error {
 	for _, res := range p.cfg.Resources {
-		slug, model := res.Meta().Slug, res.modelType()
+		meta := res.Meta()
+		slug, model := meta.Slug, res.modelType()
+		// Meta names columns too: the list sorts by DefaultSort and the
+		// search box matches Search, both in SQL.
+		if col := strings.TrimPrefix(meta.DefaultSort, "-"); col != "" && !lg.HasColumn(model, col) {
+			return fmt.Errorf("admin: DefaultSort %q of %q is not a column of %s; fix the name, or add the field to the model", meta.DefaultSort, slug, model.Name())
+		}
+		for _, col := range meta.Search {
+			if !lg.HasColumn(model, col) {
+				return fmt.Errorf("admin: Search column %q of %q is not a column of %s; fix the name, or add the field to the model", col, slug, model.Name())
+			}
+		}
 		elsewhere := map[string]bool{}
 		for _, f := range formOf(res) {
 			if isSharedTags(f.Spec()) {

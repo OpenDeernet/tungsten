@@ -653,6 +653,16 @@ func (p *Panel) checkForms() error {
 				return fmt.Errorf("admin: field %s of %q is VisibleWhen(%q), which is not a field of its form", s.Name, res.Meta().Slug, s.When.Field)
 			}
 		}
+		for _, f := range fields {
+			// The form fills a Slug from its source as the user types.
+			s := f.Spec()
+			if s.Type != "slug" || s.From == "" {
+				continue
+			}
+			if !slices.ContainsFunc(fields, func(g field.Field) bool { return g.IsInput() && g.Spec().Name == s.From }) {
+				return fmt.Errorf("admin: Slug field %s of %q is made from %q, which is not a field of its form", s.Name, res.Meta().Slug, s.From)
+			}
+		}
 	}
 	return nil
 }

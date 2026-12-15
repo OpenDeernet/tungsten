@@ -54,6 +54,9 @@ func checkRepeater(slug string, f field.Field) error {
 			seen[ss.Name] = true
 		}
 	}
+	if s.ItemLabel != "" && !seen[s.ItemLabel] {
+		return fmt.Errorf("admin: Repeater %s of %q titles its items with %q, which is not one of its sub-fields", s.Name, slug, s.ItemLabel)
+	}
 	return nil
 }
 

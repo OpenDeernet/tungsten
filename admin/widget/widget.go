@@ -55,6 +55,10 @@ type Spec struct {
 	// Resource is the slug of the resource a Count or CountPerDay widget
 	// counts; the panel shows it only to users who may see that resource.
 	Resource string `json:"resource,omitempty"`
+	// Column is the timestamp column of that resource's model the widget
+	// reads: created_at for Count, the one CountPerDay names. The panel
+	// checks it at startup.
+	Column string `json:"-"`
 	// Component is a custom widget's React component.
 	Component   string `json:"component,omitempty"`
 	Label       string `json:"label"`
@@ -164,7 +168,7 @@ func Count(label, resource string) Widget {
 		}
 		return countStat(now, total.N, times), nil
 	})
-	w.spec.Resource = resource
+	w.spec.Resource, w.spec.Column = resource, "created_at"
 	return w
 }
 
@@ -185,7 +189,7 @@ func CountPerDay(label, resource, column string, days int) Widget {
 		}
 		return perDay(today, first, days, times), nil
 	})
-	w.spec.Resource = resource
+	w.spec.Resource, w.spec.Column = resource, column
 	return w
 }
 

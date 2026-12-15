@@ -6,6 +6,7 @@ import (
 
 	"go.laravel.com/web"
 
+	"github.com/tungstengo/tungsten/admin/internal/lg"
 	"github.com/tungstengo/tungsten/admin/widget"
 )
 
@@ -54,8 +55,12 @@ func (p *Panel) checkWidgets() error {
 	}
 	for _, w := range all {
 		if slug := w.Spec().Resource; slug != "" {
-			if _, ok := p.bySlug[slug]; !ok {
+			res, ok := p.bySlug[slug]
+			if !ok {
 				return fmt.Errorf("admin: widget %q counts resource %q, which is not registered", w.Spec().Label, slug)
+			}
+			if col := w.Spec().Column; col != "" && !lg.HasColumn(res.modelType(), col) {
+				return fmt.Errorf("admin: widget %q reads %s of %q, which is not a column of %s", w.Spec().Label, col, slug, res.modelType().Name())
 			}
 		}
 	}

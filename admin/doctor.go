@@ -135,6 +135,66 @@ func (p *Panel) diagnose(ctx context.Context) (doctorReport, error) {
 			})
 		}
 	}
+	// Unique rules and pivot tables name tables and columns of their own,
+	// outside any model, so only the database can say whether they exist.
+	tables := map[string]map[string]bool{}
+	missing := func(table string, cols ...string) (string, error) {
+		have, seen := tables[table]
+		if !seen {
+			c, exists, err := lg.TableColumns(ctx, table)
+			if err != nil {
+				return "", err
+			}
+			if !exists {
+				c = nil
+			}
+			tables[table], have = c, c
+		}
+		if have == nil {
+			return "the table " + table, nil
+		}
+		for _, col := range cols {
+			if !have[col] {
+				return "the column " + table + "." + col, nil
+			}
+		}
+		return "", nil
+	}
+	for _, slug := range slugs {
+		res := p.bySlug[slug]
+		for _, f := range formOf(res) {
+			s := f.Spec()
+			table, col, ok := strings.Cut(s.Rules.Unique, ".")
+			if !ok {
+				continue
+			}
+			gone, err := missing(table, col)
+			if err != nil {
+				return report, err
+			}
+			if gone != "" {
+				report.Problems = append(report.Problems, doctorProblem{
+					Check: "unique", Subject: slug + "." + s.Name,
+					Message: fmt.Sprintf("The field %s of %q is Unique in %s, which does not exist: the form fails to save.", s.Name, slug, gone),
+					Fix:     "Fix the names in Unique(table, column), or create them in a migration.",
+				})
+			}
+		}
+		for _, pv := range pivotsOf(res) {
+			gone, err := missing(pv.Table, pv.Own, pv.Related)
+			if err != nil {
+				return report, err
+			}
+			if gone != "" {
+				report.Problems = append(report.Problems, doctorProblem{
+					Check: "pivot", Subject: slug + "." + pv.Table,
+					Message: fmt.Sprintf("The resource %q links records through %s, which does not exist: its BelongsToMany fails.", slug, gone),
+					Fix:     "Fix the names in Through(table, own, related), or create them in a migration.",
+				})
+			}
+		}
+	}
+
 	report.OK = len(report.Problems) == 0
 	return report, nil
 }

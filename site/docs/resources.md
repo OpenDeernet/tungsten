@@ -42,6 +42,8 @@ func (Companies) Table() []column.Column    { return []column.Column{column.Text
 
 Every method is called once at startup and checked: a column the model does not have, a relation to a resource that is not registered or a `Can` with the wrong signature stops the app with a message that names the fix. A mistake never waits for the first user to find it.
 
+Every column name you write as text is checked against the model this way: table and detail columns, form fields, filters, tab conditions, totals, `DefaultSort`, `Search`, the column a relation shows (`Display`) and the column a dashboard widget reads. Names within a form are checked against the form: `VisibleWhen`, a `Slug`'s source and a `Repeater`'s `ItemLabel`. Names of tables outside the model, a `Unique` rule's and a pivot's, are in the database rather than the code: [`admin:doctor`](../production/) checks those.
+
 ## Query: which rows a user sees
 
 `Query` narrows every query the panel runs for the resource: the list, counts, search, exports, pickers in other resources' forms and opening one record by id. A row outside it answers 404, as if it did not exist.
