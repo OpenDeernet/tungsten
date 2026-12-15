@@ -23,7 +23,7 @@ func (Companies) Detail() []column.Column {
 }
 ```
 
-`.Columns(n)` sets how many values sit side by side in a section, and `.Span(n)` widens one. Long values such as Markdown, rich text and galleries show in full here, where the list shows a line.
+`.Columns(n)` sets how many values sit side by side in a section, and `.Span(n)` widens one. The record's title and its first `Image` are the page's heading, so they are not repeated in a section. Long values such as Markdown, rich text and galleries show in full here, where the list shows a line.
 
 ## HasMany
 

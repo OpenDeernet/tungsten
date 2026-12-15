@@ -84,6 +84,8 @@ The operations are `OpView`, `OpCreate`, `OpUpdate`, `OpDelete`, `OpRestore`, `O
 
 Write `Can` as an allow list that ends in a refusal, as above: an operation added in a later version is then denied until you decide about it. The message of an `auth.Deny` is shown to the user.
 
+A record that others still point to with a foreign key is not deleted: the panel says it is in use. To say why in your own words, or to ask before the database does, refuse `OpDelete` in `Can`.
+
 ## Hiding a column or field from some users
 
 `VisibleTo` on a column or field removes it for users it does not allow, everywhere at once: the list, the record page, the form, exports, search, filters, writes and the activity log.

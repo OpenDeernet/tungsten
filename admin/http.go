@@ -602,7 +602,7 @@ func (p *Panel) destroy(r *web.Request) *web.Response {
 	key := r.PathValue("id")
 	title := p.titleFor(r, res, key)
 	if err := p.deleting(r, res, key, !res.Meta().SoftDeletes, res.remove); err != nil {
-		return failRecord(err)
+		return failDelete(err)
 	}
 	p.logActivity(r, res, key, title, activityDeleted, nil)
 	return web.NoContent()
@@ -733,6 +733,16 @@ func brokeUnique(err error, fields []field.Field) *web.Response {
 		}
 	}
 	return web.JSON(map[string]any{"message": "A record with these values already exists."}).WithStatus(http.StatusUnprocessableEntity)
+}
+
+// failDelete answers a delete that a foreign key stopped with a sentence,
+// never with the database's message (which quotes the SQL).
+func failDelete(err error) *web.Response {
+	if lg.IsForeignKeyViolation(err) {
+		return web.JSON(map[string]any{"message": "Other records still use this one, so it cannot be deleted. Delete or move those first."}).
+			WithStatus(http.StatusUnprocessableEntity)
+	}
+	return failRecord(err)
 }
 
 // failRecord answers 404 for a missing record and passes other errors on.

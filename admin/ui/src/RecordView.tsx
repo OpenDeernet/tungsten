@@ -20,11 +20,12 @@ interface Props {
     url: URL;
     navigate: (to: string, replace?: boolean) => void;
     notify: (message: string) => void;
+    history: boolean; // the activity log is on
 }
 
 // RecordView is a record's detail page: its values, its actions, and the
 // lists of records that point at it.
-export function RecordView({ path, resources, resource, id, url, navigate, notify }: Props) {
+export function RecordView({ path, resources, resource, id, url, navigate, notify, history }: Props) {
     const listURL = `${path}/r/${resource.slug}`;
     const view = useQuery({ queryKey: ['view', resource.slug, id], queryFn: () => fetchView(path, resource.slug, id) });
     const actions = useActionRunner(path, resource, notify, () => view.refetch(), (a) => {
@@ -137,7 +138,7 @@ export function RecordView({ path, resources, resource, id, url, navigate, notif
                         </section>
                     );
                 })}
-                <RecordHistory path={path} resources={resources} resource={resource} id={id} go={go} />
+                {history && <RecordHistory path={path} resources={resources} resource={resource} id={id} go={go} />}
             </div>
             {actions.dialog}
         </div>

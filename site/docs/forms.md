@@ -35,7 +35,7 @@ func (Companies) Form() []field.Field {
 | `field.Date(name)`, `field.DateTime(name)` | A date picker | date, timestamp |
 | `field.Time(name)` | "09:30" | text |
 | `field.Color(name)` | A colour picker | "#rrggbb" |
-| `field.Slug(name, from)` | Filled from another field on create | text |
+| `field.Slug(name, from)` | Filled from another field while typing on the create page; a request to the API must send it | text |
 | `field.Tags(name)` | Chips | "a, b" text; `.Shared()` keeps them in the panel's tables |
 | `field.BelongsTo(name, resource)` | A searchable picker of another resource's records | the related id |
 | `field.BelongsToMany(name, resource)` | A multi-picker, saved in a pivot table | rows of the pivot |
@@ -59,6 +59,7 @@ Rules run on the server on every save; errors come back next to each field, in t
 | `.Min(n)`, `.Max(n)` | Characters for text, the value for numbers, whole amounts for money |
 | `.Regex(pattern)` | The text matches |
 | `.Unique(table, column)` | No other row has the value |
+| none needed | A `Number` over an integer column takes whole numbers only |
 | `.MinItems(n)`, `.MaxItems(n)` | Items in a list field |
 | `.MaxKB(n)` | The size of an upload: 5 MB for `File` and 10 MB for `Media` unless set. The request is refused before it is read when it is larger. |
 
@@ -75,6 +76,15 @@ field.Radio("status").Options(statuses)
 ```
 
 `Options` takes strings, `field.Option` values, or a `map[string]string` of value to label.
+
+A status is often a Go type of its own, `type ProductStatus string` with constants. An option's value is a string, so convert it; a badge's `Map` and `Tones` take the constants as they are:
+
+```go
+field.Select("status").Options([]field.Option{{Value: string(models.ProductDraft), Label: "Draft"}})
+column.Badge("status").Map(map[any]string{models.ProductDraft: "Draft"})
+```
+
+`laravel admin:resource` writes both for you when the constants are in `models/`.
 
 ## Layout
 
@@ -103,4 +113,6 @@ field.File("photos").Image().Multiple(8)
 field.Media("gallery").Image().Multiple(12)
 ```
 
-Every upload's type is read from its bytes, not its name or the browser's claim: HTML, SVG, scripts and unknown binaries are refused. Files are stored under random names signed to the user and the field, and a save takes only the record's own files and uploads the same user made for that field: a request cannot point a record at another file on the disk. A file is 5 MB at most by default for `File`, 10 MB for `Media` (`MaxKB` changes it, up to 64 MB), and a user may upload 60 files a minute and 500 MB a day (`ADMIN_UPLOAD_QUOTA_MB`). A file is uploaded when it is picked; one that no save puts in a record is deleted a day later, by the scheduler ([Production](../production/#the-scheduler)). `File` keeps paths in a column of the model; `Media` keeps files in the panel's own table, with alt text, order and thumbnails, so any resource can have one without a schema change.
+Every upload's type is read from its bytes, not its name or the browser's claim: HTML, SVG, scripts and unknown binaries are refused. Files are stored under random names signed to the user and the field, and a save takes only the record's own files and uploads the same user made for that field: a request cannot point a record at another file on the disk. A file is 5 MB at most by default for `File`, 10 MB for `Media` (`MaxKB` changes it, up to 64 MB), and a user may upload 60 files a minute and 500 MB a day (`ADMIN_UPLOAD_QUOTA_MB`). A file is uploaded when it is picked; one that no save puts in a record is deleted a day later, by the scheduler ([Production](../production/#the-scheduler)). `File` keeps paths in a column of the model; `Media` keeps files in the panel's own table, with alt text, order and thumbnails, so any resource can have one without a schema change. Run `go run . migrate` after adding the first field of either kind.
+
+Both store on the `public` disk unless `.Disk(name)` says otherwise. A seeder may put a file on that disk and its path in the column; the panel shows it like an upload. Deleting a record deletes its `Media` files, but leaves a `File` field's on the disk, as your app may use the path elsewhere: delete it in your own code if nothing else needs it.

@@ -121,7 +121,7 @@ func (p *Panel) runAction(r *web.Request) *web.Response {
 			return nil
 		})
 		if err != nil {
-			return failRecord(err)
+			return failDelete(err)
 		}
 		for i, k := range keys {
 			p.logActivity(r, res, k, titles[i], builtinActivity[name], nil)

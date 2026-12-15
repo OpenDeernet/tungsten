@@ -17,14 +17,13 @@ This skill is the short version. The whole documentation, as one text file, is a
    laravel admin:resource Company        # reads models/, writes panel/companies.go
    ```
 
-2. List it in `bootstrap/app.go`:
+2. List it. With a `panel/panel.go` (the installer writes one), that is `Configure`:
 
    ```go
-   admin.New(func(c *admin.Config) {
-       c.CanAccess = func(r *web.Request) error { /* who may use the panel */ }
-       c.Resources = []admin.Resource{panel.Companies{}, panel.Categories{}}
-   }),
+   c.Resources = []admin.Resource{Users{}, Companies{}, Categories{}}
    ```
+
+   Without one, it is the `admin.New(func(c *admin.Config) { ... })` in `bootstrap/app.go`, as `panel.Companies{}`. Then run `go run . migrate`: the first File or Media field adds a table.
 
 3. Every `BelongsTo` field, `BelongsTo` column and `BelongsTo` filter names another resource by its slug; that resource must be registered too.
 
@@ -189,7 +188,7 @@ Rules that matter:
 - **"The admin panel is locked: set admin.Config.CanAccess":** the panel is closed until `CanAccess` says who may use it.
 - **"This account cannot use the admin panel":** `CanAccess` refused the user; an installed app lets in only the emails in `ADMIN_EMAILS` (`.env`).
 - **"The panel needs a signed-in user":** add `auth.Session[models.User]{}` to the web middleware group in `bootstrap/app.go`, after `StartSession`.
-- **A table or column is missing:** a feature that keeps data (activity log, notifications, media, tags, a plugin) adds a migration; run `go run . migrate`. `go run . admin:doctor` (`--json` for a machine) names every migration that has not run, every model field its table lacks, and every table or column a `Unique` rule or pivot names that the database lacks; run it after a migration or a model change.
+- **A table or column is missing:** a feature that keeps data (activity log, notifications, file uploads, media, tags, a plugin) adds a migration; run `go run . migrate`. `go run . admin:doctor` (`--json` for a machine) names every migration that has not run, every model field its table lacks, and every table or column a `Unique` rule or pivot names that the database lacks; run it after a migration or a model change.
 - More: https://tungstengo.com/docs/troubleshooting/
 
 ## Installing into an app
@@ -224,13 +223,17 @@ Rules that matter:
 
 ## Testing a resource
 
-Use the app's `tests.New(t)` client against the panel's JSON API, which is what the UI calls:
+Use the app's `tests.New(t)` client, signed in as a user `CanAccess` lets in, against the panel's JSON API, which is what the UI calls. With the installer's rule that is an email in `ADMIN_EMAILS`; set it in the test, as CI has no `.env`:
 
 ```go
+client := tests.New(t, laraveltest.Env(map[string]string{"ADMIN_EMAILS": "admin@example.com"}), laraveltest.FakeDisk("public"))
+user := client.Create(factories.User, func(u *models.User) { u.Email = "admin@example.com" })
+client = client.ActingAs(&user)
+
 client.GetJSON("/admin/api/r/companies?filter[city]=Ankara").AssertOK().AssertJSONPath("total", 3)
 client.PostJSON("/admin/api/r/companies", map[string]any{"name": ""}).
     AssertUnprocessable().AssertJSONPath("errors.name.0.rule", "required")
 client.PostJSON("/admin/api/r/companies/actions/publish", map[string]any{"ids": []any{1, 2}}).AssertOK()
 ```
 
-Endpoints: `GET /api/r/{resource}/counts`, `POST /api/r/{resource}/import[?dry_run=1]` (multipart `file`), `GET /api/schema`, `GET /api/dashboard`, `GET|POST /api/r/{resource}`, `GET|PATCH|DELETE /api/r/{resource}/{id}`, `POST /api/r/{resource}/actions/{action}`, `GET /api/r/{resource}/options/{field}?q=`, `POST /api/upload?resource=&field=`.
+Endpoints: `GET /api/r/{resource}/counts`, `POST /api/r/{resource}/import[?dry_run=1]` (multipart `file`), `GET /api/schema`, `GET /api/dashboard`, `GET|POST /api/r/{resource}`, `GET|PATCH|DELETE /api/r/{resource}/{id}`, `POST /api/r/{resource}/actions/{action}`, `GET /api/r/{resource}/options/{field}?q=`, `POST /api/upload?resource=&field=` (multipart `file`; answers `path`, the value to save in the field). Outside a test client, `POST /api/login` takes `email` and `password`, and every write needs the `X-CSRF-TOKEN` header: the `csrf-token` meta tag of any panel page.

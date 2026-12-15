@@ -43,6 +43,7 @@ var testMigrations = []db.Migration{
 	{Name: "create_labels", Run: createLabels},
 	{Name: "create_products", Run: createProducts},
 	{Name: "create_users", Run: createUsers},
+	{Name: "create_racks", Run: createRacks},
 }
 
 func createGifts(ctx context.Context) error {
@@ -50,6 +51,21 @@ func createGifts(ctx context.Context) error {
 		table.ID()
 		table.Text("name") // Text: translatable names keep one value per language as JSON
 		table.Timestamps()
+	})
+}
+
+// createRacks makes racks and the books that keep one from being deleted.
+func createRacks(ctx context.Context) error {
+	if err := schema.Create(ctx, "racks", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("name")
+		table.Timestamps()
+	}); err != nil {
+		return err
+	}
+	return schema.Create(ctx, "books", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("rack_id").Constrained().RestrictOnDelete()
 	})
 }
 

@@ -234,6 +234,7 @@ export function App({ path, brand }: { path: string; brand: string }) {
                         url={url}
                         navigate={navigate}
                         notify={notify}
+                        history={!!schema.data?.activity}
                     />
                 )}
                 {current && formPage && editable && (
