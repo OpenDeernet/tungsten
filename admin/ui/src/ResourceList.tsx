@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, LoaderCircle, Plus, Search } from 'lucide-react';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
 import { RowMenu, SelectionBar, useActionRunner } from './Actions';
 import { ErrorState } from './App';
@@ -50,13 +50,25 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
     const setParams = state.set;
     const setFilters = state.setFilters;
 
+    // The box takes a search that came from elsewhere (Back, a saved view).
+    // Its own search coming back is left alone: by then the user may have
+    // typed on, and the trimmed text would take a letter or a space away.
     const [draft, setDraft] = useState(search);
-    useEffect(() => setDraft(search), [search]);
+    const sent = useRef(search);
+    useEffect(() => {
+        if (search === sent.current) return;
+        sent.current = search;
+        setDraft(search);
+    }, [search]);
 
     // Debounce typing into the search box...
     useEffect(() => {
-        if (draft === search) return;
-        const id = setTimeout(() => setParams({ search: draft.trim(), page: 1 }, true), 250);
+        const term = draft.trim();
+        if (term === search) return;
+        const id = setTimeout(() => {
+            sent.current = term;
+            setParams({ search: term, page: 1 }, true);
+        }, 250);
         return () => clearTimeout(id);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [draft]);

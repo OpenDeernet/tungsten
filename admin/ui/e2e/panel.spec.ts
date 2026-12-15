@@ -61,6 +61,30 @@ test('searches and sorts the list', async ({ page }) => {
     await expect(page).toHaveURL(/sort=name/);
 });
 
+test('keeps what is typed while the list search runs', async ({ page }) => {
+    await signIn(page, accounts.admin);
+    await page.goto('r/companies');
+    const box = page.getByPlaceholder('Search…');
+
+    // A pause after the space lets the first word's search run...
+    await box.pressSequentially('French ');
+    await expect(page).toHaveURL(/search=French$/);
+    await expect(box).toHaveValue('French ');
+    await box.pressSequentially('press');
+    await expect(page).toHaveURL(/search=French\+press$/);
+    await expect(box).toHaveValue('French press');
+
+    // ...and a letter about as often as a search starts loses none.
+    await box.fill('');
+    await box.pressSequentially('espresso', { delay: 250 });
+    await expect(page).toHaveURL(/search=espresso$/);
+    await expect(box).toHaveValue('espresso');
+
+    // A search from elsewhere still reaches the box.
+    await page.goto('r/companies?search=Harbour');
+    await expect(box).toHaveValue('Harbour');
+});
+
 test('creates, edits and deletes a record, with validation', async ({ page }) => {
     await signIn(page, accounts.admin);
     await page.goto('r/amenities/new');

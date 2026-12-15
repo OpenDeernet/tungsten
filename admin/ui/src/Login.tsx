@@ -108,7 +108,8 @@ export function LoginPage({ path, brand }: { path: string; brand: string }) {
                                     onChange={(e) => setPassword(e.target.value)}
                                     aria-invalid={!!passwordError || undefined}
                                     aria-describedby={passwordError ? 'login-password-error' : undefined}
-                                    className={`${input(!!passwordError)} pr-10`}
+                                    // Edge adds an eye of its own beside ours.
+                                    className={`${input(!!passwordError)} pr-10 [&::-ms-reveal]:hidden`}
                                 />
                                 <button
                                     type="button"
