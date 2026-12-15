@@ -21,8 +21,8 @@ Each part of the repository is a Go module with tags of its own: the panel is `g
 
 | Official plugin | Release | Needs the panel at least |
 | --- | --- | --- |
-| Queue monitor | `plugins/queue/v0.1.0-alpha.2` | `alpha.7` |
-| System health | `plugins/health/v0.1.0-alpha.2` | `alpha.7` |
+| Queue monitor | `plugins/queue/v0.1.0-alpha.3` | `alpha.7` |
+| System health | `plugins/health/v0.1.0-alpha.3` | `alpha.7` |
 | Log viewer | `plugins/logs/v0.1.0-alpha.1` | `alpha.7` |
 | Backups | `plugins/backup/v0.1.0-alpha.2` | `alpha.13` |
 | Impersonation | `plugins/impersonate/v0.1.0-alpha.1` | `alpha.7` |
