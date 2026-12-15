@@ -119,7 +119,7 @@ export function App({ path, brand }: { path: string; brand: string }) {
                         <kbd className="ml-auto rounded border border-line bg-surface-sunken px-1.5 font-sans text-[11px] text-ink-muted">{navigator.platform.startsWith('Mac') ? '⌘K' : 'Ctrl K'}</kbd>
                     </button>
                 </div>
-                <nav aria-label={t.menu} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-3">
+                <nav aria-label={t.menu} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-3 *:shrink-0">
                     <a
                         href={path || '/'}
                         onClick={go(path || '/')}

@@ -209,3 +209,16 @@ test('picks a theme, a mode and a density, kept across reloads', async ({ page }
     await page.getByRole('radio', { name: 'Comfortable' }).click();
     await expect(html).toHaveAttribute('data-theme', 'classic');
 });
+
+test('keeps every menu row its height when the menu is longer than the window', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 500 });
+    await signIn(page, accounts.admin);
+    const menu = page.getByRole('navigation', { name: 'Menu' });
+    await expect(menu.getByRole('link', { name: 'Roles' })).toBeVisible();
+    const { scrolls, heights } = await menu.evaluate((nav) => ({
+        scrolls: nav.scrollHeight > nav.clientHeight,
+        heights: [...new Set([...nav.querySelectorAll('a')].map((a) => a.getBoundingClientRect().height))],
+    }));
+    expect(scrolls).toBe(true);
+    expect(heights).toEqual([36]);
+});
