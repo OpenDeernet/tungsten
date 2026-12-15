@@ -316,6 +316,9 @@ tbody th { font-weight: 500; }
 .section-parity .code { border-color: var(--color-band-line); background: var(--color-term); color: var(--color-code-ink); }
 
 /* start */
+.start-video { max-width: 60rem; margin: 0 0 var(--space-2xl); }
+.start-video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-code); }
+.start-video figcaption { margin-top: var(--space-s); font-size: var(--text-sm); color: var(--color-muted); }
 .steps { list-style: none; counter-reset: step; display: grid; gap: var(--space-2xl); max-width: 52rem; }
 .step { counter-increment: step; display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: var(--space-m); row-gap: var(--space-m); }
 .step::before { content: counter(step); grid-row: 1 / span 3; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 640; color: var(--color-accent-text); line-height: 1.1; }
