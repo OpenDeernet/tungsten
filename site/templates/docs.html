@@ -23,7 +23,7 @@
 <script src="{{.Root}}{{asset "js/theme.js"}}"></script>
 <script src="{{.Root}}{{asset "js/site.js"}}" defer></script>
 </head>
-<body class="docs-body">
+<body class="docs-body">{{emailOff}}
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="nav">
@@ -105,5 +105,5 @@
     </ul>
   </div>
 </footer>
-</body>
+{{emailOn}}</body>
 </html>

@@ -59,6 +59,9 @@ func TestEveryDocPage(t *testing.T) {
 		if rec.Code != http.StatusOK {
 			t.Fatalf("GET /docs/%s/ = %d", p.Slug, rec.Code)
 		}
+		if page := rec.Body.String(); !strings.Contains(page, `<body class="docs-body"><!--email_off-->`) || !strings.Contains(page, "<!--/email_off--></body>") {
+			t.Errorf("%s: Cloudflare would hide its commands and addresses from crawlers", p.Slug)
+		}
 		body := string(p.HTML)
 		// Outside code, nothing of the Markdown is left.
 		text := regexp.MustCompile(`(?s)<code>.*?</code>`).ReplaceAllString(body, "")

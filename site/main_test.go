@@ -31,6 +31,9 @@ func TestPageRendersEveryClaimSection(t *testing.T) {
 			t.Errorf("page is missing %q", want)
 		}
 	}
+	if !strings.Contains(body, "<body><!--email_off-->") || !strings.Contains(body, "<!--/email_off--></body>") {
+		t.Error("Cloudflare would hide the page's commands and addresses from crawlers")
+	}
 	if csp := rec.Header().Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'self'") {
 		t.Errorf("CSP header = %q", csp)
 	}

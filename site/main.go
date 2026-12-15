@@ -108,10 +108,15 @@ func load() (*site, error) {
 			}
 			return "static/" + p + "?v=" + v, nil
 		},
-		"hl":    highlight,
-		"pct":   func(v, max float64) string { return fmt.Sprintf("%.1f", v/max*100) },
-		"num":   func(v float64) string { return fmt.Sprintf("%g", v) },
-		"ratio": func(a, b float64) string { return fmt.Sprintf("%.1f", b/a) },
+		// Cloudflare hides text that looks like an email from crawlers:
+		// "[email protected]" for admin@v0.1.0 in a command. Between these
+		// comments, which html/template would drop, it leaves it alone.
+		"emailOff": func() template.HTML { return "<!--email_off-->" },
+		"emailOn":  func() template.HTML { return "<!--/email_off-->" },
+		"hl":       highlight,
+		"pct":      func(v, max float64) string { return fmt.Sprintf("%.1f", v/max*100) },
+		"num":      func(v float64) string { return fmt.Sprintf("%g", v) },
+		"ratio":    func(a, b float64) string { return fmt.Sprintf("%.1f", b/a) },
 	}).ParseFS(files, "templates/index.html", "templates/docs.html")
 	if err != nil {
 		return nil, err
