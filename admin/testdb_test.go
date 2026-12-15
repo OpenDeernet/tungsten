@@ -40,6 +40,7 @@ var testMigrations = []db.Migration{
 	{Name: "create_companies", Run: createCompanies},
 	{Name: "create_features", Run: createFeatures},
 	{Name: "create_gifts", Run: createGifts},
+	{Name: "create_labels", Run: createLabels},
 	{Name: "create_products", Run: createProducts},
 	{Name: "create_users", Run: createUsers},
 }
@@ -48,6 +49,17 @@ func createGifts(ctx context.Context) error {
 	return schema.Create(ctx, "gifts", func(table *schema.Blueprint) {
 		table.ID()
 		table.Text("name") // Text: translatable names keep one value per language as JSON
+		table.Timestamps()
+	})
+}
+
+// createLabels keeps translations in JSON columns: jsonb and json on
+// PostgreSQL, json on MySQL, text on SQLite.
+func createLabels(ctx context.Context) error {
+	return schema.Create(ctx, "labels", func(table *schema.Blueprint) {
+		table.ID()
+		table.JSONB("name")
+		table.JSON("note")
 		table.Timestamps()
 	})
 }

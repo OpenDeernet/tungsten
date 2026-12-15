@@ -50,6 +50,8 @@ Text, Textarea, Markdown and RichText fields can be translatable. The column kee
 | Export | The default language |
 | Import | Plain text goes to the default language |
 
+Keep them in a text column, `table.Text("name")`; saving and searching work in a JSON one too (`table.JSON`, `table.JSONB`). A search matches the text of each language, not the JSON around it. On PostgreSQL this search needs version 16 or later.
+
 In your code, read one language with a fallback, never by parsing the JSON yourself:
 
 ```go

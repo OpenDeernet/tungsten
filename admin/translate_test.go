@@ -124,6 +124,50 @@ func TestTranslatableSearchMatchesTextNotJSON(t *testing.T) {
 	client.GetJSON("/admin/api/r/gifts?search=notes").AssertOK().AssertJSONPath("total", 1)
 }
 
+// Label keeps its translations in JSON columns instead of text ones.
+type Label struct {
+	ID        int64
+	Name      string
+	Note      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type Labels struct{ admin.Base[Label] }
+
+func (Labels) Meta() admin.Meta {
+	return admin.Meta{Slug: "labels", Search: []string{"name", "note"}}
+}
+func (Labels) Table() []column.Column { return []column.Column{column.Text("name")} }
+func (Labels) Form() []field.Field {
+	return []field.Field{field.Text("name").Translatable().Required(), field.Text("note").Translatable().Required()}
+}
+
+// Translations may be kept in a JSON column too: they are saved, listed and
+// searched as in a text one.
+func TestTranslatableSearchInJSONColumns(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{
+		Drivers:    testDrivers,
+		Migrations: testMigrations,
+		Packages: []laravel.Package{admin.New(func(c *admin.Config) {
+			c.CanAccess = allow
+			c.Resources = []admin.Resource{Labels{}}
+			c.Locales = []string{"en", "tr"}
+		})},
+	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL()}), resetIDs, laraveltest.RefreshDatabase)
+	client.PostJSON("/admin/api/r/labels", map[string]any{
+		"name": map[string]any{"en": "Tea", "tr": "Çay"},
+		"note": map[string]any{"en": "Served hot", "tr": "Sıcak"},
+	}).AssertCreated()
+
+	for q, total := range map[string]int{"tea": 1, "Çay": 1, "served": 1, "Sıcak": 1, "en": 0, "{": 0} {
+		t.Run(q, func(t *testing.T) {
+			client.GetJSON("/admin/api/r/labels?search="+url.QueryEscape(q)).AssertOK().AssertJSONPath("total", total)
+		})
+	}
+	client.GetJSON("/admin/api/search?q=tea").AssertOK().AssertJSONPath("groups.0.hits.0.title", "Tea")
+}
+
 func TestTranslation(t *testing.T) {
 	for _, c := range []struct {
 		value   any

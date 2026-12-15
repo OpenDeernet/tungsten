@@ -103,7 +103,8 @@ func isJSONObject(dialect db.Dialect, left string) string {
 		// guarantee AND evaluation order, and text that starts with "{"
 		// may still be invalid JSON (e.g. "{draft} notes"). CASE plus
 		// pg_input_is_valid (PostgreSQL 16+) keeps the cast off that text.
-		return "(case when pg_input_is_valid(" + left + ", 'jsonb') then jsonb_typeof((" + left + ")::jsonb) = 'object' else false end)"
+		// It takes text only, so a json or jsonb column is cast to it.
+		return "(case when pg_input_is_valid((" + left + ")::text, 'jsonb') then jsonb_typeof((" + left + ")::jsonb) = 'object' else false end)"
 	case db.MySQL, db.MariaDB:
 		return "(json_valid(" + left + ") and json_type(" + left + ") = 'OBJECT')"
 	default:
