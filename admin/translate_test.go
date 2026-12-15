@@ -114,6 +114,14 @@ func TestTranslatableSearchMatchesTextNotJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.GetJSON("/admin/api/r/gifts?search=plainbox").AssertOK().AssertJSONPath("total", 1)
+
+	// Plain text that starts with "{" but is not JSON must not 500 on search
+	// (PostgreSQL would throw on ::jsonb without a guarded check).
+	if err := db.Table("gifts").Insert(client.Context(), db.Values{"name": "{draft} notes", "created_at": now, "updated_at": now}); err != nil {
+		t.Fatal(err)
+	}
+	client.GetJSON("/admin/api/r/gifts?search=draft").AssertOK().AssertJSONPath("total", 1)
+	client.GetJSON("/admin/api/r/gifts?search=notes").AssertOK().AssertJSONPath("total", 1)
 }
 
 func TestTranslation(t *testing.T) {

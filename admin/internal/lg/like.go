@@ -99,9 +99,11 @@ func jsonString(dialect db.Dialect, left, locale string) string {
 func isJSONObject(dialect db.Dialect, left string) string {
 	switch dialect {
 	case db.Postgres:
-		// jsonb_typeof throws on non-JSON; require a leading "{" first, as
-		// translationsOf does, so plain text never reaches the cast.
-		return "(ltrim(" + left + ") like '{%' and jsonb_typeof((" + left + ")::jsonb) = 'object')"
+		// ::jsonb and jsonb_typeof throw on non-JSON. PostgreSQL does not
+		// guarantee AND evaluation order, and text that starts with "{"
+		// may still be invalid JSON (e.g. "{draft} notes"). CASE plus
+		// pg_input_is_valid (PostgreSQL 16+) keeps the cast off that text.
+		return "(case when pg_input_is_valid(" + left + ", 'jsonb') then jsonb_typeof((" + left + ")::jsonb) = 'object' else false end)"
 	case db.MySQL, db.MariaDB:
 		return "(json_valid(" + left + ") and json_type(" + left + ") = 'OBJECT')"
 	default:
@@ -126,7 +128,7 @@ func CleanText(s string) string {
 }
 
 func quote(dialect db.Dialect, column string) string {
-	q := "\""
+	q := `"`
 	if dialect == db.MySQL || dialect == db.MariaDB {
 		q = "`"
 	}
