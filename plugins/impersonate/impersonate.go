@@ -15,13 +15,18 @@
 package impersonate
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"reflect"
 
+	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/db"
+	"go.laravel.com/middleware"
 	"go.laravel.com/model"
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
@@ -35,16 +40,21 @@ const Name = "impersonate"
 
 // StopPath is where a POST ends an impersonation and signs the user who
 // started it back in. It is an app route, outside the panel, so it works
-// for a user the panel does not let in; the web group's CSRF check covers
-// it.
+// for a user the panel does not let in. It checks CSRF itself, as the panel
+// does, whatever the app's web group holds.
 const StopPath = "/impersonate/stop"
 
 // sessionKey holds the ID of the user who started the impersonation.
 const sessionKey = "impersonate.by"
 
+// proofKey holds a digest of that user's password hash, so a new password
+// ends the impersonation as it ends their other sessions.
+const proofKey = "impersonate.proof"
+
 // Plugin is the impersonation. Build it with New, for the app's user type.
 type Plugin[U auth.Authenticatable] struct {
 	allow func(r *web.Request, target *U) error
+	while func(r *web.Request, by *U) error
 	then  string
 	label func(*U) string
 	path  string
@@ -74,6 +84,19 @@ func (p *Plugin[U]) Allow(allow func(r *web.Request, target *U) error) *Plugin[U
 	return p
 }
 
+// While is asked on every request for as long as the impersonation lasts,
+// with the user who started it; an error ends it and signs the browser out.
+// Without it an admin who loses their rights stays signed in as the other
+// user until the session ends:
+//
+//	imp.While(func(_ *web.Request, by *models.User) error { return auth.Allow(by.IsAdmin) })
+//
+// r has no signed-in user yet, so decide from by alone.
+func (p *Plugin[U]) While(while func(r *web.Request, by *U) error) *Plugin[U] {
+	p.while = while
+	return p
+}
+
 // Then sets where the impersonated user lands, a path on this site: "/"
 // unless set, or the panel's path for users who may use it.
 func (p *Plugin[U]) Then(path string) *Plugin[U] {
@@ -95,6 +118,10 @@ func (p *Plugin[U]) Register(r *admin.Registry) error {
 	p.path = r.Path()
 	r.Banner(p.banner)
 	if app := r.App(); app != nil {
+		// A package's middleware comes before the app's own, so this runs
+		// before auth.Session loads the user: what it ends is a guest's
+		// request from there on.
+		app.Middleware(func(m *laravel.Middleware) { m.Web.Append(watch[U]{p}) })
 		app.Web(func(route *routing.Router, _ *config.Config) {
 			route.Post(StopPath, p.stop).Name("impersonate.stop")
 		})
@@ -129,12 +156,15 @@ func (p *Plugin[U]) start(r *web.Request, in action.Input) (action.Result, error
 	if len(in.IDs) != 1 {
 		return action.Result{}, auth.Deny("Sign in as one user at a time.")
 	}
-	by := auth.ID(r)
+	by := auth.User[U](r)
+	if by == nil {
+		return action.Result{}, auth.Deny("Sign in first.")
+	}
 	target, err := model.Query[U]().WhereEq("id", in.IDs[0]).First(r)
 	if err != nil {
 		return action.Result{}, err
 	}
-	if target.AuthIdentifier() == by {
+	if target.AuthIdentifier() == (*by).AuthIdentifier() {
 		return action.Result{}, auth.Deny("That is you.")
 	}
 	if err := p.allow(r, &target); err != nil {
@@ -143,30 +173,91 @@ func (p *Plugin[U]) start(r *web.Request, in action.Input) (action.Result, error
 	if err := auth.Login(r, &target, false); err != nil {
 		return action.Result{}, err
 	}
-	r.Session().Put(sessionKey, by)
+	r.Session().Put(sessionKey, (*by).AuthIdentifier())
+	r.Session().Put(proofKey, proof(by))
 	// The user who started it showed their own code to reach the panel.
 	admin.PassedTwoFactor(r)
-	slog.WarnContext(r, "impersonation started", "by", by, "as", target.AuthIdentifier())
+	slog.WarnContext(r, "impersonation started", "by", (*by).AuthIdentifier(), "as", target.AuthIdentifier())
 	return action.Redirect(p.then), nil
+}
+
+// proof is a digest of u's password hash. The session keeps it rather than
+// the hash.
+func proof[U auth.Authenticatable](u *U) string {
+	sum := sha256.Sum256([]byte((*u).AuthPassword()))
+	return hex.EncodeToString(sum[:])
+}
+
+// starter is the user who started the session's impersonation, or nil when
+// it may not go on: the account is gone, its password is another, or While
+// refuses. why says which, for the log.
+func (p *Plugin[U]) starter(r *web.Request) (by *U, why string, err error) {
+	id, _ := r.Session().Value[string](sessionKey)
+	found, err := model.Query[U]().WhereEq("id", id).First(r)
+	if db.IsNotFound(err) {
+		return nil, "the account is gone", nil
+	} else if err != nil {
+		return nil, "", err
+	}
+	if kept, _ := r.Session().Value[string](proofKey); kept != proof(&found) {
+		return nil, "the password changed", nil
+	}
+	if p.while != nil {
+		if err := p.while(r, &found); err != nil {
+			return nil, err.Error(), nil
+		}
+	}
+	return &found, "", nil
+}
+
+// watch ends an impersonation that may not go on, on any page of the app:
+// the browser is signed out, as the starter's other sessions are.
+type watch[U auth.Authenticatable] struct{ p *Plugin[U] }
+
+// Handle costs a request nothing unless it is impersonating, and then one
+// query.
+func (w watch[U]) Handle(r *web.Request, next web.Next) *web.Response {
+	if !Active(r) {
+		return next(r)
+	}
+	by, why, err := w.p.starter(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if by == nil {
+		id, _ := r.Session().Value[string](sessionKey)
+		r.Session().Invalidate()
+		slog.WarnContext(r, "impersonation cut short", "by", id, "reason", why)
+	}
+	return next(r)
 }
 
 // stop signs back in the user who started the impersonation.
 func (p *Plugin[U]) stop(r *web.Request) *web.Response {
-	by, ok := r.Session().Value[string](sessionKey)
-	if !ok || by == "" {
+	if !Active(r) {
 		return p.answer(r, "/")
 	}
+	return middleware.ValidateCSRFToken{}.Handle(r, p.goBack)
+}
+
+func (p *Plugin[U]) goBack(r *web.Request) *web.Response {
 	as := auth.ID(r)
-	original, err := model.Query[U]().WhereEq("id", by).First(r)
+	by, why, err := p.starter(r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	if err := auth.Login(r, &original, false); err != nil {
+	if by == nil {
+		// watch caught it already, unless the app took that out.
+		r.Session().Invalidate()
+		slog.WarnContext(r, "impersonation cut short", "as", as, "reason", why)
+		return p.answer(r, "/")
+	}
+	if err := auth.Login(r, by, false); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Forget(sessionKey)
+	r.Session().Forget(sessionKey, proofKey)
 	admin.PassedTwoFactor(r)
-	slog.WarnContext(r, "impersonation ended", "by", by, "as", as)
+	slog.WarnContext(r, "impersonation ended", "by", (*by).AuthIdentifier(), "as", as)
 	return p.answer(r, p.path)
 }
 
