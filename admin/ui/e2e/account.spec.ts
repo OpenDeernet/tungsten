@@ -12,6 +12,13 @@ const account = async (page: Page, item: string) => {
     await page.getByRole('menuitem', { name: item }).click();
 };
 
+// signOut waits for the sign-in page: the page it leaves may have an Email
+// field too.
+const signOut = async (page: Page) => {
+    await account(page, 'Sign out');
+    await expect(page.getByRole('heading', { name: 'Sign in to the admin panel' })).toBeVisible();
+};
+
 // totp is the code an authenticator app shows now (RFC 6238).
 function totp(secret: string, step = 0): string {
     const bits = [...secret.replace(/\s|=/g, '')].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
@@ -40,8 +47,7 @@ test('signing in leads to the page that was asked for, and out means out', async
     await expect(rows(page).first()).toBeVisible({ timeout: 20_000 });
     await expect(page).toHaveURL(/r\/amenities\?sort=-name$/);
 
-    await account(page, 'Sign out');
-    await expect(page.getByRole('heading', { name: 'Sign in to the admin panel' })).toBeVisible();
+    await signOut(page);
     await page.goto('r/companies');
     await expect(page).toHaveURL(/login/);
 });
@@ -120,7 +126,7 @@ test('two-factor sign-in: turn on, use a code and a recovery code, turn off', as
     await expect(page.getByText(/8 recovery codes left/)).toBeVisible();
 
     const passwordStep = async () => {
-        await account(page, 'Sign out');
+        await signOut(page);
         await page.getByLabel('Email').fill(email);
         await page.getByLabel('Password', { exact: true }).fill('password');
         await page.getByRole('button', { name: 'Sign in' }).click();
@@ -189,7 +195,7 @@ test('a new password needs the old one', async ({ page }) => {
     // This browser stays in; the new password is the one that works.
     await page.reload();
     await expect(menu(page)).toBeVisible();
-    await account(page, 'Sign out');
+    await signOut(page);
     for (const [p, ok] of [['password', false], ['another long one', true]] as const) {
         await page.getByLabel('Email').fill(email);
         await page.getByLabel('Password', { exact: true }).fill(p);
