@@ -76,7 +76,7 @@ func (s *site) homeLD() ld {
 				"@type": "SoftwareApplication", "@id": SiteURL + "/#software",
 				"name": "Tungsten", "description": homeDescription, "url": SiteURL + "/",
 				"applicationCategory": "DeveloperApplication", "operatingSystem": "Linux, macOS, Windows",
-				"softwareRequirements": "Go 1.27 or later, Laravel for Go v0.3",
+				"softwareRequirements": "Go 1.27 or later, Laravel for Go v0.4",
 				"license":              RepoURL + "/blob/main/LICENSE",
 				"isAccessibleForFree":  true,
 				"offers":               ld{"@type": "Offer", "price": "0", "priceCurrency": "USD"},

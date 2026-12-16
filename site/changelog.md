@@ -3,6 +3,20 @@ heading is its date, then "security" if it fixes a weakness and "action" if
 some apps must do something when they upgrade. Keep each to what a user would
 notice; the release on GitHub has the rest. This paragraph is not shown.
 
+## admin/v0.1.0-alpha.20
+2026-12-16 security action
+
+The panel runs on Laravel for Go v0.4.0.
+
+- **Updating moves your app to Laravel for Go v0.4.0.** Your own code may need a few renames, such as `WhereHas` to `HasWhere`: read its [upgrade guide](https://github.com/laravel/go-framework/blob/v0.4.0/docs/upgrade.md#v0-4-0) first.
+- v0.4.0 closes several ways a crafted request could use up the server's memory.
+- Nothing else changed in the panel. To stay on v0.3.0 for now, stay on alpha.19.
+
+## plugins/impersonate/v0.1.0-alpha.3
+2026-12-16
+
+- **A listener can tell an impersonation from a real sign-in**, so an app that mails "new sign-in" does not mail a customer when an admin signs in as them. [How](/docs/impersonation/#sign-in-listeners).
+
 ## admin/v0.1.0-alpha.19
 2026-12-16 action
 
