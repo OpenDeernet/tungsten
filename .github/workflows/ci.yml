@@ -228,7 +228,10 @@ jobs:
         run: |
           npm ci
           npx playwright install --with-deps chromium
-          npx playwright test
+          E2E_COVERAGE=1 npx playwright test
+      - name: the browser tests run 80% of the UI or more
+        working-directory: admin/ui
+        run: node e2e/coverage.mjs --min 80
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

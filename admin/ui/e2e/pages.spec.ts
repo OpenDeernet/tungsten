@@ -1,0 +1,172 @@
+import { accounts, expect, newCompany, rows, signIn, test, toast, unique, type Page } from './panel';
+
+// The panel's pages that are not a list or a record.
+
+test.beforeEach(({ page }) => signIn(page, accounts.admin));
+
+const menu = (page: Page) => page.getByRole('navigation', { name: 'Menu' });
+
+test('builds a dashboard, shares it and deletes it', async ({ page, browser, baseURL }) => {
+    const name = unique('Sales');
+    await page.goto('dashboards');
+    await page.getByPlaceholder('Name of a new dashboard').fill(name);
+    await page.getByRole('button', { name: 'New dashboard' }).click();
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+
+    const add = page.getByRole('button', { name: 'Add widget' });
+    await add.click();
+    const form = page.locator('form').filter({ has: page.getByLabel('Show as') });
+    const records = form.getByLabel('Records').first(); // "All records" is an option of another
+    await records.selectOption({ label: 'Companies' });
+    await form.getByLabel('Title').fill('All of them');
+    await form.getByRole('button', { name: 'Add widget' }).click();
+    await expect(page.getByText('All of them').first()).toBeVisible();
+
+    // A chart has to be told what to split by.
+    await add.click();
+    await records.selectOption({ label: 'Companies' });
+    await form.getByLabel('Show as').selectOption('bar');
+    await form.getByLabel('Title').fill('Where they are');
+    await expect(form.getByRole('button', { name: 'Add widget' })).toBeDisabled();
+    await form.getByLabel('Split by').selectOption({ label: 'City' });
+    await form.getByRole('button', { name: 'Add widget' }).click();
+    await expect(page.getByText('Where they are').first()).toBeVisible();
+
+    // The order and the widgets outlive the page.
+    const titles = page.getByText(/^(All of them|Where they are)$/);
+    await page.getByRole('button', { name: 'Move up' }).nth(1).click();
+    await expect.poll(async () => (await titles.allInnerTexts())[0]).toBe('Where they are');
+    await page.getByRole('button', { name: 'Done' }).click();
+    // Ticked once the server has saved it.
+    await page.getByLabel('Share with everyone').click();
+    await expect(page.getByLabel('Share with everyone')).toBeChecked();
+    await page.reload();
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    await expect.poll(async () => (await titles.allInnerTexts())[0]).toBe('Where they are');
+    await expect(page.getByLabel('Share with everyone')).toBeChecked();
+
+    // Someone else sees it, and may not change it.
+    const context = await browser.newContext({ baseURL, locale: 'en-US' });
+    const other = await context.newPage();
+    await signIn(other, accounts.viewer);
+    await other.goto('dashboards');
+    await other.getByRole('link', { name: new RegExp(name) }).click();
+    await expect(other.getByText('Where they are').first()).toBeVisible();
+    await expect(other.getByRole('button', { name: 'Edit' })).toHaveCount(0);
+    await context.close();
+
+    await page.getByRole('button', { name: 'Edit' }).click();
+    await page.getByRole('button', { name: 'Remove widget' }).first().click();
+    await expect(page.getByText('Where they are')).toHaveCount(0);
+    page.once('dialog', (d) => d.accept());
+    await page.getByRole('button', { name: 'Delete dashboard' }).click();
+    await expect(page).toHaveURL(/dashboards$/);
+    await expect(page.getByRole('link', { name: new RegExp(name) })).toHaveCount(0);
+});
+
+test("a role's rights change what its users may do", async ({ page, browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, locale: 'en-US' });
+    const viewer = await context.newPage();
+    await signIn(viewer, accounts.viewer);
+    const mayAdd = async (may: boolean) => {
+        await viewer.goto('r/amenities');
+        await expect(rows(viewer).first()).toBeVisible();
+        await expect(viewer.getByRole('link', { name: 'New amenity' })).toHaveCount(may ? 1 : 0);
+    };
+    const grant = async (on: boolean) => {
+        await page.goto('roles');
+        await page.getByRole('tab', { name: 'Viewer' }).click();
+        await page.getByLabel('Amenities: Create').setChecked(on);
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await toast(page, 'Saved.');
+    };
+    await mayAdd(false);
+    await grant(true);
+    await mayAdd(true);
+    await grant(false);
+    await mayAdd(false);
+    await context.close();
+});
+
+test('settings: a field that shows only when needed, kept after a reload', async ({ page }) => {
+    await page.goto('settings');
+    const maintenance = page.locator('#field-maintenance');
+    const notice = page.locator('#field-maintenance_notice');
+    const save = page.getByRole('button', { name: 'Save', exact: true });
+    await expect(notice).toHaveCount(0);
+    await maintenance.click();
+    await save.click();
+    await expect(page.getByText('This field is required.')).toBeVisible();
+    await notice.fill('Back at noon.');
+    await save.click();
+    await toast(page, 'Saved.');
+    await page.reload();
+    await expect(notice).toHaveValue('Back at noon.');
+    await maintenance.click();
+    await save.click();
+    await toast(page, 'Saved.');
+    await page.reload();
+    await expect(maintenance).toHaveAttribute('aria-checked', 'false');
+});
+
+test("a page's form asks before it runs", async ({ page }) => {
+    await page.goto('p/reports');
+    await expect(page.getByRole('heading', { name: 'By city' })).toBeVisible();
+    const city = page.locator('#field-from');
+    const to = page.locator('#field-to');
+    const run = page.getByRole('button', { name: 'Rename' });
+    await run.click();
+    await expect(page.getByText('This field is required.')).toHaveCount(2);
+
+    // To its own name, so that the other tests find their cities.
+    await city.selectOption('Vienna');
+    await to.fill('Vienna');
+    await run.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('This changes every company in this city. Continue?');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(to).toHaveValue('Vienna');
+    await run.click();
+    await dialog.getByRole('button', { name: 'Rename' }).click();
+    await toast(page, /Renamed "Vienna" to "Vienna" on \d+ compan/);
+});
+
+test('notifications lead to what they are about and stay read', async ({ page }) => {
+    const bell = page.getByRole('button', { name: /^Notifications/ }).first();
+    await expect(bell).toHaveAccessibleName(/unread/);
+    await bell.click();
+    await page.getByRole('button', { name: /Some companies have no logo/ }).click();
+    await expect(page).toHaveURL(/tab=no_logo/);
+    await bell.click();
+    await page.getByRole('button', { name: 'Mark all read' }).click();
+    await expect(bell).toHaveAccessibleName('Notifications');
+    await page.reload();
+    await expect(bell).toHaveAccessibleName('Notifications');
+});
+
+test('the activity page names who changed what', async ({ page }) => {
+    const name = unique('Logged');
+    const url = await newCompany(page, name);
+    await page.goto(`${url}/edit`);
+    await page.locator('#field-city').selectOption('Prague');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await toast(page, 'Saved.');
+
+    const history = page.locator('section').filter({ has: page.getByRole('heading', { name: 'History' }) });
+    await expect(history).toContainText(/Alice Admin[\s\S]*updated/);
+    await expect(history).toContainText(/London[\s\S]*Prague/);
+
+    await menu(page).getByRole('link', { name: 'Activity' }).click();
+    const latest = page.locator('main ol li').first();
+    await expect(latest).toContainText(/Alice Admin[\s\S]*updated/);
+    await latest.getByRole('link', { name: new RegExp(name) }).click();
+    await expect(page).toHaveURL(url);
+});
+
+test('an address that leads nowhere says so', async ({ page }) => {
+    await page.goto('r/nothing-here');
+    await expect(page.getByText('This page does not exist.')).toBeVisible();
+    await page.goto('r/companies/999999');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
+    await expect(page.locator('main')).not.toBeEmpty();
+});

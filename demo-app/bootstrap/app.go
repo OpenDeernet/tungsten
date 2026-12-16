@@ -84,6 +84,7 @@ func Options() laravel.Options {
 				c.ActivityLog = true
 				c.Notifications = true
 				c.SavedViews = true
+				c.Dashboards = true
 				c.Profile = admin.Profile[models.User]()
 				c.PasswordReset = admin.PasswordReset[models.User]()
 				c.Roles = panel.Roles()

@@ -9,6 +9,7 @@ import { Centered, ErrorState } from './App';
 import { ApiError, fetchProfile, fetchSettings, saveProfile, saveSettings, type PageForm } from './api';
 import { FieldInput } from './fields';
 import { t } from './i18n';
+import { useUnsavedGuard } from './router';
 import { cellClass, FieldRow, gridClass, initialValues, sectionsOf, ShownWhen, type Values } from './RecordForm';
 
 // The server's default profile fields are labelled in English; show them in
@@ -89,6 +90,7 @@ function PageEditor({ path, notify, queryKey, title, intro, page, save, withCurr
     const { control, handleSubmit, setError, reset, formState } = useForm<Values>({
         defaultValues: { ...initialValues(page.form, page.data), current_password: '' },
     });
+    useUnsavedGuard(formState.isDirty);
     const password = page.form.find((f) => f.type === 'password');
     const email = page.form.find((f) => f.type === 'email');
 

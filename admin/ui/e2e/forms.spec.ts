@@ -1,0 +1,318 @@
+import { deflateSync } from 'node:zlib';
+
+import { accounts, expect, newCompany, pick, rows, signIn, test, toast, unique, type Page } from './panel';
+
+test.beforeEach(({ page }) => signIn(page, accounts.admin));
+
+const tab = (page: Page, name: string) => page.getByRole('tab', { name: new RegExp(`^${name}`) });
+const save = (page: Page) => page.getByRole('button', { name: 'Save', exact: true }).click();
+// field is an input by its name; a repeater's are like "branches.0.city".
+const field = (page: Page, name: string) => page.locator(`[id="field-${name}"]`);
+const errorOf = (page: Page, name: string) => page.locator(`[id="field-${name}-error"]`);
+// shown is a value on the record's page, under its label.
+const shown = (page: Page, label: string) => page.locator('dl > div').filter({ has: page.locator('dt', { hasText: new RegExp(`^${label}$`) }) }).locator('dd').first();
+
+// png is a picture of one colour, made here so that no file is needed.
+function png(size: number): Buffer {
+    const table = Array.from({ length: 256 }, (_, n) => {
+        for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ (n >>> 1) : n >>> 1;
+        return n;
+    });
+    const chunk = (type: string, data: Buffer) => {
+        const body = Buffer.concat([Buffer.from(type), data]);
+        let crc = ~0;
+        for (const b of body) crc = table[(crc ^ b) & 0xff] ^ (crc >>> 8);
+        const out = Buffer.alloc(body.length + 8);
+        out.writeUInt32BE(data.length, 0);
+        body.copy(out, 4);
+        out.writeUInt32BE(~crc >>> 0, body.length + 4);
+        return out;
+    };
+    const head = Buffer.alloc(13);
+    head.writeUInt32BE(size, 0);
+    head.writeUInt32BE(size, 4);
+    head.set([8, 2, 0, 0, 0], 8);
+    const line = Buffer.concat([Buffer.from([0]), Buffer.alloc(size * 3, 120)]);
+    return Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 13, 10, 26, 10]),
+        chunk('IHDR', head),
+        chunk('IDAT', deflateSync(Buffer.concat(Array(size).fill(line)))),
+        chunk('IEND', Buffer.alloc(0)),
+    ]);
+}
+const picture = (name: string, size = 32) => ({ name, mimeType: 'image/png', buffer: png(size) });
+
+test('every kind of field keeps what was entered', async ({ page }) => {
+    test.slow();
+    const name = unique('Every field');
+    await page.goto('r/companies/new');
+    await field(page, 'name').fill(name);
+    await pick(page, 'Category', 'Restaurant');
+    await field(page, 'city').selectOption('Lisbon');
+
+    await tab(page, 'Contact and media').click();
+    await field(page, 'phone').fill('+351 21 555 0142');
+    await page.getByText('$$', { exact: true }).click();
+    await page.locator('input[type=file]').first().setInputFiles(picture('logo.png'));
+    await expect(page.getByRole('button', { name: 'Change', exact: true })).toBeVisible();
+    await field(page, 'photos').locator('input[type=file]').setInputFiles([picture('a.png', 31), picture('b.png', 33)]);
+    await expect(page.getByText('2 of 8 images')).toBeVisible();
+    await page.getByRole('button', { name: 'Remove image 2' }).click();
+    await expect(page.getByText('1 of 8 images')).toBeVisible();
+
+    // Branches: two, put the other way round.
+    await page.getByRole('button', { name: 'Add branch' }).click();
+    await field(page, 'branches.0.name').fill('Harbour');
+    await field(page, 'branches.0.city').selectOption('Lisbon');
+    await page.getByRole('button', { name: 'Add branch' }).click();
+    await field(page, 'branches.1.name').fill('Old town');
+    await field(page, 'branches.1.city').selectOption('Madrid');
+    await page.getByRole('button', { name: 'Move up' }).nth(1).click();
+    await expect(field(page, 'branches.0.name')).toHaveValue('Old town');
+
+    await tab(page, 'Service').click();
+    await expect(field(page, 'delivery_km')).toHaveCount(0);
+    await field(page, 'delivery').click();
+    await field(page, 'delivery_km').fill('7');
+    await field(page, 'min_order').fill('12.50');
+    await field(page, 'opens_at').fill('08:30');
+    await page.getByLabel('Card', { exact: true }).check();
+    await page.getByLabel('Invoice').check();
+    await page.getByLabel('Hours 1', { exact: true }).fill('09:00–17:00');
+
+    await tab(page, 'Marketing').click();
+    await field(page, 'amenities').click();
+    const amenity = page.getByRole('option').first();
+    const amenityName = (await amenity.innerText()).trim();
+    await amenity.getByRole('button').click();
+    await page.keyboard.press('Escape');
+    await field(page, 'tags').fill('terrace');
+    await field(page, 'tags').press('Enter');
+    await field(page, 'tags').pressSequentially('vegan,');
+    await field(page, 'description').fill('## About\n\n**Fresh** every day.');
+    await page.getByRole('tab', { name: 'Preview' }).click();
+    await expect(page.getByRole('heading', { name: 'About' })).toBeVisible();
+    await page.getByRole('tab', { name: 'Write' }).click();
+    await page.getByRole('textbox', { name: 'Special offer' }).click();
+    await page.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: 'Bold' }).click();
+    await page.keyboard.type('Two for one');
+
+    await save(page);
+    await toast(page, 'Created.');
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    await expect(shown(page, 'City')).toHaveText('Lisbon');
+    await expect(shown(page, 'Category')).toHaveText('Restaurant');
+    await expect(shown(page, 'Phone')).toContainText('+351 21 555 0142');
+    await expect(shown(page, 'Price level')).toContainText('$$');
+    await expect(shown(page, 'Minimum order')).toContainText('€12.50');
+    await expect(shown(page, 'Opens at')).toContainText('08:30');
+    await expect(shown(page, 'Payment methods')).toContainText(/Card[\s\S]*Invoice/);
+    await expect(shown(page, 'Opening hours')).toContainText('09:00–17:00');
+    await expect(shown(page, 'Branches')).toContainText(/Old town[\s\S]*Harbour/);
+    await expect(shown(page, 'Amenities')).toContainText(amenityName);
+    await expect(shown(page, 'Tags')).toContainText(/terrace[\s\S]*vegan/);
+    await expect(shown(page, 'Special offer').locator('b, strong')).toHaveText('Two for one');
+    await expect(shown(page, 'Description').locator('strong')).toHaveText('Fresh');
+
+    // The photo opens large, and Escape closes it.
+    await shown(page, 'Photos').locator('a, button').first().click();
+    const original = page.getByRole('link', { name: 'Open original' });
+    await expect(original).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(original).toBeHidden();
+
+    // Saved again untouched, nothing is lost on the way through the form.
+    // All but how long ago it was added, which moves on.
+    const values = async () => (await page.locator('dl').allInnerTexts()).join('\n').replace(/\bnow\b|\d+ \w+ ago/g, '');
+    const before = await values();
+    await page.goto(`${page.url()}/edit`);
+    await expect(field(page, 'name')).toHaveValue(name);
+    await save(page);
+    await toast(page, 'Saved.');
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+    await expect.poll(values).toBe(before);
+});
+
+test('a missing field opens its tab and marks it', async ({ page }) => {
+    await page.goto('r/companies/new');
+    await field(page, 'name').fill('Half done');
+    await pick(page, 'Category', 'Café');
+    await save(page);
+    await expect(page.getByRole('alert')).toContainText('Check the highlighted fields.');
+    await expect(tab(page, 'Contact and media')).toHaveAttribute('aria-selected', 'true');
+    await expect(tab(page, 'Contact and media').getByLabel('1 error')).toBeVisible();
+    await expect(errorOf(page, 'phone')).toHaveText('This field is required.');
+    // What was typed on the other tab is still there.
+    await tab(page, 'General').click();
+    await expect(field(page, 'name')).toHaveValue('Half done');
+});
+
+test('an error in a list of items shows under that item', async ({ page }) => {
+    await page.goto(`${await newCompany(page, unique('Items'))}/edit`);
+    await tab(page, 'Contact and media').click();
+    for (const n of [0, 1]) {
+        await page.getByRole('button', { name: 'Add branch' }).click();
+        await field(page, `branches.${n}.name`).fill(`Branch ${n}`);
+        await field(page, `branches.${n}.city`).selectOption('Paris');
+    }
+    await field(page, 'branches.1.phone').fill('nonsense');
+    await save(page);
+    await expect(errorOf(page, 'branches.1.phone')).toHaveText('The format is not valid.');
+    await expect(errorOf(page, 'branches.0.phone')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Remove item' }).nth(1).click();
+    await save(page);
+    await toast(page, 'Saved.');
+});
+
+test('the slug follows the name until it is edited', async ({ page }) => {
+    await page.goto('r/companies/new');
+    await field(page, 'name').fill('Çay Bahçesi & Co');
+    await expect(field(page, 'slug')).toHaveValue('cay-bahcesi-co');
+    await field(page, 'slug').fill('tea-garden');
+    await field(page, 'name').fill('Another name');
+    await expect(field(page, 'slug')).toHaveValue('tea-garden');
+});
+
+test('asks before unsaved changes are lost', async ({ page }) => {
+    const url = await newCompany(page, unique('Guarded'));
+    await page.goto(`${url}/edit`);
+    await field(page, 'name').fill('Changed');
+
+    const amenities = page.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: 'Amenities' });
+    page.once('dialog', (d) => d.dismiss());
+    await amenities.click();
+    await expect(page).toHaveURL(`${url}/edit`);
+    await expect(field(page, 'name')).toHaveValue('Changed');
+
+    page.once('dialog', (d) => d.accept());
+    await amenities.click();
+    await expect(page).toHaveURL(/r\/amenities$/);
+
+    // Nothing typed, nothing asked.
+    await page.goto(`${url}/edit`);
+    await expect(field(page, 'name')).toBeVisible();
+    await page.getByRole('link', { name: 'Cancel' }).click();
+    await expect(page).toHaveURL(url);
+});
+
+test('two people saving the same record: the second is told', async ({ page, browser, baseURL }) => {
+    const url = await newCompany(page, unique('Shared'));
+    await page.goto(`${url}/edit`);
+    await expect(field(page, 'name')).toBeVisible();
+
+    const context = await browser.newContext({ baseURL, locale: 'en-US' });
+    const other = await context.newPage();
+    await signIn(other, accounts.editor);
+    const theirs = async (name: string) => {
+        await other.goto(`${url}/edit`);
+        await field(other, 'name').fill(name);
+        await save(other);
+        await expect(other.getByRole('heading', { name, level: 1 })).toBeVisible();
+    };
+    await theirs('Theirs first');
+
+    await field(page, 'name').fill('Mine');
+    await save(page);
+    const dialog = page.getByRole('dialog').filter({ hasText: 'Someone else saved this record' });
+    await expect(dialog).toContainText('Eddie Editor');
+    await dialog.getByRole('button', { name: 'Load their version' }).click();
+    await expect(field(page, 'name')).toHaveValue('Theirs first');
+
+    await theirs('Theirs again');
+    await field(page, 'name').fill('Mine after all');
+    await save(page);
+    await dialog.getByRole('button', { name: 'Save mine anyway' }).click();
+    await expect(page.getByRole('heading', { name: 'Mine after all', level: 1 })).toBeVisible();
+    await context.close();
+});
+
+test('a file that is not what its name says is refused', async ({ page }) => {
+    await page.goto('r/companies/new');
+    await tab(page, 'Contact and media').click();
+    const logo = page.locator('input[type=file]').first();
+    await logo.setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: Buffer.from('<script>alert(1)</script>') });
+    await expect(page.getByText(/Choose an image file|cannot be uploaded/)).toBeVisible();
+    await logo.setInputFiles(picture('logo.png'));
+    await expect(page.getByRole('button', { name: 'Change', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(page.getByText('Drop an image here, or choose one')).toBeVisible();
+});
+
+test('a step does not let an empty required field by', async ({ page }) => {
+    await page.goto('r/users/new');
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByText('This field is required.')).toHaveCount(3);
+    const name = unique('Step');
+    await field(page, 'name').fill(name);
+    await field(page, 'email').fill(`${name.replace(' ', '.')}@example.com`);
+    await field(page, 'password').fill('long enough');
+    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByText('Viewer', { exact: true }).click();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(field(page, 'name')).toHaveValue(name);
+    await page.getByRole('button', { name: 'Next' }).click();
+    await save(page);
+    await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
+});
+
+test('adds a related record over its parent', async ({ page }) => {
+    const name = unique('Related');
+    await page.goto('r/categories');
+    await rows(page).filter({ hasText: 'Café' }).getByRole('link').first().click();
+    await page.getByRole('link', { name: 'New company' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button', { name: 'Category' })).toContainText('Café');
+    await dialog.locator('#field-name').fill(name);
+    // Closing with something typed asks first.
+    page.once('dialog', (d) => d.dismiss());
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(dialog.locator('#field-name')).toHaveValue(name);
+    await dialog.getByRole('tab', { name: 'Contact and media' }).click();
+    await dialog.locator('#field-phone').fill('+44 20 555 0150');
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await toast(page, 'Created.');
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/r\/categories\/\d+/);
+    await expect(page.locator('main table').first()).toContainText(name);
+});
+
+test('edits one value on the record page', async ({ page }) => {
+    await page.goto(await newCompany(page, unique('Pencil')));
+    const phone = shown(page, 'Phone');
+    await phone.hover();
+    await page.getByRole('button', { name: 'Edit Phone' }).click();
+    await phone.getByRole('textbox').fill('no');
+    await save(page);
+    await expect(phone).toContainText('The format is not valid.');
+    await phone.getByRole('textbox').fill('+44 20 555 0177');
+    await save(page);
+    await expect(phone.getByRole('textbox')).toHaveCount(0);
+    await page.reload();
+    await expect(phone).toContainText('+44 20 555 0177');
+});
+
+test('rich text takes pasted words, not their markup', async ({ page }) => {
+    const url = await newCompany(page, unique('Paste'));
+    await page.goto(`${url}/edit`);
+    await tab(page, 'Marketing').click();
+    const area = page.getByRole('textbox', { name: 'Special offer' });
+    const tools = page.getByRole('toolbar', { name: 'Formatting' });
+    await area.click();
+    await area.evaluate((el) => {
+        const data = new DataTransfer();
+        data.setData('text/html', '<img src=x onerror="window.pwned=1"><b style="color:red">Pasted</b>');
+        data.setData('text/plain', 'Pasted');
+        el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    });
+    await expect(area).toHaveText('Pasted');
+    expect(await area.innerHTML()).not.toContain('<img');
+    await page.keyboard.press('Control+a');
+    await tools.getByRole('button', { name: 'Italic' }).click();
+    // A link may only go to the web or an address.
+    page.once('dialog', (d) => d.accept('javascript:alert(1)'));
+    await tools.getByRole('button', { name: 'Link' }).click();
+    expect(await area.innerHTML()).not.toContain('javascript:');
+    await save(page);
+    await toast(page, 'Saved.');
+    await expect(shown(page, 'Special offer').locator('i, em')).toHaveText('Pasted');
+});

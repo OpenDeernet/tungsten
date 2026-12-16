@@ -152,10 +152,17 @@ export function RowMenu({ actions, editHref, onEdit, onRun }: { actions: ActionS
     useEffect(() => {
         if (!open) return;
         const close = () => setOpen(false);
-        window.addEventListener('scroll', close, true);
+        // Only a scroll that moves the button closes the menu: the event of
+        // one just before the click arrives after the menu has opened.
+        const at = root.current?.getBoundingClientRect();
+        const moved = () => {
+            const now = root.current?.getBoundingClientRect();
+            if (!at || !now || Math.abs(now.top - at.top) > 2 || Math.abs(now.left - at.left) > 2) close();
+        };
+        window.addEventListener('scroll', moved, true);
         window.addEventListener('resize', close);
         return () => {
-            window.removeEventListener('scroll', close, true);
+            window.removeEventListener('scroll', moved, true);
             window.removeEventListener('resize', close);
         };
     }, [open]);

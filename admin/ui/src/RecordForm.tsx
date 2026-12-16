@@ -12,7 +12,7 @@ import { pairsOf, slugify } from './fields-extra';
 import { repeaterItems, RepeaterInput } from './fields-repeater';
 import { locale, t } from './i18n';
 import { setContentLocale, textOf, useContentLocale } from './contentLocale';
-import { setLeaveGuard } from './router';
+import { setLeaveGuard, useUnsavedGuard } from './router';
 
 interface Props {
     path: string;
@@ -168,18 +168,8 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
 
     const failed = save.error && !(save.error instanceof ApiError && (save.error.status === 422 || save.error.status === 409)) ? save.error : remove.error;
 
-    // Unsaved changes: ask before leaving the form, in the panel and the tab.
     const dirty = formState.isDirty && !save.isSuccess && !remove.isSuccess;
-    useEffect(() => {
-        if (!dirty) return;
-        setLeaveGuard(() => window.confirm(t.leaveUnsaved));
-        const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
-        window.addEventListener('beforeunload', onUnload);
-        return () => {
-            setLeaveGuard(null);
-            window.removeEventListener('beforeunload', onUnload);
-        };
-    }, [dirty]);
+    useUnsavedGuard(dirty);
     const go = (to: string) => (e: React.MouseEvent) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();
@@ -583,7 +573,7 @@ export function FieldRow({ field, error, editing, children }: {
         <div className="flex flex-col gap-1.5">
             <label htmlFor={id} className="flex items-baseline gap-2 text-sm font-medium">
                 {field.label}
-                {/* Most fields are required, so the exception is what gets a mark... */}
+                {/* Most fields are required, so the exception is what gets a mark. */}
                 {!field.rules.required && field.type !== 'toggle' && field.type !== 'slug' && (
                     <span className="text-xs font-normal text-ink-faint">{t.optional}</span>
                 )}

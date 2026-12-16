@@ -1,36 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
-
-// The demo seeder's local test accounts.
-const accounts = {
-    admin: 'admin@example.com',
-    viewer: 'viewer@example.com',
-};
-
-async function signIn(page: Page, email: string) {
-    await page.goto('login');
-    await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Password', { exact: true }).fill('password');
-    await page.getByRole('button', { name: 'Sign in' }).click();
-    // Checking a bcrypt password takes about a second on a slow machine,
-    // more while it is busy.
-    await expect(page.getByRole('navigation', { name: 'Menu' })).toBeVisible({ timeout: 20_000 });
-}
-
-// Every test watches the console: a CSP violation or an uncaught error
-// fails it, so the strict policy cannot quietly break a screen.
-test.beforeEach(async ({ page }) => {
-    const problems: string[] = [];
-    page.on('console', (m) => {
-        // A refused request (422, 403) is logged by the browser too; the
-        // tests expect those and check what the page shows instead.
-        if (m.type() === 'error' && !/status of 4\d\d/.test(m.text())) problems.push(m.text());
-    });
-    page.on('pageerror', (e) => problems.push(e.message));
-    (page as Page & { problems: string[] }).problems = problems;
-});
-test.afterEach(async ({ page }) => {
-    expect((page as Page & { problems: string[] }).problems).toEqual([]);
-});
+import { accounts, expect, signIn, test } from './panel';
 
 test('signs in and shows the dashboard', async ({ page }) => {
     await signIn(page, accounts.admin);
@@ -133,7 +101,7 @@ test('a viewer may look but not change', async ({ page }) => {
     await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
 });
 
-test('the page refuses an injected script', async ({ page }) => {
+test('the page refuses an injected script', async ({ page, problems }) => {
     await signIn(page, accounts.admin);
     const ran = await page.evaluate(async () => {
         (window as unknown as { pwned: boolean }).pwned = false;
@@ -145,7 +113,6 @@ test('the page refuses an injected script', async ({ page }) => {
     });
     expect(ran).toBe(false);
     // The browser reports the blocked script; that one is expected.
-    const problems = (page as Page & { problems: string[] }).problems;
     problems.splice(0, problems.length, ...problems.filter((p) => !p.includes('Content Security Policy')));
 });
 

@@ -34,7 +34,7 @@ An older `laravel` command earlier on your `PATH` is answering, such as the one 
 
 ## "Your session has expired."
 
-A save was refused because the page's security token no longer matches the session: the session ran out, or the app's key changed (a new `APP_KEY`, say, after a deploy). Copy anything you typed, reload the page and save again. If it happens on every save, check that the app's key and session settings are the same on every server.
+A save was refused because you are no longer signed in, or because the page's security token no longer matches the session: the session ran out, or the app's key changed (a new `APP_KEY`, say, after a deploy). The form keeps what you typed. Copy it, reload the page, sign in if asked, and save again. If it happens on every save, check that the app's key and session settings are the same on every server.
 
 ## One person's wrong passwords lock out everyone
 
