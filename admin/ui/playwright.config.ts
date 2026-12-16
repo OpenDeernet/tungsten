@@ -9,6 +9,7 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
     testDir: './e2e',
     timeout: 60_000,
+    expect: { timeout: 10_000 }, // a save can take seconds on a busy machine
     retries: process.env.CI ? 1 : 0,
     workers: 1, // the tests share one seeded database
     reporter: process.env.CI ? 'github' : 'list',

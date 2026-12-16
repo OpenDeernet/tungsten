@@ -17,7 +17,6 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
-	"github.com/tungstengo/tungsten/admin/action"
 	"github.com/tungstengo/tungsten/admin/column"
 	"github.com/tungstengo/tungsten/admin/field"
 	"github.com/tungstengo/tungsten/admin/filter"
@@ -190,7 +189,7 @@ type resourceSchema struct {
 	Form      []field.Spec   `json:"form"`
 	Filters   []filter.Spec  `json:"filters"`
 	Tabs      []TabSpec      `json:"tabs"`
-	Actions   []action.Spec  `json:"actions"`
+	Actions   []actionSchema `json:"actions"`
 	Detail    []column.Spec  `json:"detail"`
 	Relations []RelationSpec `json:"relations"`
 	// Can answers the resource's Can for "any record", so the frontend can

@@ -46,7 +46,7 @@ export function RecordView({ path, resources, resource, id, url, navigate, notif
         (c.type === 'relation' || c.type === 'image') && data[c.name] != null ? labels?.[c.name]?.[String(data[c.name])] : undefined;
     const title = titleOf(columns, data);
     const editable = resource.form.length > 0 && resource.can.update;
-    const rowActions = resource.actions.filter((a) => !a.trash && (a.row || a.name === 'delete') && (a.name !== 'delete' || resource.can.delete));
+    const rowActions = resource.actions.filter((a) => !a.trash && !a.denied && (a.row || a.name === 'delete') && (a.name !== 'delete' || resource.can.delete));
     const editURL = `${listURL}/${id}/edit`;
     // The header shows the first image and the title; the body the rest.
     // A value whose form field can be edited on its own gets a pencil.

@@ -59,7 +59,8 @@ func TestHeaderAction(t *testing.T) {
 	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL()}), resetIDs, laraveltest.RefreshDatabase)
 	seed(t, client, 3) // Ankara, İzmir, Bursa
 
-	client.GetJSON("/admin/api/schema").AssertJSONPath("resources.0.actions.0.header", true)
+	client.GetJSON("/admin/api/schema").AssertJSONPath("resources.0.actions.0.header", true).
+		AssertJSONPath("resources.0.actions.0.denied", false)
 
 	// No ids needed; the form's rules apply.
 	client.PostJSON("/admin/api/r/companies/actions/rename_city", map[string]any{"values": map[string]any{"from": "Ankara"}}).
@@ -73,6 +74,7 @@ func TestHeaderAction(t *testing.T) {
 
 	// The resource-wide Can decides.
 	allowActions = false
+	client.GetJSON("/admin/api/schema").AssertJSONPath("resources.0.actions.0.denied", true)
 	client.PostJSON("/admin/api/r/companies/actions/rename_city", map[string]any{"values": map[string]any{"from": "Bursa", "to": "Prusa"}}).
 		AssertForbidden()
 	client.AssertDatabaseHas("companies", db.Values{"id": 3, "city": "Bursa"})

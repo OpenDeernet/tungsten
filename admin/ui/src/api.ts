@@ -137,6 +137,8 @@ export interface ActionSpec {
     form?: FieldSpec[];
     // header actions are buttons above the list, run on no record.
     header?: boolean;
+    // The user may not run it: no button, but the log still names it.
+    denied?: boolean;
 }
 
 export interface FieldError {

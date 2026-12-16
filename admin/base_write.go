@@ -44,7 +44,19 @@ const (
 )
 
 // ActionName is the custom action an OpAction asks about.
-func ActionName(r *web.Request) string { return r.PathValue("action") }
+func ActionName(r *web.Request) string {
+	if name, ok := r.Context().Value(actionNameKey{}).(string); ok {
+		return name
+	}
+	return r.PathValue("action")
+}
+
+type actionNameKey struct{}
+
+// asking is r for a question about an action that is not being run.
+func asking(r *web.Request, name string) *web.Request {
+	return r.WithContext(context.WithValue(r.Context(), actionNameKey{}, name))
+}
 
 // A resource may narrow and guard what its users reach with two optional
 // methods, both typed on its model T:

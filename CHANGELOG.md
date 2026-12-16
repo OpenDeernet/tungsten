@@ -8,6 +8,7 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 
 ### Admin panel
 
+- Fixed: a custom action's button was shown to users whose role may not run actions, and a header action's to those its `Can` refuses. The server refused them, as it still does; the buttons are no longer offered.
 - Fixed: saving a form after the session had ended went to the sign-in page, and what was typed could be lost. The form now stays, and shows why at once, also when Save is at the foot of a long one.
 - The profile and settings pages ask before unsaved changes are left, as a record's form does.
 - A dashboard whose numbers could not be loaded says so, with a button to try again. They were left out without a word.

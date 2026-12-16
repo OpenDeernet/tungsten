@@ -119,15 +119,36 @@ func visibleFields(r *web.Request, fields []field.Field) []field.Field {
 	return slices.DeleteFunc(slices.Clone(fields), func(f field.Field) bool { return !fieldVisible(r, f) })
 }
 
+// actionSchema is an action as the browser gets it. One the user may not
+// run is marked rather than left out: the activity log still names it.
+type actionSchema struct {
+	action.Spec
+	Denied bool `json:"denied"`
+}
+
 // actionSpecsFor is the schema's actions, each Form as this user sees it.
-func actionSpecsFor(r *web.Request, res Resource) []action.Spec {
-	out := []action.Spec{}
+func actionSpecsFor(r *web.Request, res Resource) []actionSchema {
+	out := []actionSchema{}
 	for _, a := range actionsOf(res) {
-		spec := a.Spec()
+		spec := actionSchema{Spec: a.Spec(), Denied: actionDenied(r, res, a)}
 		if len(a.Fields()) > 0 {
 			spec.Form = fieldSpecs(visibleFields(r, a.Fields()))
 		}
 		out = append(out, spec)
 	}
 	return out
+}
+
+// actionDenied reports whether the user may not run a on any record, so
+// that its button can be left out. The role decides that for every action.
+// The resource's Can is asked only for a header action, which runs on no
+// record; for the others it goes by the record, and is asked when one runs.
+func actionDenied(r *web.Request, res Resource, a action.Action) bool {
+	if a.Handler() == nil {
+		return false // delete and the like have rights of their own
+	}
+	if a.Spec().Header {
+		return res.permits(asking(r, a.Spec().Name), res, OpAction) != nil
+	}
+	return matrixAllows(r, res.Meta().Slug, OpAction) != nil
 }

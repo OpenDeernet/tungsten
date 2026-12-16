@@ -96,6 +96,14 @@ test('a viewer may look but not change', async ({ page }) => {
     await expect(page.getByRole('navigation', { name: 'Menu' }).getByText('Users')).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Menu' }).getByText('Roles')).toHaveCount(0);
 
+    // Nor an action: not above the list, not on a row, not on a record's page.
+    await expect(page.getByRole('button', { name: 'Publish drafts' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Row actions' })).toHaveCount(0);
+    await expect(page.getByLabel('Select row')).toHaveCount(0);
+    await page.goto('r/companies/1');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Row actions' })).toHaveCount(0);
+
     // Straight to an edit address: no form for a viewer.
     await page.goto('r/companies/1/edit');
     await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);

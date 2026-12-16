@@ -69,6 +69,8 @@ case admin.OpAction:
     return nil
 ```
 
+A button the user could never use is not shown. With [roles](../roles/) on, that is every action of a resource whose `action` right the role lacks. A header action's button also goes when `Can` refuses it. For a bulk or row action the answer depends on the record, so the button stays and `Can` decides when it runs.
+
 Each id must also be within the resource's `Query`, so an id the user may not see is refused before the handler runs, and an action's form is checked after that. Your handler works on ids that are already allowed. With `Config.ActivityLog` on, every record an action ran on gets an entry under the action's name, with the form's values.
 
 ## Reacting to changes

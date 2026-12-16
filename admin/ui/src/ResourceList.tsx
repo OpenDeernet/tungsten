@@ -92,7 +92,7 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
     const editable = resource.form.length > 0 && resource.can.update;
     const creatable = resource.form.length > 0 && resource.can.create;
     const allowed = resource.actions.filter((a) =>
-        a.name === 'delete' ? resource.can.delete : a.name === 'restore' ? resource.can.restore : a.name === 'force_delete' ? resource.can.force_delete : true)
+        a.name === 'delete' ? resource.can.delete : a.name === 'restore' ? resource.can.restore : a.name === 'force_delete' ? resource.can.force_delete : !a.denied)
         .filter((a) => !!a.trash === trashed);
     const counts = useQuery({
         queryKey: ['list', resource.slug, 'counts'],
@@ -189,7 +189,7 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
                         />
                     </label>
                 )}
-                {!trashed && !parent && resource.actions.filter((a) => a.header).map((a) => (
+                {!trashed && !parent && resource.actions.filter((a) => a.header && !a.denied).map((a) => (
                     <button
                         key={a.name}
                         type="button"
