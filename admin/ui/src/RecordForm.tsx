@@ -223,7 +223,7 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
                         </p>
                     )}
                     {failed && (
-                        <p role="alert" className="border-b border-line bg-danger-soft px-5 py-3 text-sm text-danger">{failed.message}</p>
+                        <FormFailed message={failed.message} />
                     )}
 
                     {layout.kind === 'tabs' && (
@@ -557,6 +557,15 @@ function SlugSync({ control, setValue, getFieldState, name, from }: {
         if (!getFieldState(name).isDirty) setValue(name, slugify(String(source ?? '')));
     }, [source, name, setValue, getFieldState]);
     return null;
+}
+
+// showItself brings an element into view as it appears.
+const showItself = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' });
+
+// FormFailed says at the top of a form why it was not saved. Save is at the
+// foot: without the scroll, a long form would seem to have done nothing.
+export function FormFailed({ message }: { message: string }) {
+    return <p role="alert" ref={showItself} className="border-b border-line bg-danger-soft px-5 py-3 text-sm text-danger">{message}</p>;
 }
 
 export function FieldRow({ field, error, editing, children }: {

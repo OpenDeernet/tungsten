@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 
-import { accounts, expect, newUser, rows, signIn, test, toast, type Page } from './panel';
+import { accounts, expect, newCompany, newUser, rows, signIn, test, toast, unique, type Page } from './panel';
 
 // Signing in and out, a person's own pages, and what the panel does when
 // the session is over. Passwords and two-factor change only on accounts
@@ -83,6 +83,25 @@ test('a session that ended keeps what was typed on the page', async ({ page }) =
     await endSession(page);
     await page.getByRole('button', { name: 'Sort by Amenity' }).click();
     await expect(page).toHaveURL(/login\?next=/);
+});
+
+test('a long form brings the reason it was not saved into view', async ({ page }) => {
+    await signIn(page, accounts.admin);
+    const url = await newCompany(page, unique('Long'));
+    await page.setViewportSize({ width: 1280, height: 420 });
+    await page.goto(`${url}/edit`);
+    await page.getByRole('tab', { name: 'Service' }).click();
+    await page.getByLabel('Hours 1', { exact: true }).fill('Typed at the foot');
+    await endSession(page);
+    const save = page.getByRole('button', { name: 'Save', exact: true });
+    const reason = page.getByRole('alert');
+    await save.click();
+    await expect(reason).toContainText('Your session has expired.');
+    await expect(reason).toBeInViewport();
+    // And again, for someone who tries twice.
+    await save.click();
+    await expect(reason).toBeInViewport();
+    await expect(page.getByLabel('Hours 1', { exact: true })).toHaveValue('Typed at the foot');
 });
 
 test('asks before unsaved settings are lost', async ({ page }) => {
