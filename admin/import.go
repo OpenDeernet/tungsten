@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
@@ -138,10 +140,10 @@ func (p *Panel) importCSV(r *web.Request) *web.Response {
 			if err != nil {
 				return err
 			}
-			for _, f := range fields {
-				for _, e := range rowErrs[f.Spec().Name] {
+			for _, name := range errorOrder(fields, rowErrs) {
+				for _, e := range rowErrs[name] {
 					if len(out.Errors) < importMaxErrs {
-						out.Errors = append(out.Errors, importError{line, f.Spec().Name, e.Rule, e.Value})
+						out.Errors = append(out.Errors, importError{line, name, e.Rule, e.Value})
 					} else {
 						out.More++
 					}
@@ -184,6 +186,24 @@ func (p *Panel) importCSV(r *web.Request) *web.Response {
 		}
 	}
 	return web.JSON(out)
+}
+
+// errorOrder is every name in errs, the form's fields first, in its order,
+// then errors inside one ("branches.0.phone"): none may be left untold, as
+// a row with an error is not created.
+func errorOrder(fields []field.Field, errs fieldErrors) []string {
+	var out []string
+	for _, f := range fields {
+		if name := f.Spec().Name; len(errs[name]) > 0 && !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(errs)) {
+		if !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // readCSV reads an uploaded CSV: UTF-8 with or without a BOM, comma or

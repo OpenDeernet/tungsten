@@ -56,7 +56,7 @@ name := admin.SettingString(ctx, "shop_name", "My shop")
 v, ok, err := admin.Setting(ctx, "orders_open") // decoded JSON: string, float64, bool...
 ```
 
-`Default` only fills the form; until someone saves, `Setting` reports `ok == false` and your code picks the fallback. Run `go run . migrate` after adding settings.
+`Default` only fills the form; until someone saves, `Setting` reports `ok == false` and your code picks the fallback. Run `go run . migrate` after adding settings. Settings keep values: a file, media, `BelongsToMany` or password field stops the app at startup. Keep secrets in `.env`.
 
 ## Notifications
 

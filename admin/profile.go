@@ -130,15 +130,20 @@ func (p *Panel) updateProfile(r *web.Request) *web.Response {
 		delete(values, accountPassword)
 		changing = true
 	}
-	if len(values) > 0 {
-		if err := page.res.update(r, page.res, id, values); err != nil {
-			return failRecord(err)
+	// Together or not at all: an error must not leave half of the form saved.
+	err = p.inTransaction(r, changing && len(values) > 0, func(r *web.Request) error {
+		if len(values) > 0 {
+			if err := page.res.update(r, page.res, id, values); err != nil {
+				return err
+			}
 		}
-	}
-	if changing {
-		if err := lg.UpdatePassword(r, password); err != nil {
-			return web.Fail(err)
+		if changing {
+			return lg.UpdatePassword(r, password)
 		}
+		return nil
+	})
+	if err != nil {
+		return failRecord(err)
 	}
 	return web.JSON(map[string]any{"saved": true})
 }

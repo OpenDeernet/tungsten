@@ -97,3 +97,30 @@ func TestImportNeedsTheFlagAndAMatchingHeader(t *testing.T) {
 	plain := newApp(t, allow) // the fixture resource has no Import
 	plain.Upload("/admin/api/r/companies/import", nil, csvFile("name\nAda\n")).AssertNotFound()
 }
+
+// BrokenBranches has a Repeater whose Default breaks its own rules: the one
+// way a row can fail inside a field no CSV column fills.
+type BrokenBranches struct{ ImportCompanies }
+
+func (BrokenBranches) Form() []field.Field {
+	return []field.Field{
+		field.Text("name").Required(),
+		field.Repeater("notes").Default([]any{map[string]any{"city": ""}}).Schema(field.Text("city").Required()),
+	}
+}
+
+// Every error of a row is told, wherever it is: a row is never left out of
+// a file that answers "imported".
+func TestImportTellsErrorsInsideAField(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{
+		Drivers:    testDrivers,
+		Migrations: testMigrations,
+		Packages: []laravel.Package{admin.New(func(c *admin.Config) {
+			c.CanAccess = allow
+			c.Resources = []admin.Resource{BrokenBranches{}}
+		})},
+	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL()}), resetIDs, laraveltest.RefreshDatabase)
+	client.Upload("/admin/api/r/companies/import", nil, csvFile("name\nAda\n")).AssertUnprocessable().
+		AssertJSONPath("errors.0.line", 2).AssertJSONPath("errors.0.field", "notes.0.city").AssertJSONPath("errors.0.rule", "required")
+	client.AssertDatabaseCount("companies", 0)
+}

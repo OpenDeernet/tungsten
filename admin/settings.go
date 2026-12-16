@@ -164,14 +164,20 @@ func (p *Panel) updateSettings(r *web.Request) *web.Response {
 	return web.JSON(map[string]any{"saved": true})
 }
 
-// checkSettings finds settings without a name, at startup.
+// checkSettings finds settings without a name, or of a type that settings
+// cannot keep, at startup.
 func (p *Panel) checkSettings() error {
 	for _, f := range p.cfg.Settings {
 		if f.IsInput() && f.Spec().Name == "" {
 			return fmt.Errorf("admin: a setting field has no name")
 		}
-		if t := f.Spec().Type; t == "belongs_to_many" || t == "file" {
-			return fmt.Errorf("admin: setting %q is a %s field, which settings do not support", f.Spec().Name, t)
+		switch s := f.Spec(); {
+		case s.Type == manyType || s.Type == "file" || s.Type == mediaType:
+			return fmt.Errorf("admin: setting %q is a %s field, which settings do not support: they keep values, not files or links to records", s.Name, s.Type)
+		case isSharedTags(s):
+			return fmt.Errorf("admin: setting %q has shared tags, which belong to records; leave out .Shared()", s.Name)
+		case s.Type == "password":
+			return fmt.Errorf("admin: setting %q is a password field, which is stored as a hash and cannot be read back; keep secrets in .env", s.Name)
 		}
 	}
 	return nil
