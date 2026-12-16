@@ -18,7 +18,7 @@ The panel aims to be safe without configuration: each protection below is on by 
 | Reaching records one may not | `Query` narrows every read (lists, counts, exports, search, pickers, dashboards); `Can` decides every operation and sees the record when one is named; on an update it sees it before and after the change |
 | Writing hidden columns | Only form fields are written; a form that would write `id`, timestamps or `deleted_at` stops the app at startup; only declared filters filter, only sortable columns sort |
 | Malicious uploads | Type read from the bytes against a list of allowed kinds; HTML, SVG, XML, scripts and unknown binaries refused; names signed to their user and field, so a save takes only the record's own files and its user's uploads; 60 uploads a user a minute and 500 MB a day; uploads no save used are deleted after a day ([Production](../production/#the-scheduler)) |
-| Keeping the server busy | Exports and imports (10 a minute each), dashboards and pages (60 a minute) and uploads (60 a minute) are limited per user and address |
+| Keeping the server busy | Exports and imports (10 a minute each), dashboards and pages (60 a minute), searches and filters (120 a minute over every list and picker) and uploads (60 a minute) are limited per user and address; a search is cut at 200 characters; pictures decode within a shared 192 MB |
 | Spreadsheet formulas | Exported CSV cells starting with `=`, `+`, `-` or `@` are escaped |
 | Links in notifications | Only a path on the site or an http(s) address |
 

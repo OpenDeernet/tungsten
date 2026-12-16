@@ -47,7 +47,25 @@ func iLikeExpr(ctx context.Context, expr, pattern string) (string, any) {
 
 // Contains is ILike for "column holds term somewhere".
 func Contains(ctx context.Context, column, term string) (string, any) {
-	return ILike(ctx, column, "%"+EscapeLike(CleanText(term))+"%")
+	return ILike(ctx, column, "%"+EscapeLike(searchText(term))+"%")
+}
+
+// maxSearch is how many characters of a search are looked for: more than
+// anyone types, and far below the 50,000 bytes at which SQLite refuses a
+// pattern. A longer one is cut, so it finds what starts the same.
+const maxSearch = 200
+
+// searchText is term, safe to bind and no longer than maxSearch.
+func searchText(term string) string {
+	term = CleanText(term)
+	n := 0
+	for i := range term {
+		if n == maxSearch {
+			return term[:i]
+		}
+		n++
+	}
+	return term
 }
 
 // ContainsTranslated is Contains for a Translatable column: it matches the
@@ -56,7 +74,7 @@ func Contains(ctx context.Context, column, term string) (string, any) {
 // still matches as a whole. locales are Config.Locales; with none, this is
 // Contains.
 func ContainsTranslated(ctx context.Context, column, term string, locales []string) (string, []any) {
-	pattern := "%" + EscapeLike(CleanText(term)) + "%"
+	pattern := "%" + EscapeLike(searchText(term)) + "%"
 	if len(locales) == 0 {
 		sql, arg := ILike(ctx, column, pattern)
 		return sql, []any{arg}

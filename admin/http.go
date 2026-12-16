@@ -69,9 +69,9 @@ func (p *Panel) routes(route *routing.Router, _ *config.Config) {
 	route.Get(base+"/api/dashboard", p.guard(throttled("dashboard", dashboardRate, p.dashboard))).Name("admin.dashboard")
 	route.Get(base+"/api/totals", p.guard(throttled("dashboard", dashboardRate, p.totals))).Name("admin.totals")
 	route.Post(base+"/api/upload", p.guard(p.upload)).Name("admin.upload")
-	route.Get(base+"/api/r/{resource}", p.guard(p.list)).Name("admin.list")
+	route.Get(base+"/api/r/{resource}", p.guard(searching(p.list))).Name("admin.list")
 	route.Post(base+"/api/r/{resource}", p.guard(p.store)).Name("admin.store")
-	route.Get(base+"/api/search", p.guard(p.search)).Name("admin.search")
+	route.Get(base+"/api/search", p.guard(searching(p.search))).Name("admin.search")
 	route.Get(base+"/api/widgets", p.guard(throttled("dashboard", dashboardRate, p.widgets))).Name("admin.widgets")
 	route.Get(base+"/api/pages/{page}", p.guard(throttled("dashboard", dashboardRate, p.showPage))).Name("admin.page")
 	route.Post(base+"/api/pages/{page}/forms/{form}", p.guard(p.runPageForm)).Name("admin.page.form")
@@ -80,8 +80,8 @@ func (p *Panel) routes(route *routing.Router, _ *config.Config) {
 	route.Get(base+"/api/r/{resource}/counts", p.guard(p.counts)).Name("admin.counts")
 	route.Post(base+"/api/r/{resource}/import", p.guard(throttled("import", importRate, p.importCSV))).Name("admin.import")
 	route.Get(base+"/api/r/{resource}/import/template", p.guard(p.importTemplate)).Name("admin.import.template")
-	route.Get(base+"/api/r/{resource}/options/{field}", p.guard(p.fieldOptions)).Name("admin.options")
-	route.Get(base+"/api/tags/{resource}/{field}", p.guard(p.tagSuggestions)).Name("admin.tags")
+	route.Get(base+"/api/r/{resource}/options/{field}", p.guard(searching(p.fieldOptions))).Name("admin.options")
+	route.Get(base+"/api/tags/{resource}/{field}", p.guard(searching(p.tagSuggestions))).Name("admin.tags")
 	if p.cfg.Dashboards {
 		route.Get(base+"/api/dashboards", p.guard(p.dashboards)).Name("admin.dashboards")
 		route.Post(base+"/api/dashboards", p.guard(p.storeDashboard)).Name("admin.dashboards.store")
@@ -848,6 +848,9 @@ func (p *Panel) bootList(r *web.Request) string {
 	}
 	if params.Get("per_page") == "" {
 		params.Set("per_page", strconv.Itoa(defaultPerPage))
+	}
+	if isSearch(params) && count(r, "search", searchRate) != nil {
+		return "" // the browser asks for it itself, and is told to wait
 	}
 	resp := p.listPage(r, res, params)
 	if resp.Status != 0 && resp.Status != http.StatusOK || resp.Body == nil {
