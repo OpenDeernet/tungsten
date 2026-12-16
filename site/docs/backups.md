@@ -51,10 +51,12 @@ On a public demo, a visitor signed in with one of `Config.DemoAccounts` sees the
 
 Restoring is left to you, on purpose: a button that overwrites the database is one click from a disaster. Download a backup, stop the app, then:
 
-- SQLite: `gunzip` it and put it in place of the database file.
-- PostgreSQL: `gunzip` it, then `pg_restore --clean --no-owner -d <url> backup.pgdump`.
+- SQLite: delete the database file **and the `-wal` and `-shm` files beside it**, then `gunzip` the backup into the database file's place. A `-wal` left from before is written over the backup when the app opens it, and brings back what you are undoing, with no error.
+- PostgreSQL: `gunzip` it, then `pg_restore --clean --if-exists --no-owner -d <url> backup.pgdump`. It replaces the tables that are there and works on an empty database too.
 - MySQL: `gunzip` it, then `mysql <database> < backup.sql`.
 
-Try a restore before you need one: a backup is only as good as the last time it was restored.
+Try a restore before you need one: a backup is only as good as the last time it was restored. Ours are: every change to Tungsten backs up a PostgreSQL, a MySQL and a SQLite database and restores each with these commands, the first two also into an empty database.
+
+Use client tools at least as new as the server: `pg_dump` refuses a server newer than itself.
 
 [Versions](../versions/#compatibility) lists the plugin's current release and the panel release it needs.
