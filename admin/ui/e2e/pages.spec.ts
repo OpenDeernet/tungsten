@@ -163,6 +163,18 @@ test('the activity page names who changed what', async ({ page }) => {
     await expect(page).toHaveURL(url);
 });
 
+test('numbers that do not load say so, and load again', async ({ page }) => {
+    const widgets = '**/api/widgets';
+    await page.route(widgets, (route) => route.fulfill({ status: 429, json: { message: 'Too Many Attempts.' } }));
+    await page.goto('');
+    await expect(page.getByRole('alert')).toContainText('This part could not be loaded.');
+    await expect(page.getByRole('heading', { name: 'Companies', exact: true })).toBeVisible();
+    await page.unroute(widgets);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('heading', { name: 'Companies by city' })).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('an address that leads nowhere says so', async ({ page }) => {
     await page.goto('r/nothing-here');
     await expect(page.getByText('This page does not exist.')).toBeVisible();

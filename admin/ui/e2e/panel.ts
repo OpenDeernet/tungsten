@@ -23,6 +23,13 @@ interface Fixtures {
 }
 
 export const test = base.extend<Fixtures>({
+    // The tests go through the panel faster than a person, and would run
+    // into its limits per user and address: each comes from an address of
+    // its own, where the demo trusts the proxy it names (TRUST_PROXY=true).
+    extraHTTPHeaders: async ({}, use) => {
+        const part = () => 1 + Math.floor(Math.random() * 250);
+        await use({ 'X-Forwarded-For': `10.${part()}.${part()}.${part()}` });
+    },
     // Every test watches the console: a CSP violation or an uncaught error
     // fails it, so the strict policy cannot quietly break a screen.
     problems: [

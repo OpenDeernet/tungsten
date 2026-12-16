@@ -10,6 +10,7 @@ import (
 	"go.laravel.com/db/sqlite"
 	"go.laravel.com/inertia"
 	"go.laravel.com/web"
+	"os"
 
 	"github.com/tungstengo/tungsten/admin"
 	"github.com/tungstengo/tungsten/admin/page"
@@ -46,6 +47,13 @@ func Options() laravel.Options {
 				Share:     share,
 				ErrorPage: "Error",
 			})
+
+			// Behind the host's load balancer (the hosted demo), trust the
+			// proxy that calls the app: without it every visitor has the
+			// proxy's address, and they use up each other's rate limits.
+			if os.Getenv("TRUST_PROXY") == "true" {
+				m.Proxies = []string{"*"}
+			}
 		},
 		Views: resources.Views,
 

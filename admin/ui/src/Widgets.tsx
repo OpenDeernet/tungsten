@@ -44,7 +44,21 @@ const labelText = (s: string) => (/^\d{4}-\d{2}-\d{2}$/.test(s) ? day.format(new
 
 export function Widgets({ path }: { path: string }) {
     const widgets = useQuery({ queryKey: ['dashboard', 'widgets'], queryFn: () => fetchWidgets(path) });
+    if (widgets.isError) return <PartFailed onRetry={() => widgets.refetch()} />;
     return <WidgetGrid widgets={widgets.data?.widgets ?? []} className="mb-8" />;
+}
+
+// PartFailed stands where the numbers would be when they did not load, so
+// that their absence does not pass for "nothing to show".
+export function PartFailed({ onRetry }: { onRetry: () => void }) {
+    return (
+        <p role="alert" className="mb-8 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface px-5 py-4 text-sm text-ink-muted">
+            {t.blockFailed}
+            <button type="button" onClick={onRetry} className="h-8 rounded-md border border-line-strong bg-surface px-3 font-medium text-ink hover:bg-surface-sunken">
+                {t.retry}
+            </button>
+        </p>
+    );
 }
 
 // WidgetGrid lays out stats in a row of tiles, then charts below them.

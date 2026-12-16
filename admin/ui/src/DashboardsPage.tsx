@@ -22,7 +22,7 @@ import {
 import { Centered, ErrorState } from './App';
 import { locale, t } from './i18n';
 import { formatMoney } from './money';
-import { WidgetGrid } from './Widgets';
+import { PartFailed, WidgetGrid } from './Widgets';
 
 const box = 'adm-card rounded-xl border border-line bg-surface shadow-card';
 const select = 'adm-input h-9 w-full rounded-md border border-line-strong bg-surface px-2.5 text-sm';
@@ -138,6 +138,7 @@ function DashboardView({ path, id, navigate, notify }: { path: string; id: strin
                     </div>
                 )}
 
+                {data.isError && <PartFailed onRetry={() => data.refetch()} />}
                 <div className="grid gap-5 lg:grid-cols-2">
                     {widgets.map((w, i) => (
                         <div key={w.id} className={`flex flex-col gap-2 ${w.size === 'half' ? '' : 'lg:col-span-2'}`}>

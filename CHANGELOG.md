@@ -10,6 +10,7 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 
 - Fixed: saving a form after the session had ended went to the sign-in page, and what was typed could be lost. The form now stays, with a message.
 - The profile and settings pages ask before unsaved changes are left, as a record's form does.
+- A dashboard whose numbers could not be loaded says so, with a button to try again. They were left out without a word.
 - Fixed: a row's "⋯" menu could close as it opened when the table had just scrolled.
 - A dashboard, a picture's copies or a count of recovery codes whose stored JSON does not parse is logged, with which one it was. It was read as empty without a word.
 - Built and tested on Laravel for Go v0.4.0. Updating the panel or a plugin moves your app to it too: read its [upgrade guide](https://github.com/laravel/go-framework/blob/v0.4.0/docs/upgrade.md#v0-4-0) first, since it renames relationship methods your own code may use (`WhereHas` is now `HasWhere`). The panel's own API is unchanged. v0.4.0 also closes several ways a crafted request could use up the server's memory.
