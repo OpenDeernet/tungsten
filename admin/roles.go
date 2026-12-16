@@ -56,6 +56,15 @@ const permissionsTable = "admin_permissions"
 // matrixOps are the matrix's columns, in order.
 var matrixOps = []Op{OpView, OpCreate, OpUpdate, OpDelete, OpRestore, OpForceDelete, OpExport, OpImport, OpAction}
 
+// opNames lists them for an error: "view, create, …, action".
+func opNames() string {
+	names := make([]string, len(matrixOps))
+	for i, o := range matrixOps {
+		names[i] = string(o)
+	}
+	return strings.Join(names, ", ")
+}
+
 type permissionRow struct {
 	Role     string `db:"role"`
 	Resource string `db:"resource"`
@@ -128,7 +137,7 @@ func (p *Panel) checkRoles() error {
 		for _, g := range role.Grant {
 			res, op, ok := strings.Cut(g, ":")
 			if !ok || (res != "*" && p.bySlug[res] == nil) || (op != "*" && !slices.Contains(matrixOps, Op(op))) {
-				return fmt.Errorf("admin: role %q grants %q; use resource:op with a resource slug or *, and view, create, update, delete, action or *", role.Name, g)
+				return fmt.Errorf("admin: role %q grants %q; use resource:op with a resource slug or *, and %s or *", role.Name, g, opNames())
 			}
 		}
 	}

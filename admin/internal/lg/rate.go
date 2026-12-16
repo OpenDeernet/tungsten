@@ -15,8 +15,24 @@ func PerMinute(max int) Limit { return rate.PerMinute(max) }
 func PerHour(max int) Limit   { return rate.PerHour(max) }
 func PerDay(max int) Limit    { return rate.PerDay(max) }
 
+// Take counts one attempt of key, or answers how many whole seconds it must
+// wait and counts nothing. Looking and counting are one step, so of many
+// requests sent together only as many pass as limit allows. A guess takes
+// its attempt before it is checked; a right one gives them back with Clear.
+func Take(ctx context.Context, key string, limit Limit) (wait int, err error) {
+	if _, err := rate.Attempt(ctx, key, limit); err != nil {
+		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {
+			return int(tooMany.RetryAfter.Seconds() + 0.999), nil
+		}
+		return 0, err
+	}
+	return 0, nil
+}
+
 // Wait is how many whole seconds key must wait under limit before another
-// attempt, or 0 when it may try now. It counts nothing.
+// attempt, or 0 when it may try now. It counts nothing: requests sent
+// together all get the same answer, so a limit that rests on it alone lets a
+// burst through. Guesses go through Take.
 func Wait(ctx context.Context, key string, limit Limit) (int, error) {
 	if _, err := rate.Check(ctx, key, limit); err != nil {
 		if tooMany, ok := errors.AsType[*rate.TooManyAttemptsError](err); ok {

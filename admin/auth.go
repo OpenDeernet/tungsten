@@ -25,37 +25,50 @@ type UserInfo struct {
 	Avatar string `json:"avatar,omitempty"`
 }
 
-// Failed sign-ins are counted three ways, and the first that is full makes
-// the next try wait: one email from one address (a person mistyping), one
-// address whatever the email (guesses spread over many accounts), and one
-// account whatever the address (guesses spread over many addresses). Anyone
-// may fill the last to keep the owner out, so a browser that signed in as
-// the account before skips it (device.go), and filling it is logged.
+// Sign-ins are counted three ways, and the first that is full makes the next
+// try wait: one email from one address (a person mistyping), one address
+// whatever the email (guesses spread over many accounts), and one account
+// whatever the address (guesses spread over many addresses). Anyone may fill
+// the last to keep the owner out, so a browser that signed in as the account
+// before skips it (device.go), and filling it is logged.
+//
+// A try is counted before its password is checked, or many sent together
+// would all be checked before the first was counted. The right password
+// clears the counts of its email. An address's count of wrong ones cannot be
+// cleared, as that would free every other guess from it, so it is added up
+// afterwards, and a ceiling on every try from the address, right ones
+// included, holds a burst.
 var (
 	loginLimit        = lg.PerMinute(5)
 	loginAddressLimit = lg.PerMinute(20)
+	loginAddressTries = lg.PerMinute(60)
 	loginAccountLimit = lg.PerHour(30)
 )
 
 type loginBucket struct {
 	key   string
 	limit lg.Limit
-	// cleared by the right password; an address keeps its count, as an
-	// office shares one.
+	// cleared by the right password.
 	cleared bool
 	// account is the count of one account from every address.
 	account bool
 }
 
-// loginBuckets are the counts a sign-in as email from r's address fills. A
+// loginAddressKey counts the wrong passwords from one address.
+func loginAddressKey(r *web.Request) string { return "admin-login-address:" + r.IP() }
+
+// loginBuckets are the counts a sign-in as email from r's address takes from. A
 // demo account's password is on the sign-in page, so guessing it means
 // nothing: it has no account count, which anyone could fill to keep every
 // visitor of a public demo out.
 func (p *Panel) loginBuckets(r *web.Request, email string) []loginBucket {
 	email = strings.ToLower(email)
 	buckets := []loginBucket{
+		// In this order: someone who keeps trying while told to wait takes
+		// nothing from the address, which others share, and an address told
+		// to wait takes nothing from the account.
 		{"admin-login:" + email + "|" + r.IP(), loginLimit, true, false},
-		{"admin-login-address:" + r.IP(), loginAddressLimit, false, false},
+		{"admin-login-tries:" + r.IP(), loginAddressTries, false, false},
 	}
 	if !slices.ContainsFunc(p.cfg.DemoAccounts, func(d DemoAccount) bool { return strings.EqualFold(d.Email, email) }) && !knownDevice(r, email) {
 		buckets = append(buckets, loginBucket{"admin-login-account:" + email, loginAccountLimit, true, true})
@@ -141,8 +154,6 @@ func (p *Panel) unauthenticated(r *web.Request) *web.Response {
 	return web.Redirect(p.prefix() + "/login?next=" + url.QueryEscape(r.URL.RequestURI()))
 }
 
-// loginPage serves the shell for /login; a signed-in user with access goes
-// straight to the panel.
 // guestPage serves the shell for the password pages, which a guest opens
 // from the sign-in page or an email; a signed-in user goes to the panel.
 func (p *Panel) guestPage(r *web.Request) *web.Response {
@@ -152,6 +163,8 @@ func (p *Panel) guestPage(r *web.Request) *web.Response {
 	return p.page(r, false)
 }
 
+// loginPage serves the shell for /login; a signed-in user with access goes
+// straight to the panel.
 func (p *Panel) loginPage(r *web.Request) *web.Response {
 	// Without a guard no one could sign in: say what to add, on the first
 	// visit, rather than fail at the first password.
@@ -194,8 +207,16 @@ func (p *Panel) login(r *web.Request) *web.Response {
 	}
 
 	buckets := p.loginBuckets(r, email)
+	wait, err := lg.Wait(r, loginAddressKey(r), loginAddressLimit)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if wait > 0 {
+		errs.add("email", "throttled", wait)
+		return invalid(errs)
+	}
 	for _, b := range buckets {
-		wait, err := lg.Wait(r, b.key, b.limit)
+		wait, err := lg.Take(r, b.key, b.limit)
 		if err != nil {
 			return web.Fail(err)
 		}
@@ -208,10 +229,10 @@ func (p *Panel) login(r *web.Request) *web.Response {
 	twoStep, err := p.signIn(r, email, password, remember)
 	if err != nil {
 		if _, failed := errors.AsType[*web.InputError](err); failed {
+			if hitErr := lg.Hit(r, loginAddressKey(r), loginAddressLimit); hitErr != nil {
+				return web.Fail(hitErr)
+			}
 			for _, b := range buckets {
-				if hitErr := lg.Hit(r, b.key, b.limit); hitErr != nil {
-					return web.Fail(hitErr)
-				}
 				if b.account {
 					if left, _ := lg.Left(r, b.key, b.limit); left == 0 {
 						slog.WarnContext(r, "admin: sign-in held for an hour after many wrong passwords; browsers that signed in as it before may still try", "email", email)

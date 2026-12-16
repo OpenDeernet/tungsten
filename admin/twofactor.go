@@ -282,18 +282,19 @@ func (p *Panel) loginTwoFactor(r *web.Request) *web.Response {
 	}
 
 	key, dayKey := "admin-2fa:"+pending.ID, "admin-2fa-day:"+pending.ID
-	for _, limit := range []struct {
-		key   string
-		limit lg.Limit
-	}{{key, codeLimit}, {dayKey, codeDayLimit}} {
-		wait, err := lg.Wait(r, limit.key, limit.limit)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if wait > 0 {
-			errs.add(field, "throttled", wait)
-			return invalid(errs)
-		}
+	// The minute's count is taken before the code is checked, so a burst
+	// gets no more. The day's counts wrong codes only, as a right one must
+	// not clear it; behind the minute's, a burst can pass it by five at most.
+	wait, err := lg.Wait(r, dayKey, codeDayLimit)
+	if err == nil && wait == 0 {
+		wait, err = lg.Take(r, key, codeLimit)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	if wait > 0 {
+		errs.add(field, "throttled", wait)
+		return invalid(errs)
 	}
 
 	passed, err := p.spendCode(r, pending.ID, code, recovery)
@@ -301,9 +302,6 @@ func (p *Panel) loginTwoFactor(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !passed {
-		if err := lg.Hit(r, key, codeLimit); err != nil {
-			return web.Fail(err)
-		}
 		if err := lg.Hit(r, dayKey, codeDayLimit); err != nil {
 			return web.Fail(err)
 		}
@@ -491,7 +489,7 @@ func (p *Panel) confirmTwoFactor(r *web.Request) *web.Response {
 	// be able to try codes without end.
 	errs := fieldErrors{}
 	key := "admin-2fa-confirm:" + auth.ID(r)
-	wait, err := lg.Wait(r, key, codeLimit)
+	wait, err := lg.Take(r, key, codeLimit)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -502,11 +500,11 @@ func (p *Panel) confirmTwoFactor(r *web.Request) *web.Response {
 	code, _ := body["code"].(string)
 	step := checkCode(secret, code, date.Now(r), 0)
 	if step == 0 {
-		if err := lg.Hit(r, key, codeLimit); err != nil {
-			return web.Fail(err)
-		}
 		errs.add("code", "two_factor", nil)
 		return invalid(errs)
+	}
+	if err := lg.Clear(r, key); err != nil {
+		return web.Fail(err)
 	}
 	plain, hashed, err := newRecoveryCodes(r, auth.ID(r))
 	if err != nil {

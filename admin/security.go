@@ -112,17 +112,16 @@ var passwordLimit = lg.PerMinute(5)
 // It answers the rule to report on the password field, or "".
 func checkPassword(r *web.Request, password string) (rule string, retryAfter int, err error) {
 	key := "admin-password:" + auth.ID(r)
-	if wait, err := lg.Wait(r, key, passwordLimit); err != nil || wait > 0 {
-		if wait > 0 {
-			return "throttled", wait, nil
-		}
-		return "", 0, err
-	}
 	if password == "" {
 		return "required", 0, nil
 	}
+	if wait, err := lg.Take(r, key, passwordLimit); err != nil {
+		return "", 0, err
+	} else if wait > 0 {
+		return "throttled", wait, nil
+	}
 	if !lg.CheckPassword(r, password) {
-		return "current_password", 0, lg.Hit(r, key, passwordLimit)
+		return "current_password", 0, nil
 	}
 	return "", 0, lg.Clear(r, key)
 }
