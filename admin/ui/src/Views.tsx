@@ -39,7 +39,7 @@ export function SavedViewTabs({ path, slug, url, navigate, notify }: {
     const current = viewQuery(url.searchParams);
     const listURL = `${path}/r/${slug}`;
     const active = views.data?.data.find((v) => sameQuery(v.query, current));
-    // A tab alone is already a tab; a view needs a filter, search or sort...
+    // A tab alone is already a tab; a view needs a filter, search or sort.
     const savable = [...new URLSearchParams(current).keys()].some((k) => k !== 'tab');
 
     return (

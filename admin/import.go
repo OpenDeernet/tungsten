@@ -127,7 +127,7 @@ func (p *Panel) importCSV(r *web.Request) *web.Response {
 	var made []created
 
 	// Rows are checked and created one by one inside the transaction, so a
-	// Unique rule sees the rows above it in the same file...
+	// Unique rule sees the rows above it in the same file.
 	err = db.Transaction(r, func(ctx context.Context) error {
 		tr := r.WithContext(ctx)
 		for i, row := range rows {

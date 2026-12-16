@@ -334,7 +334,7 @@ function BelongsToMany({ field, id, value, onChange, onBlur, invalid, describedB
         return () => document.removeEventListener('mousedown', close);
     }, [open, onBlur]);
 
-    // Ids that arrived without a label (e.g. a prefilled value) are looked up once...
+    // Ids that arrived without a label (e.g. a prefilled value) are looked up once.
     const unknown = picked.filter((p) => names[p] === undefined);
     const lookup = useQuery({
         queryKey: ['options', slug, field.name, 'ids', unknown.join(',')],

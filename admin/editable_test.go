@@ -40,7 +40,7 @@ func TestEditableCellSavesThroughTheForm(t *testing.T) {
 	client.PatchJSON("/admin/api/r/products/1", map[string]any{"price": 425}).AssertOK()
 	client.AssertDatabaseHas("products", db.Values{"id": 1, "name": "Tea", "price": 425, "opens": "08:00"})
 
-	// ...with the form's rules.
+	// With the form's rules.
 	client.PatchJSON("/admin/api/r/products/1", map[string]any{"name": ""}).AssertUnprocessable().AssertJSONPath("errors.name.0.rule", "required")
 	client.PatchJSON("/admin/api/r/products/1", map[string]any{"price": -100}).AssertUnprocessable().AssertJSONPath("errors.price.0.rule", "min")
 	client.AssertDatabaseHas("products", db.Values{"id": 1, "name": "Tea", "price": 425})

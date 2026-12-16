@@ -49,7 +49,7 @@ export function RecordView({ path, resources, resource, id, url, navigate, notif
     const rowActions = resource.actions.filter((a) => !a.trash && (a.row || a.name === 'delete') && (a.name !== 'delete' || resource.can.delete));
     const editURL = `${listURL}/${id}/edit`;
     // The header shows the first image and the title; the body the rest.
-    // A value whose form field can be edited on its own gets a pencil...
+    // A value whose form field can be edited on its own gets a pencil.
     // (a plain function, not a component, so an open editor survives the page redrawing)
     const inline = (c: ColumnSpec, node: React.ReactNode) => {
         const f = inlineField(resource, c.name);

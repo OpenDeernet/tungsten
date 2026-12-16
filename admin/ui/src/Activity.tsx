@@ -69,7 +69,7 @@ const show = (v: unknown, f?: FieldSpec): string => {
 // the record page already shows its values.
 function Changes({ entry, resource }: { entry: ActivityEntry; resource?: ResourceSchema }) {
     if (!entry.changes) return null;
-    // A custom action that asked for input logs the values it was given...
+    // A custom action that asked for input logs the values it was given.
     const custom = resource?.actions.find((a) => a.name === entry.action);
     if (custom?.form?.length) {
         return (

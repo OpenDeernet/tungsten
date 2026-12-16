@@ -567,8 +567,7 @@ func (p *Panel) showDashboard(r *web.Request) *web.Response {
 	if resp != nil {
 		return resp
 	}
-	var widgets []DashboardWidget
-	_ = json.Unmarshal([]byte(row.Widgets), &widgets)
+	widgets := readStored[[]DashboardWidget](r, row.Widgets, "dashboard", row.ID)
 	if widgets == nil {
 		widgets = []DashboardWidget{}
 	}
@@ -626,8 +625,7 @@ func (p *Panel) dashboardData(r *web.Request) *web.Response {
 	if resp != nil {
 		return resp
 	}
-	var widgets []DashboardWidget
-	_ = json.Unmarshal([]byte(row.Widgets), &widgets)
+	widgets := readStored[[]DashboardWidget](r, row.Widgets, "dashboard", row.ID)
 	type out struct {
 		ID       string `json:"id"`
 		Data     any    `json:"data,omitempty"`

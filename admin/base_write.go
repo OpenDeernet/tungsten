@@ -311,7 +311,7 @@ func (b Base[T]) options(r *web.Request, self Resource, display, search string, 
 		return nil, fmt.Errorf("display column %q is not a column of %s", display, b.modelType().Name())
 	}
 	// A resource the user may not view lends no rows to pickers or labels;
-	// tables then show its ids as "#3"...
+	// tables then show its ids as "#3".
 	if b.permits(r, self, OpView) != nil {
 		return []field.Option{}, nil
 	}

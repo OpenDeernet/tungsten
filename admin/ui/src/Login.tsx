@@ -32,7 +32,7 @@ export function LoginPage({ path, brand }: { path: string; brand: string }) {
     const [twoStep, setTwoStep] = useState(new URLSearchParams(window.location.search).has('two_factor'));
     const submit = useMutation({
         mutationFn: () => login(path, { email, password, remember, next }),
-        // A full load, so the panel starts with the new session's CSRF token...
+        // A full load, so the panel starts with the new session's CSRF token.
         onSuccess: (res) => (res.two_factor ? setTwoStep(true) : window.location.assign(res.redirect!)),
     });
 

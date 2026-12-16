@@ -119,7 +119,7 @@ func (p *Panel) repeaterInput(r *web.Request, res Resource, f field.Field, raw a
 	out := make([]map[string]any, 0, len(items))
 	for i, item := range items {
 		// Each item is a create of its own: defaults fill what it leaves out,
-		// and its VisibleWhen rules look at its own values...
+		// and its VisibleWhen rules look at its own values.
 		values, itemErrs, err := p.formInput(r, res, f.Children(), item, "")
 		if err != nil {
 			return nil, err
@@ -128,7 +128,7 @@ func (p *Panel) repeaterInput(r *web.Request, res Resource, f field.Field, raw a
 			errs[fmt.Sprintf("%s.%d.%s", spec.Name, i, name)] = list
 			failed = true
 		}
-		// An empty value is left out rather than stored as null...
+		// An empty value is left out rather than stored as null.
 		for k, v := range values {
 			if v == nil {
 				delete(values, k)

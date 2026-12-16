@@ -74,7 +74,7 @@ export function App({ path, brand }: { path: string; brand: string }) {
     const ownPage = activityPage || profilePage || settingsPage || customPage || rolesPage || securityPage || appearancePage || dashboardsPage;
     const home = route.slug === '' && !ownPage;
     const current = resources.find((r) => r.slug === route.slug);
-    // /r/{slug}/new and /r/{slug}/{id}/edit are forms; /r/{slug}/{id} is the detail page...
+    // /r/{slug}/new and /r/{slug}/{id}/edit are forms; /r/{slug}/{id} is the detail page.
     const formPage = route.record === 'new' || route.action === 'edit';
     const editable = !!current && current.form.length > 0 && (route.record === 'new' ? current.can.create : current.can.update);
 

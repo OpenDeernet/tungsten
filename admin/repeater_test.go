@@ -52,7 +52,7 @@ func TestRepeaterStoresCheckedItems(t *testing.T) {
 		map[string]any{"city": "İzmir", "staff": "7", "extra": "dropped"},
 	}}).AssertCreated()
 	// Each item is normalised like a form: trimmed text, numbers, booleans,
-	// defaults filled, unknown keys dropped...
+	// defaults filled, unknown keys dropped.
 	client.AssertDatabaseHas("companies", db.Values{"id": 1, "notes": `[{"city":"Bursa","open":true,"phone":"1234","staff":1},{"city":"İzmir","open":false,"staff":7}]`})
 
 	// No items is an empty column.

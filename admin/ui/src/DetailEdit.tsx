@@ -94,7 +94,7 @@ export function InlineEdit({ path, resource, id, field, children }: {
         <form
             onSubmit={(e) => { e.preventDefault(); void save(); }}
             onKeyDown={(e) => {
-                // Escape closes an open picker first; only then the editor...
+                // Escape closes an open picker first; only then the editor.
                 if (e.key !== 'Escape' || (e.target as HTMLElement).getAttribute('aria-expanded') === 'true' || e.defaultPrevented) return;
                 e.stopPropagation();
                 close();

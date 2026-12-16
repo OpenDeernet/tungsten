@@ -111,7 +111,7 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
 
     const [conflict, setConflict] = useState<{ by?: string; at?: string; values: Values }>();
     const save = useMutation({
-        // An edit sends the version it loaded, unless the user chose to overwrite...
+        // An edit sends the version it loaded, unless the user chose to overwrite.
         mutationFn: ({ values, force }: { values: Values; force?: boolean }) =>
             id ? updateRecord(path, resource.slug, id, version && !force ? { ...values, _version: version } : values) : createRecord(path, resource.slug, values),
         onSuccess: async (saved) => {
@@ -122,7 +122,7 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
             await queries.invalidateQueries({ queryKey: ['view', resource.slug] });
             await queries.invalidateQueries({ queryKey: ['activity'] });
             notify(id ? t.saved : t.created);
-            // A new record opens on its own page unless the form was opened from elsewhere...
+            // A new record opens on its own page unless the form was opened from elsewhere.
             if (embedded) return embedded.onDone();
             navigate(id || returnTo !== listURL ? returnTo : `${listURL}/${saved.id}`);
         },
@@ -142,7 +142,7 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
                 const tops = names.map((n) => n.split('.')[0]);
                 const first = resource.form.find((f) => tops.includes(f.name));
                 if (first && layout.kind !== 'none' && groupOf(first.name) >= 0) setActive(groupOf(first.name));
-                // After the tab or step with the error has rendered and shown...
+                // After the tab or step with the error has rendered and shown.
                 setTimeout(() => requestAnimationFrame(() => {
                     const el = first && (document.getElementById(`field-${firstError(names, resource.form)}`) ?? document.getElementById(`field-${first.name}`));
                     if (el) {
@@ -168,7 +168,7 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
 
     const failed = save.error && !(save.error instanceof ApiError && (save.error.status === 422 || save.error.status === 409)) ? save.error : remove.error;
 
-    // Unsaved changes: ask before leaving the form, in the panel and the tab...
+    // Unsaved changes: ask before leaving the form, in the panel and the tab.
     const dirty = formState.isDirty && !save.isSuccess && !remove.isSuccess;
     useEffect(() => {
         if (!dirty) return;
@@ -185,7 +185,7 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
         e.preventDefault();
         navigate(to);
     };
-    // In a dialog, Cancel closes it, asking first if there are changes...
+    // In a dialog, Cancel closes it, asking first if there are changes.
     const back = embedded
         ? (e: React.MouseEvent) => {
               e.preventDefault();
@@ -400,7 +400,7 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
                     onReload={async () => {
                         setLeaveGuard(null);
                         setConflict(undefined);
-                        // A new version remounts the form with the stored values...
+                        // A new version remounts the form with the stored values.
                         await queries.invalidateQueries({ queryKey: ['record', resource.slug, id] });
                     }}
                     onOverwrite={() => {

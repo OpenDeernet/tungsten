@@ -428,7 +428,7 @@ func classify(f Field) kindOf {
 		}
 	}
 	// Unknown types (JSON, embedded structs, …) are left for the developer, with
-	// a comment in their place...
+	// a comment in their place.
 	return kindOf{unknown: true}
 }
 

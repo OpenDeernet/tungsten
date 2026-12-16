@@ -67,7 +67,7 @@ func (p *Panel) formInput(ctx *web.Request, res Resource, fields []field.Field, 
 		}
 		raw, sent := body[spec.Name]
 
-		// A create that leaves a field out gets its default...
+		// A create that leaves a field out gets its default.
 		if currentKey == "" && !sent && spec.Default != nil {
 			raw, sent = spec.Default, true
 		}
@@ -149,11 +149,11 @@ func (p *Panel) formInput(ctx *web.Request, res Resource, fields []field.Field, 
 			continue
 		}
 
-		// On edit, a password left empty keeps the stored one...
+		// On edit, a password left empty keeps the stored one.
 		if spec.Type == "password" && currentKey != "" && isBlank(raw) {
 			continue
 		}
-		// On edit, a field the request leaves out keeps its value...
+		// On edit, a field the request leaves out keeps its value.
 		if !sent && currentKey != "" {
 			continue
 		}
@@ -241,7 +241,7 @@ func (p *Panel) visibility(ctx *web.Request, res Resource, fields []field.Field,
 	}
 	// The request's value of a controlling field counts only if this write
 	// takes it: a read-only, other-form or (by VisibleTo) hidden field would
-	// otherwise switch on a field the stored record does not allow...
+	// otherwise switch on a field the stored record does not allow.
 	takes := func(name string) bool {
 		s, ok := byName[name]
 		otherForm := (s.Only == "create" && currentKey != "") || (s.Only == "edit" && currentKey == "")
@@ -317,7 +317,7 @@ func normalize(spec field.Spec, raw any) (any, string) {
 		switch v := raw.(type) {
 		case float64:
 			return v, ""
-		// A Default written in Go, such as Default(1), is an int...
+		// A Default written in Go, such as Default(1), is an int.
 		case int:
 			return float64(v), ""
 		case int64:

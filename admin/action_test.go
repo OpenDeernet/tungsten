@@ -18,7 +18,7 @@ func TestSchemaHasActions(t *testing.T) {
 		AssertJSONPath("resources.0.actions.1.row", true).
 		AssertJSONPath("resources.0.actions.1.confirm", "default").
 		AssertJSONPath("resources.0.actions.2.bulk", false).
-		// Categories is read-only, so it gets no bulk delete...
+		// Categories is read-only, so it gets no bulk delete.
 		AssertJSONCount("resources.1.actions", 0)
 }
 
@@ -26,7 +26,7 @@ func TestBulkPublish(t *testing.T) {
 	client := newApp(t, allow)
 	ids := seed(t, client, 6) // the 1st, 3rd and 5th are published, the others drafts
 
-	// An ID may come as a number or as a string...
+	// An ID may come as a number or as a string.
 	client.PostJSON("/admin/api/r/companies/actions/publish", map[string]any{"ids": []any{ids[1], strconv.FormatInt(ids[3], 10)}}).AssertOK().
 		AssertJSONPath("message", "2 published").
 		AssertJSONPath("count", 2)
@@ -45,7 +45,7 @@ func TestBulkDelete(t *testing.T) {
 	client.AssertDatabaseCount("companies", 1)
 	client.AssertDatabaseHas("companies", db.Values{"id": ids[1]})
 
-	// Deleting a record that is already gone is a 404, not a silent success...
+	// Deleting a record that is already gone is a 404, not a silent success.
 	client.PostJSON("/admin/api/r/companies/actions/delete", map[string]any{"ids": []any{ids[0]}}).AssertNotFound()
 }
 

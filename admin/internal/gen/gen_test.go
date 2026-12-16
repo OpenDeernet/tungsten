@@ -75,7 +75,7 @@ func TestResource(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := string(src)
-	// gofmt aligns struct literals, so compare with runs of spaces collapsed...
+	// gofmt aligns struct literals, so compare with runs of spaces collapsed.
 	flat := strings.Join(strings.Fields(out), " ")
 
 	for _, want := range []string{

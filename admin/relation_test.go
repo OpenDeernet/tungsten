@@ -27,7 +27,7 @@ func TestViewRecord(t *testing.T) {
 		AssertJSONPath("columns.0.name", "name").
 		AssertDontSee("api_token")
 
-	// Read-only resources have a detail page too...
+	// Read-only resources have a detail page too.
 	client.GetJSON("/admin/api/view/categories/"+strconv.FormatInt(cafe, 10)).AssertOK().AssertJSONPath("data.name", "Cafe")
 
 	client.GetJSON("/admin/api/view/companies/999").AssertNotFound()
@@ -44,7 +44,7 @@ func TestRelationList(t *testing.T) {
 	client.GetJSON("/admin/api/r/companies?parent=categories&parent_id="+strconv.FormatInt(garage, 10)+"&filter%5Bpublished%5D=1").AssertOK().
 		AssertJSONPath("total", 1)
 
-	// Only declared relations, and only parents that exist...
+	// Only declared relations, and only parents that exist.
 	client.GetJSON("/admin/api/r/companies?parent=companies&parent_id=1").AssertNotFound()
 	client.GetJSON("/admin/api/r/categories?parent=companies&parent_id=1").AssertNotFound()
 	client.GetJSON("/admin/api/r/companies?parent=categories&parent_id=999").AssertNotFound()

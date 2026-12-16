@@ -47,7 +47,7 @@ export function Cell(props: CellProps) {
 }
 
 function BuiltinCell({ column, value, label, names, full, sub }: CellProps) {
-    // A gallery column holds a JSON list of paths: the first, then a count...
+    // A gallery column holds a JSON list of paths: the first, then a count.
     if (column.type === 'image' && typeof value === 'string' && value.startsWith('[')) {
         const files = filesOf(value).filter((p) => names?.[p]);
         if (full && files.length > 0) {
@@ -64,7 +64,7 @@ function BuiltinCell({ column, value, label, names, full, sub }: CellProps) {
         label = undefined;
     }
     // A missing image keeps its square, so the names beside it stay aligned,
-    // and shows an icon: an empty box looks like a picture that failed to load...
+    // and shows an icon: an empty box looks like a picture that failed to load.
     if (column.type === 'image' && (!value || !label)) {
         if (full) return <span className="text-ink-faint">—</span>;
         return (
@@ -110,7 +110,7 @@ function BuiltinCell({ column, value, label, names, full, sub }: CellProps) {
     }
 
     if (column.type === 'rich_text') {
-        // The server cleans rich text before it reaches the page...
+        // The server cleans rich text before it reaches the page.
         if (full) return <div className="prose-admin" dangerouslySetInnerHTML={{ __html: String(value) }} />;
         const text = plainText(String(value));
         return <span className="block max-w-80 truncate text-ink-muted">{text}</span>;
@@ -180,7 +180,7 @@ function BuiltinCell({ column, value, label, names, full, sub }: CellProps) {
             return <span className="tabular-nums">{typeof value === 'number' ? numberFormat.format(value) : String(value)}</span>;
         case 'boolean':
         case 'toggle':
-            // The detail page spells it out; a table column of ticks reads at a glance...
+            // The detail page spells it out; a table column of ticks reads at a glance.
             if (full) {
                 return value ? (
                     <span className="inline-flex items-center gap-1.5"><Check className="size-4 text-positive" aria-hidden />{t.yes}</span>
@@ -239,7 +239,7 @@ function Badge({ value, map, tones: named }: { value: unknown; map?: Record<stri
     );
 }
 
-// toneFor gives other values a stable colour, so the same value always looks the same...
+// toneFor gives other values a stable colour, so the same value always looks the same.
 function toneFor(key: string): 'accent' | 'warning' | 'neutral' {
     let h = 0;
     for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) | 0;

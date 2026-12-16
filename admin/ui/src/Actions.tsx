@@ -47,7 +47,7 @@ export function useActionRunner(
         },
         onError: (err, p) => {
             setPending(undefined);
-            // A form's field errors stay in its dialog...
+            // A form's field errors stay in its dialog.
             if (p.values && err instanceof ApiError && err.status === 422) return;
             setAsking(undefined);
             notify(err.message);
@@ -141,7 +141,7 @@ export function RowMenu({ actions, editHref, onEdit, onRun }: { actions: ActionS
     const rowActions = actions.filter((a) => a.row || a.name === 'delete');
 
     // The table scrolls, so the menu is placed against the viewport to never
-    // be clipped; near the bottom it opens upwards...
+    // be clipped; near the bottom it opens upwards.
     const toggleOpen = (button: HTMLElement) => {
         if (open) return setOpen(false);
         const r = button.getBoundingClientRect();

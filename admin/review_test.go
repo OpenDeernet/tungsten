@@ -55,14 +55,14 @@ func TestSettingsPartialSaveAndVisibleTo(t *testing.T) {
 
 	client.PatchJSON("/admin/api/settings?boss=1", map[string]any{"site_name": "A", "maintenance": true, "api_note": "x"}).AssertOK()
 
-	// A save that sends one setting leaves the others as they were...
+	// A save that sends one setting leaves the others as they were.
 	client.PatchJSON("/admin/api/settings", map[string]any{"site_name": "B"}).AssertOK()
 	client.GetJSON("/admin/api/settings?boss=1").
 		AssertJSONPath("data.site_name", "B").
 		AssertJSONPath("data.maintenance", true).
 		AssertJSONPath("data.api_note", "x")
 
-	// …and a hidden setting is neither shown nor written.
+	// And a hidden setting is neither shown nor written.
 	client.GetJSON("/admin/api/settings").AssertJSONMissingPath("data.api_note").AssertJSONMissingPath("form.2")
 	client.PatchJSON("/admin/api/settings", map[string]any{"api_note": "changed"}).AssertOK()
 	client.GetJSON("/admin/api/settings?boss=1").AssertJSONPath("data.api_note", "x")

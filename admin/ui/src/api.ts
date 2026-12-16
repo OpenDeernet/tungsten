@@ -339,7 +339,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
             message = (data.message as string) ?? message;
             errors = data.errors ?? {};
         } catch {
-            // not JSON...
+            // not JSON.
         }
         // Laravel for Go answers a stale CSRF token with 403 and this header
         // (419 before v0.3): the session expired, not a missing right.

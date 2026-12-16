@@ -103,7 +103,7 @@ func TestABurstOfTwoFactorCodesIsLimited(t *testing.T) {
 	client.Travel(2 * time.Minute)
 	client.PostJSON("/admin/api/two-factor/confirm", map[string]any{"code": admin.TOTPCode(setup.Secret, time.Now().Add(2*time.Minute))}).AssertOK()
 
-	// …and signing in with it, from sessions that each gave the password.
+	// And signing in with it, from sessions that each gave the password.
 	var browsers []*laraveltest.Client
 	for range 40 {
 		b := client.NewBrowser()

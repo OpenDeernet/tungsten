@@ -7,7 +7,7 @@ const logoDark = root?.dataset.logoDark;
 
 export function BrandMark({ brand, size = 'size-7' }: { brand: string; size?: string }) {
     if (logo) {
-        // The name sits beside the mark, so the image itself is decorative...
+        // The name sits beside the mark, so the image itself is decorative.
         return (
             <span className={`grid ${size} shrink-0 place-items-center`}>
                 <img src={logo} alt="" className={`max-h-full max-w-full object-contain ${logoDark ? 'brand-logo-light' : ''}`} />

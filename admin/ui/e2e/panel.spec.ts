@@ -66,7 +66,7 @@ test('keeps what is typed while the list search runs', async ({ page }) => {
     await page.goto('r/companies');
     const box = page.getByPlaceholder('Search…');
 
-    // A pause after the space lets the first word's search run...
+    // A pause after the space lets the first word's search run.
     await box.pressSequentially('French ');
     await expect(page).toHaveURL(/search=French$/);
     await expect(box).toHaveValue('French ');
@@ -74,7 +74,7 @@ test('keeps what is typed while the list search runs', async ({ page }) => {
     await expect(page).toHaveURL(/search=French\+press$/);
     await expect(box).toHaveValue('French press');
 
-    // ...and a letter about as often as a search starts loses none.
+    // And a letter about as often as a search starts loses none.
     await box.fill('');
     await box.pressSequentially('espresso', { delay: 250 });
     await expect(page).toHaveURL(/search=espresso$/);

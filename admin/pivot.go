@@ -242,7 +242,7 @@ func (p *Panel) deleting(r *web.Request, res Resource, key string, forGood bool,
 	}
 	return db.Transaction(r, func(ctx context.Context) error {
 		// Links go first, for pivot tables whose foreign keys do not
-		// cascade; a refused delete rolls them back...
+		// cascade; a refused delete rolls them back.
 		tr := r.WithContext(ctx)
 		if err := detach(tr, res, key); err != nil {
 			return err
@@ -333,7 +333,7 @@ func (p *Panel) manyColumnLabels(r *web.Request, res Resource, c column.Spec, ro
 	for _, o := range opts {
 		labels[fmt.Sprint(o.Value)] = o.Label
 	}
-	// Drop ids the user may not see, so the browser shows no bare numbers...
+	// Drop ids the user may not see, so the browser shows no bare numbers.
 	for _, row := range rows {
 		linked := row[c.Name].([]string)
 		row[c.Name] = slices.DeleteFunc(linked, func(id string) bool { _, ok := labels[id]; return !ok })

@@ -8,6 +8,7 @@ import (
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
+	"go.laravel.com/db"
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/model"
 	"go.laravel.com/web"
@@ -164,4 +165,19 @@ func TestDashboards(t *testing.T) {
 		client.ActingAs(&owner).PatchJSON("/admin/api/dashboards/1", map[string]any{"widgets": []any{w}}).AssertUnprocessable()
 	}
 	client.ActingAs(&owner).DeleteJSON("/admin/api/dashboards/1").AssertNoContent()
+}
+
+// Widgets that do not parse leave a dashboard empty rather than unopenable,
+// so its owner can fill it again.
+func TestADashboardWhoseWidgetsDoNotParseStillOpens(t *testing.T) {
+	client, owner, _ := newDashboardApp(t)
+	ada := client.ActingAs(&owner)
+	ada.PostJSON("/admin/api/dashboards", map[string]any{"name": "Sales", "widgets": []any{
+		map[string]any{"id": "all", "type": "stat", "resource": "products", "metric": "count"},
+	}}).AssertCreated()
+	if _, err := db.Table("admin_dashboards").WhereEq("id", 1).Update(client.Context(), db.Values{"widgets": `[{"id":"all"`}); err != nil {
+		t.Fatal(err)
+	}
+	ada.GetJSON("/admin/api/dashboards/1").AssertOK().AssertJSONPath("name", "Sales").AssertJSONCount("widgets", 0)
+	ada.GetJSON("/admin/api/dashboards/1/data").AssertOK().AssertJSONCount("data", 0)
 }

@@ -157,3 +157,17 @@ func TestShrinkReadsEveryColourModel(t *testing.T) {
 		}
 	}
 }
+
+// A see-through pixel would be black in a JPEG; on white it looks as it
+// does on the page.
+func TestFlattenLaysAPictureOnWhite(t *testing.T) {
+	src := image.NewRGBA(image.Rect(0, 0, 3, 1))
+	src.Set(0, 0, color.NRGBA{10, 20, 30, 255})
+	src.Set(1, 0, color.NRGBA{255, 0, 0, 128})
+	out := flatten(src)
+	for x, want := range []color.RGBA{{10, 20, 30, 255}, {255, 127, 127, 255}, {255, 255, 255, 255}} {
+		if got := out.RGBAAt(x, 0); got != want {
+			t.Errorf("pixel %d = %v, want %v", x, got, want)
+		}
+	}
+}

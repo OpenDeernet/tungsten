@@ -61,7 +61,7 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
         setDraft(search);
     }, [search]);
 
-    // Debounce typing into the search box...
+    // Debounce typing into the search box.
     useEffect(() => {
         const term = draft.trim();
         if (term === search) return;
@@ -99,7 +99,7 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
         queryFn: () => fetchCounts(path, resource.slug),
         enabled: (!!resource.soft_deletes || tabs.length > 0) && !parent,
     });
-    // A saved view that matches the URL is the active tab, not the tab under it...
+    // A saved view that matches the URL is the active tab, not the tab under it.
     const saved = useQuery({ queryKey: ['views', resource.slug], queryFn: () => fetchViews(path, resource.slug), enabled: !!savedViews && !parent });
     const viewOn = !!saved.data?.data.some((v) => sameQuery(v.query, viewQuery(url.searchParams)));
     // The tab bar: All, each Tab, then the trash; each with its count.
@@ -114,14 +114,14 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
         e.stopPropagation();
         navigate(to);
     };
-    // A click anywhere on a row opens it, unless the user is selecting text...
+    // A click anywhere on a row opens it, unless the user is selecting text.
     const openRow = (id: Row['id']) => () => {
         if (trashed || window.getSelection()?.toString()) return;
         navigate(`${listURL}/${id}`);
     };
 
     // On a parent's page, New and Edit open the form over the page (a
-    // relation manager); a modified click still opens the full page...
+    // relation manager); a modified click still opens the full page.
     const [related, setRelated] = useState<{ id?: string } | null>(null);
     const inDialog = (target: { id?: string }, href: string) => (e: React.MouseEvent) => {
         if (!parent) return go(href)(e);
@@ -133,14 +133,14 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
 
     const data = list.data;
     // From a parent's detail page, "New" starts with the parent picked and
-    // returns there after saving...
+    // returns there after saving.
     const newURL = parent
         ? `${listURL}/new?${encodeURIComponent(parent.foreignKey)}=${encodeURIComponent(parent.id)}&back=${encodeURIComponent(window.location.pathname)}`
         : `${listURL}/new`;
-    // The row link sits on the first column that names the record, not on a thumbnail...
+    // The row link sits on the first column that names the record, not on a thumbnail.
     const linkColumn = Math.max(0, columns.findIndex((c) => c.type !== 'image'));
 
-    // Selection covers rows on the current page and clears when the list changes...
+    // Selection covers rows on the current page and clears when the list changes.
     const [selected, setSelected] = useState<Set<Row['id']>>(new Set());
     useEffect(() => setSelected(new Set()), [resource.slug, page, sort, search, filterKey, trashed, tab]);
     const pageIds = data?.data.map((r) => r.id) ?? [];

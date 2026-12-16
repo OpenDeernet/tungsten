@@ -23,7 +23,7 @@ const root = document.getElementById('admin')!;
 const path = root.dataset.path ?? '/admin';
 
 // A 401 means the session ended (signed out elsewhere, expired): go to the
-// login page and come back to this page afterwards...
+// login page and come back to this page afterwards.
 const toLogin = (error: Error) => {
     if (error instanceof ApiError && error.status === 401 && !window.location.pathname.endsWith('/login')) {
         const here = window.location.pathname + window.location.search;

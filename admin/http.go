@@ -33,7 +33,7 @@ const (
 func (p *Panel) routes(route *routing.Router, _ *config.Config) {
 	base := p.prefix()
 
-	// Sign-in is open to guests; everything else passes the guard...
+	// Sign-in is open to guests; everything else passes the guard.
 	route.Get(base+"/_assets/{file...}", p.serveAsset).Name("admin.assets")
 	route.Get(base+"/login", p.secure(p.loginPage)).Name("admin.login")
 	route.Post(base+"/api/login", p.secure(p.login)).Name("admin.login.store")
@@ -404,7 +404,7 @@ func (p *Panel) show(r *web.Request) *web.Response {
 		}
 	}
 
-	// A BelongsToMany value is its linked ids; choices labels them...
+	// A BelongsToMany value is its linked ids; choices labels them.
 	choices := map[string][]field.Option{}
 	for _, f := range fields {
 		spec := f.Spec()
@@ -561,7 +561,7 @@ func (p *Panel) updateRecord(r *web.Request) *web.Response {
 	}
 
 	// The version is checked again with the row locked: an edit saved since
-	// the check above is not overwritten...
+	// the check above is not overwritten.
 	picked, err := p.saveForm(r, res, fields, values, seen != "", func(tr *web.Request) (string, error) {
 		if seen != "" {
 			current, err := res.lockedVersion(tr, res, key)

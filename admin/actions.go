@@ -101,7 +101,7 @@ func (p *Panel) runAction(r *web.Request) *web.Response {
 
 	if builtin := builtinAction(res, found.Spec().Name); builtin != nil && found.Handler() == nil {
 		// All of them or none: one refused record (Can, or out of scope)
-		// rolls the others back, so a failed request changed nothing...
+		// rolls the others back, so a failed request changed nothing.
 		name := found.Spec().Name
 		titles := make([]string, len(keys))
 		err := db.Transaction(r, func(ctx context.Context) error {
@@ -132,14 +132,14 @@ func (p *Panel) runAction(r *web.Request) *web.Response {
 	fields := visibleFields(r, found.Fields())
 	withForm := len(found.Fields()) > 0
 
-	// Every record must be in the resource's scope and allowed by Can...
+	// Every record must be in the resource's scope and allowed by Can.
 	for _, k := range keys {
 		if err := res.authorize(r, res, OpAction, k); err != nil {
 			return failRecord(err)
 		}
 	}
 
-	// …and the action's input must pass its rules, like a form's.
+	// And the action's input must pass its rules, like a form's.
 	values := action.Values{}
 	if withForm {
 		input, _ := body["values"].(map[string]any)

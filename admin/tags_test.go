@@ -95,7 +95,7 @@ func TestSharedTags(t *testing.T) {
 	client.GetJSON("/admin/api/r/gifts?filter[topics]=GIFT%20IDEA").AssertOK().AssertJSONPath("total", 2)
 	client.GetJSON("/admin/api/r/gifts?filter[topics]=summer").AssertOK().AssertJSONPath("total", 1).AssertJSONPath("data.0.name", "Pen")
 	client.GetJSON("/admin/api/r/gifts?filter[topics]=nothing").AssertOK().AssertJSONPath("total", 0)
-	// ...also when the resource's scope joins a table with an id of its own.
+	// Also when the resource's scope joins a table with an id of its own.
 	summer, err := db.Table("admin_tags").WhereEq("slug", "summer").Value[int64](client.Context(), "id")
 	if err != nil {
 		t.Fatal(err)

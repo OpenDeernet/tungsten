@@ -54,7 +54,7 @@ func (p *Panel) export(r *web.Request) *web.Response {
 		return failRecord(errors.Join(errors.New("admin: export"), err))
 	}
 
-	// A Repeater column is written with its form's sub-field order...
+	// A Repeater column is written with its form's sub-field order.
 	subs := map[string][]field.Field{}
 	for _, f := range formOf(res) {
 		if f.Spec().Type == repeaterType {
@@ -267,7 +267,7 @@ func exportRow(table []column.Spec, row map[string]any, labels map[string]map[st
 // user typed like "=HYPERLINK(...)" is kept as text.
 func csvSafe(s string) string {
 	// A number such as -5 or +3.2 stays a number; anything else a
-	// spreadsheet would read as a formula, even after leading spaces, does not...
+	// spreadsheet would read as a formula, even after leading spaces, does not.
 	if _, err := strconv.ParseFloat(s, 64); err == nil {
 		return s
 	}

@@ -151,7 +151,7 @@ func TestLoginThrottle(t *testing.T) {
 	}
 	client.PostJSON("/admin/api/login", wrong).AssertUnprocessable().AssertJSONPath("errors.email.0.rule", "throttled")
 
-	// Even the right password waits until the minute is over...
+	// Even the right password waits until the minute is over.
 	client.PostJSON("/admin/api/login", map[string]any{"email": "admin@example.com", "password": "password"}).
 		AssertJSONPath("errors.email.0.rule", "throttled")
 }
@@ -239,7 +239,7 @@ func TestLoginWithoutPanelAccess(t *testing.T) {
 
 	client.PostJSON("/admin/api/login", map[string]any{"email": "user@example.com", "password": "password"}).
 		AssertForbidden()
-	// …and the session is signed out again, not left half-logged-in...
+	// And the session is signed out again, not left half-logged-in.
 	client.GetJSON("/admin/api/schema").AssertUnauthorized()
 }
 

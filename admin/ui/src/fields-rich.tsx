@@ -127,7 +127,7 @@ export function Gallery({ field, id, value, onChange, invalid, describedBy, path
 export function RichText({ field, id, value, onChange, onBlur, invalid, describedBy }: Props) {
     const area = useRef<HTMLDivElement>(null);
     const [empty, setEmpty] = useState(!value);
-    // The area owns its HTML once mounted; only an outside value replaces it...
+    // The area owns its HTML once mounted; only an outside value replaces it.
     useEffect(() => {
         const el = area.current;
         const html = typeof value === 'string' ? value : '';
@@ -188,7 +188,7 @@ export function RichText({ field, id, value, onChange, onBlur, invalid, describe
                     onInput={changed}
                     onBlur={onBlur}
                     onPaste={(e) => {
-                        // Paste as plain text; formatting comes from the toolbar...
+                        // Paste as plain text; formatting comes from the toolbar.
                         e.preventDefault();
                         document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
                     }}

@@ -388,9 +388,7 @@ func (p *Panel) twoFactorStatus(r *web.Request) *web.Response {
 	}
 	out := map[string]any{"enabled": row != nil && row.ConfirmedAt != nil, "recovery_left": 0}
 	if row != nil && row.Recovery != nil {
-		var hashes []string
-		_ = json.Unmarshal([]byte(*row.Recovery), &hashes)
-		out["recovery_left"] = len(hashes)
+		out["recovery_left"] = len(readStored[[]string](r, *row.Recovery, "recovery codes of user", row.UserID))
 	}
 	return web.JSON(out)
 }

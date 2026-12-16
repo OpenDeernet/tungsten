@@ -5,10 +5,14 @@ WORKDIR /src
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/gallery ./examples/gallery
 
-FROM alpine:3.22
+FROM alpine:3.25
+# Not root: the app may write in /app, where each start makes its .env and
+# database, and nowhere else.
+RUN adduser -D -H app && mkdir /app && chown app /app
 WORKDIR /app
 COPY --from=build /out/gallery /app/gallery
 COPY examples/gallery/.env.example /app/.env.example
 COPY examples/gallery/demo.sh /app/demo.sh
 ENV APP_ENV=production APP_DEBUG=false TRUST_PROXY=true
+USER app
 ENTRYPOINT ["/bin/sh", "/app/demo.sh"]

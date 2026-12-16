@@ -152,7 +152,7 @@ func ParseKey(t reflect.Type, raw string) (any, error) {
 		return key.Interface(), nil
 	}
 
-	// Types such as uuid.UUID parse themselves from text...
+	// Types such as uuid.UUID parse themselves from text.
 	if u, ok := key.Addr().Interface().(interface{ UnmarshalText([]byte) error }); ok {
 		if err := u.UnmarshalText([]byte(raw)); err != nil {
 			return nil, err

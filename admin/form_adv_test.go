@@ -127,13 +127,13 @@ func TestVisibleWhenIgnoresFieldsTheUserCannotWrite(t *testing.T) {
 		})},
 	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL()}), resetIDs, laraveltest.RefreshDatabase)
 
-	// Sending the read-only tier as "gold" must not unlock notes...
+	// Sending the read-only tier as "gold" must not unlock notes.
 	client.PostJSON("/admin/api/r/companies", map[string]any{"name": "Ada", "tier": "gold", "notes": "sneaky"}).AssertCreated()
 	client.AssertDatabaseHas("companies", db.Values{"id": 1, "tier": nil, "notes": nil})
 	client.PatchJSON("/admin/api/r/companies/1", map[string]any{"tier": "gold", "notes": "sneaky"}).AssertOK()
 	client.AssertDatabaseHas("companies", db.Values{"id": 1, "notes": nil})
 
-	// …while a record whose stored tier is gold takes them.
+	// While a record whose stored tier is gold takes them.
 	if _, err := db.Table("companies").WhereEq("id", 1).Update(client.Context(), db.Values{"tier": "gold"}); err != nil {
 		t.Fatal(err)
 	}

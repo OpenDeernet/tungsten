@@ -16,7 +16,7 @@ export function useLocation(): [URL, (to: string, replace?: boolean) => void] {
     useEffect(() => {
         let shown = window.location.href;
         const onPop = () => {
-            // Back/forward cannot be cancelled, only undone...
+            // Back/forward cannot be cancelled, only undone.
             if (leaveGuard && !leaveGuard()) {
                 window.history.pushState(null, '', shown);
                 return;

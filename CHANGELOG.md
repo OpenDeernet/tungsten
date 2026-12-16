@@ -8,6 +8,7 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 
 ### Admin panel
 
+- A dashboard, a picture's copies or a count of recovery codes whose stored JSON does not parse is logged, with which one it was. It was read as empty without a word.
 - Built and tested on Laravel for Go v0.4.0. Updating the panel or a plugin moves your app to it too: read its [upgrade guide](https://github.com/laravel/go-framework/blob/v0.4.0/docs/upgrade.md#v0-4-0) first, since it renames relationship methods your own code may use (`WhereHas` is now `HasWhere`). The panel's own API is unchanged. v0.4.0 also closes several ways a crafted request could use up the server's memory.
 - The impersonation plugin: `impersonate.Switching(ctx)` tells a listener for `auth.LoggedIn` (new in Laravel for Go v0.4.0) that an impersonation is starting or ending, so it sends no "new sign-in" mail for it.
 - Resources described in Go (`admin.Base[T]`): list with search, sorting, filters, tabs with counts, totals, saved views, column toggles; forms with sections, tabs, steps, repeaters, key-value pairs, rich text, uploads and galleries; detail pages with related records; bulk, row and header actions with forms; trash; CSV import and streamed CSV export; activity log; dashboard widgets.

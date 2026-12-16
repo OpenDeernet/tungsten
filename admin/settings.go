@@ -123,7 +123,7 @@ func (p *Panel) updateSettings(r *web.Request) *web.Response {
 		return resp
 	}
 	// Only the settings the request sends are checked and stored: one left
-	// out keeps its value rather than falling back to its default...
+	// out keeps its value rather than falling back to its default.
 	var fields []field.Field
 	for _, f := range visibleFields(r, p.cfg.Settings) {
 		if _, sent := body[f.Spec().Name]; sent || !f.IsInput() {

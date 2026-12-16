@@ -187,7 +187,7 @@ func seed(t *testing.T, client *laraveltest.Client, n int) []int64 {
 			Secret:    "tok_secret",
 			Published: i%2 == 0,
 			// Whole-minute steps: SQLite keeps timestamps as text, so rows
-			// created within one second can sort out of order...
+			// created within one second can sort out of order.
 			CreatedAt: start.Add(time.Duration(i) * time.Minute),
 		}
 		if err := model.Create(client.Context(), &c); err != nil {
@@ -201,7 +201,7 @@ func seed(t *testing.T, client *laraveltest.Client, n int) []int64 {
 func TestPanelIsLockedWithoutCanAccess(t *testing.T) {
 	client := newApp(t, nil)
 
-	// A guest is sent to sign in; the API answers 401...
+	// A guest is sent to sign in; the API answers 401.
 	client.Get("/admin").AssertRedirect("/admin/login?next=%2Fadmin")
 	client.GetJSON("/admin/api/schema").AssertUnauthorized()
 }
@@ -263,7 +263,7 @@ func TestListSearch(t *testing.T) {
 		AssertJSONPath("total", 1).
 		AssertJSONPath("data.0.name", "Company 12")
 
-	// city is not searchable, so this finds nothing...
+	// city is not searchable, so this finds nothing.
 	client.GetJSON("/admin/api/r/companies?search=Ankara").AssertOK().AssertJSONPath("total", 0)
 }
 
@@ -272,7 +272,7 @@ func TestListSearchTakesWildcardsLiterally(t *testing.T) {
 	seed(t, client, 30)
 
 	// As LIKE wildcards, "_" would match the space in "Company 1x" and "%"
-	// anything; the user meant the characters themselves...
+	// anything; the user meant the characters themselves.
 	client.GetJSON("/admin/api/r/companies?search=company_1").AssertOK().AssertJSONPath("total", 0)
 	client.GetJSON("/admin/api/r/companies?search=company%25").AssertOK().AssertJSONPath("total", 0)
 	client.GetJSON("/admin/api/r/companies?search=y%200").AssertOK().AssertJSONPath("total", 9)
@@ -283,7 +283,7 @@ func TestListIgnoresUnsortableColumns(t *testing.T) {
 	seed(t, client, 3)
 
 	// published is not sortable and api_token is not a column; both fall back
-	// to the default sort instead of reaching SQL...
+	// to the default sort instead of reaching SQL.
 	for _, sort := range []string{"published", "-api_token", "name;drop table companies"} {
 		client.GetJSON("/admin/api/r/companies?sort="+url.QueryEscape(sort)).AssertOK().AssertJSONPath("sort", "")
 	}
@@ -297,7 +297,7 @@ func TestDashboard(t *testing.T) {
 		AssertJSONPath("resources.0.slug", "companies").
 		AssertJSONPath("resources.0.total", 7).
 		AssertJSONCount("resources.0.recent", 5).
-		// Newest first, whatever the resource's default sort...
+		// Newest first, whatever the resource's default sort.
 		AssertJSONPath("resources.0.recent.0.name", "Company 07").
 		AssertJSONPath("resources.0.recent.4.name", "Company 03").
 		AssertJSONPath("resources.1.total", 0)
