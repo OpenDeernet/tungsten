@@ -309,7 +309,7 @@ func (p *Panel) listPage(r *web.Request, res Resource, params url.Values) *web.R
 	if err != nil {
 		return web.Fail(errors.Join(errors.New("admin"), err))
 	}
-	if page.Summary, err = res.summarize(r, res, q, table, meta); err != nil {
+	if page.Summary, err = res.summarize(r, res, q, table, meta, page.matched); err != nil {
 		return web.Fail(err)
 	}
 	if page.Labels, err = p.relationLabels(r, res, table, page.Data); err != nil {

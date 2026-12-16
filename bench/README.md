@@ -99,11 +99,26 @@ The first comparison had this panel level with Filament on opening the list and 
 | Dashboard / widgets | 6.6 / 3.6 ms | 5.6 / 3.3 ms |
 | Export to CSV (streamed) | 4.5 s, memory 63 → 67 MB | 107 s, memory 73 → 136 MB |
 
-A count the cache does not hold yet reads every matching row: the first search of 1,000,000 rows took 10 s, the next ones 6 ms. Counting fewer rows (an estimate past a threshold) is the next step for tables this size.
+A count the cache does not hold yet reads every matching row: see the first visits below. Counting fewer rows (an estimate past a threshold) is the next step for tables this size.
+
+### PostgreSQL, and the first visit
+
+Measured on 2026-12-16 on the same data in PostgreSQL 18 (1,000,440 companies, a Windows laptop, median of 5). "First" is after a write by the same user, so the count and totals are computed; "again" has them cached. "Before" is the panel up to alpha.18 with the index pairs that start with `deleted_at`; "now" also computes the list's three totals in one query, reads a search's matches before ordering them, and has the demo's PostgreSQL indexes.
+
+| Request | Before: first / again | Now: first / again | Now, with a `pg_trgm` index |
+| --- | ---: | ---: | ---: |
+| Page 1 | 1301 / 338 ms | 602 / 10 ms | |
+| Page 10,000 | 1484 / 606 ms | 603 / 71 ms | |
+| Sort by name | 1263 / 348 ms | 567 / 8 ms | |
+| Search, 73,048 matches | 4578 / 1023 ms | 1386 / 11 ms | 896 / 25 ms |
+| Search, 4 matches | 5036 / 873 ms | 1529 / 714 ms | 95 / 50 ms |
+| Search, no match | 4701 / 1260 ms | 1374 / 655 ms | 16 / 11 ms |
+
+On SQLite the same searches (median of 3) went from 7.5 s to 5.0 s for many matches, and for none from over 20 s, or a 503 at the 30-second limit, to 2.8 s. The runs vary by tens of percent from one to the next; the steps between the columns are larger than that.
 
 ### The index that cost 2 seconds
 
-The first 1,000,000-row run took 2.4 s for page 1, and every request about 2 s. The query log (`LOG_LEVEL=debug`) showed one query: the page's ids, `where deleted_at is null order by created_at desc`. The table had an index on `created_at` and one on `deleted_at`; SQLite took the second, which rules out almost nothing when nearly every row is live, and sorted the whole table. Indexes that start with `deleted_at`, `(deleted_at, created_at)` and one for each sortable column and filter, took page 1 to 6.5 ms. Every table with a trash wants them; the admin README says so under "Large tables".
+The first 1,000,000-row run took 2.4 s for page 1, and every request about 2 s. The query log (`LOG_LEVEL=debug`) showed one query: the page's ids, `where deleted_at is null order by created_at desc`. The table had an index on `created_at` and one on `deleted_at`; SQLite took the second, which rules out almost nothing when nearly every row is live, and sorted the whole table. Indexes that start with `deleted_at`, `(deleted_at, created_at)` and one for each sortable column and filter, took page 1 to 6.5 ms. Every table with a trash wants them on SQLite. PostgreSQL needs others: it cannot walk those pairs in order, and takes `(created_at, id, deleted_at)`. `demo-app/tests/feature/list_index_test.go` asks SQLite, PostgreSQL and MySQL for their plan in CI.
 
 ## The Windows setup
 

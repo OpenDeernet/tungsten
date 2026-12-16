@@ -20,7 +20,7 @@ The search figures include each panel's default debounce: 250 ms here, 500 ms in
 
 ## Large tables
 
-On the demo's data grown to a million companies, timed on the server with a warm cache:
+On the demo's data in SQLite, grown to a million companies, timed on the server with a warm cache:
 
 | Request | 100,000 rows | 1,000,000 rows |
 | --- | ---: | ---: |
@@ -32,11 +32,13 @@ On the demo's data grown to a million companies, timed on the server with a warm
 | Tab counts (5 tabs) | 4.2 ms | 4.3 ms |
 | Export to CSV, streamed | 4.5 s | 107 s |
 
-A count the cache does not hold yet reads every matching row: the first search of a million rows took about 10 s, the next ones milliseconds. Counts, totals and widgets are cached for 15 seconds. A user who saves something is given only counts computed after their save; other users see it within those 15 seconds, as they do a write made outside the panel. Requests that need the same count at once share one query.
+A count the cache does not hold yet reads every matching row. On a million rows the first search takes 2 to 5 s in SQLite and about 1.5 s in PostgreSQL, where [an index for it](#search-on-postgresql) makes it faster; repeating a search with many matches takes milliseconds. Counts, totals and widgets are cached for 15 seconds. A user who saves something is given only counts computed after their save; other users see it within those 15 seconds, as they do a write made outside the panel. Requests that need the same count at once share one query.
 
 ## Index for your lists
 
-Those numbers need indexes in the list's order. The list asks for ids first, `ORDER BY` your sort with `LIMIT`/`OFFSET`, then reads those rows; the database is fast only if it can walk an index in that order.
+Those numbers need indexes in the list's order. The list asks for ids first, `ORDER BY` your sort with `LIMIT`/`OFFSET`, then reads those rows; the database is fast only if it can walk an index in that order. On a table with soft deletes, which index that is depends on your database.
+
+### SQLite and MySQL
 
 ```go
 schema.Alter(ctx, "companies", func(table *schema.Blueprint) {
@@ -47,6 +49,38 @@ schema.Alter(ctx, "companies", func(table *schema.Blueprint) {
 ```
 
 On a table with soft deletes, **start each of those indexes with `deleted_at`**, and never index `deleted_at` alone. Every list asks for `deleted_at is null`; an index on that column alone rules out almost nothing, yet SQLite may pick it and sort the whole table. On a million rows that one index made every request take 2 seconds; the pairs above took page 1 to 6.5 ms.
+
+### PostgreSQL
+
+PostgreSQL cannot use those pairs for the order: it never takes `deleted_at is null` for a fixed value, so it reads every row and sorts. Put **the sort column first**, then `id` and `deleted_at`, which let it answer from the index alone. Filters keep `deleted_at` first.
+
+```go
+schema.Alter(ctx, "companies", func(table *schema.Blueprint) {
+    table.Index("created_at", "id", "deleted_at") // the default sort
+    table.Index("name", "id", "deleted_at")       // a sortable column
+    table.Index("deleted_at", "city")             // a filter
+})
+```
+
+On a million rows this took page 1 from 340 ms to 10 ms with its count cached. Do not give SQLite these indexes next to ones that start with `deleted_at`: it picks one of those and sorts the whole table.
+
+### Search on PostgreSQL
+
+A search looks for text anywhere in a column, which an ordinary index cannot help with. PostgreSQL's `pg_trgm` extension can. Index every column the list searches, in one index; a column left out makes the search read the whole table again:
+
+```go
+for _, sql := range []string{
+    `create extension if not exists pg_trgm`,
+    `create index companies_search_index on companies
+        using gin (name gin_trgm_ops, city gin_trgm_ops, phone gin_trgm_ops)`,
+} {
+    if _, err := db.Exec(ctx, sql); err != nil {
+        return err
+    }
+}
+```
+
+On a million rows, a search that finds little went from 1.5 s to under 0.1 s, and one that finds 73,000 rows from 1.4 s to under 1 s. The index needs at least three characters to help.
 
 ## What the page does
 

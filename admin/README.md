@@ -172,7 +172,7 @@ A plugin can bring themes of its own, with their fonts, through `Registry.Themes
 
 ## Large tables
 
-The list reads only the page it shows: ids first (`LIMIT`/`OFFSET` on an index), then those rows; counts, sums and dashboard widgets are cached for a few seconds. That is fast only if the database can walk an index in the list's order, so index what your lists sort and filter by. On a table with `SoftDeletes`, **start each of those indexes with `deleted_at`**: every list asks for `deleted_at is null`, and a `deleted_at` index of its own (which rules out almost nothing) tempts SQLite into sorting the whole table.
+The list reads only the page it shows: ids first (`LIMIT`/`OFFSET` on an index), then those rows; counts, sums and dashboard widgets are cached for a few seconds. That is fast only if the database can walk an index in the list's order, so index what your lists sort and filter by. On a table with `SoftDeletes` on SQLite or MySQL, **start each of those indexes with `deleted_at`**: every list asks for `deleted_at is null`, and a `deleted_at` index of its own (which rules out almost nothing) tempts SQLite into sorting the whole table.
 
 ```go
 schema.Alter(ctx, "companies", func(table *schema.Blueprint) {
@@ -181,6 +181,8 @@ schema.Alter(ctx, "companies", func(table *schema.Blueprint) {
 	table.Index("deleted_at", "city")       // a filter
 })
 ```
+
+PostgreSQL cannot walk those pairs in the list's order. There, put the sort column first and keep `deleted_at` first only for filters: `table.Index("created_at", "id", "deleted_at")`. For searches, add a `pg_trgm` index over every searched column. The [performance docs](https://tungstengo.com/docs/performance/) have both.
 
 On the demo's 100,000 companies this took page 1 from 140 ms to 0.2 ms of database time ([bench/README.md](../bench/README.md)).
 
