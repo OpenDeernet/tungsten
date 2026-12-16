@@ -12,12 +12,13 @@ Tungsten, the admin panel for Laravel for Go, as Go modules joined by `go.work` 
 - Never guess Laravel for Go APIs from Laravel PHP. Read the docs bundled with the installed version: `go list -m -f '{{.Dir}}' go.laravel.com` (run in `demo-app/`), then open `docs/<topic>.md`.
 - Work one vertical slice at a time (e.g. "admin: a Money column formats minor units by currency, with a test"). Finish a slice before starting the next.
 - Each slice ends with `go test ./...`, `go vet ./...` and `golangci-lint run ./...` (v2.15.0, config in `.golangci.yml`) passing in every module; CI (`.github/workflows/ci.yml`) runs the same plus the admin `dist` check, the UI unit tests, the PostgreSQL/MySQL matrix and the Playwright run. The commit message says what it closes.
-- Keep Laravel for Go-specific code in the admin panel inside `admin/internal/lg` so that API changes in the beta are fixed in one place.
+- The admin panel uses Laravel for Go's public types and calls directly (`web.Request`, `db`, `auth`). Put in `admin/internal/lg` what works around the framework or depends on how it behaves inside: dialect-specific SQL, the model-to-column mapping, error classification, rate limits, CSRF. A framework change is then mostly fixed there.
 
 ## Commands
 
 - Test everything: `go test ./admin/... ./demo-app/... ./examples/shop/... ./examples/gallery/... ./examples/plugin-starter/... ./plugins/backup/... ./plugins/health/... ./plugins/impersonate/... ./plugins/logs/... ./plugins/queue/...`
 - Admin UI unit tests (Node's own runner, no dependency): `cd admin/ui; npm test`; CI runs them before the build
+- The site (its own `go.work`): `cd site; go test ./...`
 - Admin tests on PostgreSQL or MySQL (CI's `admin-databases` job): set `ADMIN_TEST_DATABASE_URL` and `DATABASE_URL` to the server, e.g. `postgres://postgres:secret@127.0.0.1:5432/admin?sslmode=disable`, then `go test -p 1 ./admin/... ./demo-app/...`
 - Car dealership example (a public site and its panel): `scripts/gallery-demo.ps1`, http://127.0.0.1:8020 and /admin, dealer@example.com / password
 - Shop example (Go only, no Node): `scripts/shop-demo.ps1` (`-Fresh` reseeds), http://127.0.0.1:8010/admin, manager@ or clerk@example.com / password

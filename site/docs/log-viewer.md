@@ -45,7 +45,7 @@ logs.New().
     })
 ```
 
-Without `Can` the list follows the panel's rules: with [roles](../roles/) on it is in the role matrix. Logs may hold personal data, and secrets that slipped into a message, so narrow it to the people who debug the app.
+> Without `Can` and without [roles](../roles/), **everyone the panel lets in reads the logs**, exports included. Logs may hold personal data, and secrets that slipped into a message: if your panel has users who do not debug the app, set `Can`. With roles on the list is in the role matrix, closed to a role until you tick it.
 
 ## In production
 

@@ -6,7 +6,7 @@ Thanks for helping. Issues and pull requests are welcome, in English or Turkish.
 
 - For anything larger than a small fix, open an issue first so we can agree on the approach.
 - Tungsten targets [Laravel for Go](https://laravel.com/go), which is in beta. Check the docs bundled with the version in `go.mod` (`go list -m -f '{{.Dir}}' go.laravel.com`, then `docs/`) rather than assuming the PHP API.
-- In `admin/`, keep code that touches Laravel for Go internals inside `admin/internal/lg`, so a framework change is fixed in one place.
+- In `admin/`, use Laravel for Go's public types and calls directly. What works around the framework or depends on how it behaves inside (dialect-specific SQL, the model-to-column mapping, error classification) goes in `admin/internal/lg`, so a framework change is mostly fixed there.
 
 ## Checks
 
