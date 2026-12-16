@@ -3,6 +3,14 @@ heading is its date, then "security" if it fixes a weakness and "action" if
 some apps must do something when they upgrade. Keep each to what a user would
 notice; the release on GitHub has the rest. This paragraph is not shown.
 
+## admin/v0.1.0-alpha.21
+2026-12-16
+
+- **A form keeps what you typed when your session has ended.** Save went to the sign-in page, and the form could be lost. It now stays, and shows why it was not saved.
+- The settings and profile pages ask before unsaved changes are left.
+- Fixed: a row's "⋯" menu could close as it opened.
+- A dashboard whose numbers did not load says so, with a button to try again.
+
 ## admin/v0.1.0-alpha.20
 2026-12-16 security action
 
