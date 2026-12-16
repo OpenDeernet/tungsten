@@ -323,13 +323,16 @@ func (p *Panel) importBody(r *web.Request, columns []*field.Spec, row []string) 
 	return body, nil
 }
 
+// maxLabel is the longest cell, in bytes, looked up as a record's name.
+const maxLabel = 10_000
+
 // idByLabel finds the related row whose display value is label (any case,
 // the first by id if several share it);
 // a cell that matches none is passed on as written, so an id still works
 // and anything else fails the field's "exists" rule.
 func (p *Panel) idByLabel(r *web.Request, spec field.Spec, label string) (any, error) {
 	related, ok := p.bySlug[spec.Resource]
-	if !ok || label == "" {
+	if !ok || label == "" || len(label) > maxLabel {
 		return label, nil
 	}
 	opts, err := related.byLabel(r, related, spec.Display, label)

@@ -124,3 +124,12 @@ func TestImportTellsErrorsInsideAField(t *testing.T) {
 		AssertJSONPath("errors.0.line", 2).AssertJSONPath("errors.0.field", "notes.0.city").AssertJSONPath("errors.0.rule", "required")
 	client.AssertDatabaseCount("companies", 0)
 }
+
+// A cell far longer than any name matches no record, and says so: SQLite
+// refuses to look for more than 50,000 bytes, which was a 500.
+func TestImportOfAnEndlessLabel(t *testing.T) {
+	client := newImportApp(t)
+	client.Upload("/admin/api/r/companies/import", nil, csvFile("name,city,category\nAda,Ankara,"+strings.Repeat("a", 60_000)+"\n")).
+		AssertUnprocessable().AssertJSONPath("errors.0.field", "category_id").AssertJSONPath("errors.0.rule", "exists")
+	client.AssertDatabaseCount("companies", 0)
+}

@@ -70,6 +70,7 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - Fixed: a profile save whose password could not be stored kept the new name and email. It saves all or nothing.
 - `Config.Settings` refuses a Media, password or shared tags field at startup: none could be used from a setting.
 - Fixed: an import row whose only error was inside a Repeater (from a `Default` that breaks its own rules) was left out while the import answered 200. Every error of a row is reported.
+- Fixed: an import cell of over 50,000 characters in a `BelongsTo` column was a 500 on SQLite. It is reported as matching no record.
 - A plugin starter (`examples/plugin-starter`): a small complete plugin, with its own table, a resource, a page, a dashboard widget, a setting, a banner and tests, to copy with `gonew` and rename.
 - Security: with roles on, the queue monitor's page and the system health page let every role in, not only the super role as their docs say. Both now follow `admin.Super` first, and `Can` narrows it further.
 - Fixed: models with embedded structs (`db:",embed"`, or embedded anonymously) map to the columns Laravel for Go uses (`total_amount`), so their columns can be form fields, table columns and filters; contract tests hold the panel's model mapping to the framework's on each database.
