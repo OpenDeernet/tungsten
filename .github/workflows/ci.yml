@@ -114,7 +114,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: PostgreSQL
+          - name: PostgreSQL 17
+            postgres: 17
+            url: postgres://postgres:secret@127.0.0.1:5432/admin?sslmode=disable
+          - name: PostgreSQL 18
+            postgres: 18
             url: postgres://postgres:secret@127.0.0.1:5432/admin?sslmode=disable
           - name: MySQL
             url: mysql://root:secret@127.0.0.1:3306/admin
@@ -128,7 +132,7 @@ jobs:
         options: >-
           --health-cmd "mysqladmin ping -psecret" --health-interval 5s --health-timeout 5s --health-retries 20
       postgres:
-        image: postgres:17
+        image: postgres:${{ matrix.postgres || 17 }}
         env:
           POSTGRES_PASSWORD: secret
           POSTGRES_DB: admin
@@ -149,14 +153,14 @@ jobs:
           DATABASE_URL: ${{ matrix.url }}
         # One package at a time: the tests share one server database.
         run: go test -p 1 ./admin/... ./demo-app/...
-      - name: PostgreSQL 17's client tools
+      - name: PostgreSQL's client tools
         # The runner's are older, and pg_dump refuses a newer server.
-        if: matrix.name == 'PostgreSQL'
+        if: matrix.postgres
         run: |
           sudo apt-get update -q && sudo apt-get install -yq postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -yq postgresql-client-17
-          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+          sudo apt-get install -yq postgresql-client-${{ matrix.postgres }}
+          echo /usr/lib/postgresql/${{ matrix.postgres }}/bin >> "$GITHUB_PATH"
       - name: a backup restores, over the database and into an empty one
         env:
           BACKUP_TEST_DATABASE_URL: ${{ matrix.url }}
