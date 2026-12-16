@@ -69,4 +69,20 @@ Impersonate.While(func(_ *web.Request, by *models.User) error {
 
 While you are someone else, the app treats you as that user everywhere, the panel's rules included: you see their menu, and what they cannot do, you cannot either until you go back.
 
+## Sign-in listeners
+
+Starting and ending an impersonation dispatches Laravel for Go's `auth.LoggedIn` and `auth.UserAuthenticated` events, as a sign-in does. A listener that mails "new sign-in to your account" or keeps a last-login time should leave them out:
+
+```go
+laravel.Listen(func(ctx context.Context, e auth.LoggedIn[models.User]) error {
+    if impersonate.Switching(ctx) {
+        return nil
+    }
+    // A person signed in.
+    return nil
+})
+```
+
+This works in listeners that run in the request, not in queued ones.
+
 [Versions](../versions/#compatibility) lists the plugin's current release and the panel release it needs.

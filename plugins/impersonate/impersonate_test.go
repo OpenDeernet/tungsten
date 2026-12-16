@@ -69,7 +69,13 @@ func createUsers(ctx context.Context) error {
 
 func newApp(t *testing.T, change ...func(*laravel.Middleware)) (*laraveltest.Client, map[string]int64) {
 	t.Helper()
+	return newAppWith(t, nil, change...)
+}
+
+func newAppWith(t *testing.T, listeners []laravel.Listener, change ...func(*laravel.Middleware)) (*laraveltest.Client, map[string]int64) {
+	t.Helper()
 	client := laraveltest.New(t, laravel.Options{
+		Listeners:  listeners,
 		Drivers:    []db.Driver{sqlite.Driver},
 		Migrations: []db.Migration{{Name: "0001_create_users", Run: createUsers}},
 		Middleware: func(m *laravel.Middleware, _ *config.Config) {

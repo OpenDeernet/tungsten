@@ -8,6 +8,8 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 
 ### Admin panel
 
+- Built and tested on Laravel for Go v0.4.0. Updating the panel or a plugin moves your app to it too: read its [upgrade guide](https://github.com/laravel/go-framework/blob/v0.4.0/docs/upgrade.md#v0-4-0) first, since it renames relationship methods your own code may use (`WhereHas` is now `HasWhere`). The panel's own API is unchanged. v0.4.0 also closes several ways a crafted request could use up the server's memory.
+- The impersonation plugin: `impersonate.Switching(ctx)` tells a listener for `auth.LoggedIn` (new in Laravel for Go v0.4.0) that an impersonation is starting or ending, so it sends no "new sign-in" mail for it.
 - Resources described in Go (`admin.Base[T]`): list with search, sorting, filters, tabs with counts, totals, saved views, column toggles; forms with sections, tabs, steps, repeaters, key-value pairs, rich text, uploads and galleries; detail pages with related records; bulk, row and header actions with forms; trash; CSV import and streamed CSV export; activity log; dashboard widgets.
 - Own pages (`page.New`), notifications, settings, profile page, password reset, two-factor sign-in, a role matrix (`Config.Roles`), tenants (`Config.Tenancy`), plugins (`Config.Plugins`) and the `admin.RecordChanged` event.
 - Every optional resource method is checked at startup, as are actions without a handler and resource slugs.

@@ -15,6 +15,7 @@
 package impersonate
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -141,6 +142,33 @@ func Active(r *web.Request) bool {
 	return ok && by != ""
 }
 
+type switchKey struct{}
+
+// switching marks r's context for Switching, around the sign-ins the plugin
+// makes itself.
+func switching(r *web.Request) *web.Request {
+	return r.WithContext(context.WithValue(r.Context(), switchKey{}, true))
+}
+
+// Switching reports whether ctx is that of an impersonation starting or
+// ending. Laravel for Go dispatches auth.LoggedIn and auth.UserAuthenticated
+// for both, though nobody signed in, so a listener that mails "new sign-in"
+// or keeps a last-login time returns early on it:
+//
+//	laravel.Listen(func(ctx context.Context, e auth.LoggedIn[models.User]) error {
+//		if impersonate.Switching(ctx) {
+//			return nil
+//		}
+//		...
+//	})
+//
+// It is for listeners that run in the request; a queued one has a context of
+// its own.
+func Switching(ctx context.Context) bool {
+	on, _ := ctx.Value(switchKey{}).(bool)
+	return on
+}
+
 // Action is the row action to add to the app's users resource: "Sign in
 // as", one user at a time.
 func (p *Plugin[U]) Action() action.Action {
@@ -170,7 +198,7 @@ func (p *Plugin[U]) start(r *web.Request, in action.Input) (action.Result, error
 	if err := p.allow(r, &target); err != nil {
 		return action.Result{}, err
 	}
-	if err := auth.Login(r, &target, false); err != nil {
+	if err := auth.Login(switching(r), &target, false); err != nil {
 		return action.Result{}, err
 	}
 	r.Session().Put(sessionKey, (*by).AuthIdentifier())
@@ -252,7 +280,7 @@ func (p *Plugin[U]) goBack(r *web.Request) *web.Response {
 		slog.WarnContext(r, "impersonation cut short", "as", as, "reason", why)
 		return p.answer(r, "/")
 	}
-	if err := auth.Login(r, by, false); err != nil {
+	if err := auth.Login(switching(r), by, false); err != nil {
 		return web.Fail(err)
 	}
 	r.Session().Forget(sessionKey, proofKey)
