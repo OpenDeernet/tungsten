@@ -33,7 +33,8 @@ func TestEveryPageDescribesItself(t *testing.T) {
 		t.Errorf("%d descriptions for %d docs pages", len(docDescriptions), len(s.docs.Pages))
 	}
 	types := map[string]string{"/": "Organization WebSite SoftwareApplication SoftwareSourceCode VideoObject"}
-	paths := []string{"/"}
+	types["/changelog/"] = "WebPage BreadcrumbList"
+	paths := []string{"/", "/changelog/"}
 	for _, p := range s.docs.Pages {
 		path := "/docs/" + p.Slug + "/"
 		paths = append(paths, path)

@@ -331,14 +331,21 @@ tbody th { font-weight: 500; }
 .footer-brand .logo { height: 36px; width: auto; }
 .footer-brand p { margin-top: var(--space-m); color: var(--color-muted); max-width: 48ch; font-size: 0.9375rem; }
 .footer-links { list-style: none; display: grid; grid-template-columns: repeat(2, auto); gap: var(--space-s) var(--space-xl); font-size: 0.9375rem; }
+.social { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-s) var(--space-m); margin-top: var(--space-m); font-size: 0.9375rem; }
+.social a { display: inline-flex; align-items: center; gap: 7px; }
+.social svg { width: 18px; height: 18px; fill: currentColor; }
 
 /* ---------- responsive ---------- */
+@media (max-width: 78rem) {
+  .nav-row { gap: var(--space-m); }
+  .nav-links { gap: 16px; }
+}
 @media (max-width: 68rem) {
   .nav-links { display: none; }
   .trust-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 48rem) {
-  .nav-demo { display: none; }
+  .nav-demo, .nav-extra { display: none; }
 }
 @media (max-width: 60rem) {
   :root { --gutter: 24px; --section-gap: 88px; }

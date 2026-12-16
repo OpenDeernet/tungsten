@@ -30,7 +30,7 @@ import (
 	"time"
 )
 
-//go:embed templates static docs
+//go:embed templates static docs changelog.md
 var embedded embed.FS
 
 // files is where the page is read from: the embedded copy, or the folder
@@ -73,10 +73,11 @@ const csp = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-
 // site holds the parsed templates, the docs and the content hashes of
 // static files.
 type site struct {
-	tmpl    *template.Template
-	static  fs.FS
-	version map[string]string
-	docs    *docSet
+	tmpl     *template.Template
+	static   fs.FS
+	version  map[string]string
+	docs     *docSet
+	releases []release
 }
 
 func load() (*site, error) {
@@ -117,8 +118,11 @@ func load() (*site, error) {
 		"pct":      func(v, max float64) string { return fmt.Sprintf("%.1f", v/max*100) },
 		"num":      func(v float64) string { return fmt.Sprintf("%g", v) },
 		"ratio":    func(a, b float64) string { return fmt.Sprintf("%.1f", b/a) },
-	}).ParseFS(files, "templates/index.html", "templates/docs.html")
+	}).ParseFS(files, "templates/index.html", "templates/docs.html", "templates/changelog.html", "templates/footer.html")
 	if err != nil {
+		return nil, err
+	}
+	if s.releases, err = loadChangelog(files); err != nil {
 		return nil, err
 	}
 	s.docs, err = loadDocs(files, s.version)
@@ -133,6 +137,8 @@ type data struct {
 	Site          string
 	Repo          string
 	ParityRepo    string
+	YouTube, X    string
+	Root          string // from the page to the site's root: ""
 	Module        string
 	Year          int
 	Bench         []BenchRow
@@ -155,7 +161,7 @@ func pageData() data {
 		max = maxf(max, maxf(r.Ours, r.Theirs))
 	}
 	return data{
-		CSP: csp, Description: homeDescription, Site: SiteURL, Repo: RepoURL, ParityRepo: ParityRepoURL, Module: modulePath(), Year: time.Now().Year(),
+		CSP: csp, Description: homeDescription, Site: SiteURL, Repo: RepoURL, ParityRepo: ParityRepoURL, YouTube: YouTubeURL, X: XURL, Module: modulePath(), Year: time.Now().Year(),
 		Bench: bench, BenchMax: max, Threats: threats, Tour: tour, Plugins: plugins,
 		HeroCode: heroCode, InstallCode: installCode(), BootCode: bootCode, DemoCode: demoCode,
 		CSPHeaders: cspHeaders, ParityRun: parityRun, ParityInstall: parityInstall(),
@@ -242,6 +248,23 @@ func handler(dev bool) (http.Handler, error) {
 			return
 		}
 		page, err := cur.renderDoc(cur.docs, r.PathValue("page"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = w.Write(page)
+	})
+	mux.HandleFunc("GET /changelog", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/changelog/", http.StatusMovedPermanently)
+	})
+	mux.HandleFunc("GET /changelog/{$}", func(w http.ResponseWriter, r *http.Request) {
+		cur, err := current()
+		var page []byte
+		if err == nil {
+			page, err = cur.renderChangelog()
+		}
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -344,6 +367,16 @@ func export(out string) error {
 		if err := os.WriteFile(filepath.Join(dir, "index.html"), html, 0o644); err != nil {
 			return err
 		}
+	}
+	changes, err := s.renderChangelog()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Join(out, "changelog"), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(out, "changelog", "index.html"), changes, 0o644); err != nil {
+		return err
 	}
 	if err := os.WriteFile(filepath.Join(out, "docs", "search.json"), s.docs.searchIndex(), 0o644); err != nil {
 		return err

@@ -47,6 +47,7 @@
         <li><a href="#security">Security</a></li>
         <li><a href="#parity">Parity</a></li>
         <li><a href="docs/">Docs</a></li>
+        <li><a href="changelog/">Changelog</a></li>
       </ul>
     </nav>
     <div class="nav-end">
@@ -320,23 +321,6 @@
 
 </main>
 
-<footer class="footer">
-  <div class="wrap footer-grid">
-    <div class="footer-brand">
-      <img class="logo logo-light" src="{{asset "brand/logo.svg"}}" alt="Tungsten" width="155" height="40" loading="lazy">
-      <img class="logo logo-dark" src="{{asset "brand/logo-dark.svg"}}" alt="Tungsten" width="155" height="40" loading="lazy">
-      <p>Tungsten and parity: two open-source tools for Laravel for Go, under the MIT licence.</p>
-    </div>
-    <ul class="footer-links">
-      <li><a href="{{.Repo}}">Repository</a></li>
-      <li><a href="docs/">Documentation</a></li>
-      <li><a href="{{.Repo}}/blob/main/admin/README.md">Panel README</a></li>
-      <li><a href="{{.ParityRepo}}">parity on GitHub</a></li>
-      <li><a href="{{.Repo}}/blob/main/bench/README.md">Benchmark</a></li>
-      <li><a href="{{.Repo}}/blob/main/SECURITY.md">Security policy</a></li>
-      <li><a href="https://laravel.com/go">Laravel for Go</a></li>
-    </ul>
-  </div>
-</footer>
+{{template "footer" .}}
 {{emailOn}}</body>
 </html>

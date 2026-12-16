@@ -19,6 +19,10 @@ The docs are Markdown files in `docs/`, in the order and sections `docs.go` list
 
 `markdown.go` converts them with the standard library alone: headings, paragraphs, lists (one level of nesting), fenced code, tables, `> ` notes, inline code, bold, italics and links. The tests render every page and fail on Markdown left unconverted or a link to a page or heading that does not exist, so a new page needs no manual check of its links.
 
+## Changelog
+
+`changelog.md` is the page at `/changelog/`: a part for each release, newest first, its heading the release's tag and the line under it the date, with `security` and `action` (read before upgrading) as marks. Add one when a release goes out: a test fails while the release `docs/versions.md` calls current is missing from it.
+
 ## Export a static site
 
 ```sh

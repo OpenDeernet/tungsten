@@ -108,17 +108,19 @@ func loadDocs(files fs.FS, version map[string]string) (*docSet, error) {
 
 // docData is what templates/docs.html reads.
 type docData struct {
-	CSP      string
-	Site     string
-	Repo     string
-	Year     int
-	Root     string // from the page to the site's root: "../../"
-	Sections []docSection
-	Page     *docPage
-	LD       ld // the page's JSON-LD
-	Prev     *docPage
-	Next     *docPage
-	EditURL  string
+	CSP        string
+	Site       string
+	Repo       string
+	ParityRepo string
+	YouTube, X string
+	Year       int
+	Root       string // from the page to the site's root: "../../"
+	Sections   []docSection
+	Page       *docPage
+	LD         ld // the page's JSON-LD
+	Prev       *docPage
+	Next       *docPage
+	EditURL    string
 }
 
 func (s *site) renderDoc(set *docSet, slug string) ([]byte, error) {
@@ -127,7 +129,7 @@ func (s *site) renderDoc(set *docSet, slug string) ([]byte, error) {
 		return nil, fmt.Errorf("docs: no page %q", slug)
 	}
 	d := docData{
-		CSP: csp, Site: SiteURL, Repo: RepoURL, Year: pageData().Year, Root: "../../",
+		CSP: csp, Site: SiteURL, Repo: RepoURL, ParityRepo: ParityRepoURL, YouTube: YouTubeURL, X: XURL, Year: pageData().Year, Root: "../../",
 		Sections: set.Sections, Page: p, LD: s.docLD(p, set.Pages[0].Slug),
 		EditURL: RepoURL + "/edit/main/site/docs/" + slug + ".md",
 	}
@@ -167,6 +169,7 @@ func (set *docSet) llmsIndex() []byte {
 	b.WriteString("- Every page below in one file: " + SiteURL + "/llms-full.txt\n")
 	b.WriteString("- The agent skill, the panel's rules in one page, which the installer copies to .agents/skills/admin-panel/SKILL.md: " + RepoURL + "/blob/main/admin/.agents/skills/admin-panel/SKILL.md\n")
 	b.WriteString("- The Go API: https://pkg.go.dev/" + modulePath() + "/admin\n")
+	b.WriteString("- What changed in each release: " + SiteURL + "/changelog/\n")
 	for _, sec := range set.Sections {
 		b.WriteString("\n## " + sec.Title + "\n\n")
 		for _, p := range sec.Pages {
@@ -217,6 +220,7 @@ func (set *docSet) sitemap() []byte {
 	var b strings.Builder
 	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n")
 	b.WriteString("  <url><loc>" + SiteURL + "/</loc></url>\n")
+	b.WriteString("  <url><loc>" + SiteURL + "/changelog/</loc></url>\n")
 	for _, p := range set.Pages {
 		b.WriteString("  <url><loc>" + SiteURL + "/docs/" + p.Slug + "/</loc></url>\n")
 	}

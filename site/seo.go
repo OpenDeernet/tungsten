@@ -65,7 +65,7 @@ func (s *site) homeLD() ld {
 				"@type": "Organization", "@id": SiteURL + "/#organization",
 				"name": "Tungsten", "url": SiteURL + "/",
 				"logo":   ld{"@type": "ImageObject", "url": s.absolute("brand/icon-512.png"), "width": 512, "height": 512},
-				"sameAs": []string{"https://github.com/tungstengo"},
+				"sameAs": []string{"https://github.com/tungstengo", YouTubeURL},
 			},
 			{
 				"@type": "WebSite", "@id": SiteURL + "/#website",

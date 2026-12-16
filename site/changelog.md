@@ -1,0 +1,212 @@
+The changelog page: newest first, one part for each release. The line under a
+heading is its date, then "security" if it fixes a weakness and "action" if
+some apps must do something when they upgrade. Keep each to what a user would
+notice; the release on GitHub has the rest. This paragraph is not shown.
+
+## admin/v0.1.0-alpha.19
+2026-12-16 action
+
+Large tables are much faster, most of all on PostgreSQL.
+
+- **PostgreSQL: add an index that starts with the sort column.** Our earlier advice did not suit PostgreSQL, which sorted the whole table for every page. On a million rows, page 1 went from 338 ms to 10 ms with its count cached. [Which index to add](/docs/performance/#postgresql).
+- A search that finds little no longer reads the whole table in the list's order.
+- A list's totals are computed in one query.
+- Fixed on PostgreSQL 18: deleting a record still in use says so, where it was a server error.
+
+## admin/v0.1.0-alpha.18
+2026-12-16 security
+
+- **The limits on passwords and two-factor codes hold for tries sent at the same moment.** They held for one try after another, but not for many sent together.
+- One address gets at most 60 sign-in tries a minute.
+- Fixed: a very long import cell in a relation column was a server error on SQLite.
+
+## plugins/backup/v0.1.0-alpha.4
+2026-12-16 action
+
+- **The restore steps we gave were wrong: replace them if you keep a copy.** The backups themselves are fine. On SQLite, delete the old `-wal` and `-shm` files too; on PostgreSQL, add `--if-exists`. [The right steps](/docs/backups/).
+
+## admin/v0.1.0-alpha.17
+2026-12-16 action
+
+Limits and safer saves, from an outside review of the code.
+
+- Making thumbnails takes far less memory, and photos up to about 50 megapixels now get them.
+- Searches and filtered lists are limited to 120 a minute for each user and address.
+- Fixed: a profile save is all or nothing, and an import tells every error.
+- **Before upgrading:** `Config.Settings` refuses a Media, password or shared tags field when the app starts. None of them could be used from a setting.
+
+## plugins/impersonate/v0.1.0-alpha.2
+2026-12-16 security
+
+- **A new password ends the impersonations that user had started.** A stolen session could outlive a password reset that way.
+- New: `While` ends an impersonation when the person who started it loses the right to it.
+
+## plugins/backup/v0.1.0-alpha.3
+2026-12-16 security
+
+- **The PostgreSQL password stays off the command line,** where every user of the server could read it while a backup ran.
+
+## admin/v0.1.0-alpha.16
+2026-12-15
+
+Better starting code.
+
+- The generator turns a typed status into a badge, a Select and a filter, shows an integer price as money, and fills a slug from the name.
+- Deleting a record still in use says that other records use it.
+- The roles page names every right in words.
+- Fixed: a long menu squeezed its first links.
+
+## admin/v0.1.0-alpha.15
+2026-12-15
+
+- **Fixed: the search box lost text while a search was starting.** "french press" could become "frenchpress" and find nothing.
+- Edge shows one eye, not two, in the password field.
+
+## admin/v0.1.0-alpha.14
+2026-12-15 action
+
+- **Fixed: a search in a translated field** matched the stored JSON. It now matches the text of each language. Thanks to [@OpenDeernet](https://github.com/OpenDeernet), whose first contribution this is.
+- New: [a plugin starter](https://github.com/tungstengo/tungsten/tree/main/examples/plugin-starter) to copy and rename.
+- `admin:doctor` checks `Unique` rules and pivot tables.
+- **Before upgrading:** a typo in `DefaultSort`, `Search`, a slug's source or a count widget now stops the app at startup, with the name to fix.
+
+## plugins/queue/v0.1.0-alpha.3
+2026-12-15 security
+
+- **With roles on, the Queue page is the super role's again,** as its docs say. It had let every role in.
+
+## plugins/health/v0.1.0-alpha.3
+2026-12-15 security
+
+- **With roles on, the System health page is the super role's again,** as its docs say. It had let every role in.
+
+## plugins/backup/v0.1.0-alpha.2
+2026-12-14
+
+- On a public demo, the shared accounts see the backups listed but cannot download them.
+
+## admin/v0.1.0-alpha.13
+2026-12-14 action
+
+- On a public demo, visitors cannot change the shared accounts.
+- [A second live demo](https://full.tungstengo.com/admin) with roles, dashboards and all five official plugins.
+- **Before upgrading:** a column or field the model lacks now stops the app at startup, with the name to fix. It used to show empty, or fail on save.
+
+## admin/v0.1.0-alpha.12
+2026-12-14
+
+- **A save no longer costs every user a full count.** With 100 people working on a table of a million rows, the panel went from 46 to 382 operations a second.
+- New: `admin:doctor` checks the panel against your database after a deploy.
+- The menu no longer loads the dashboard's queries.
+- Fixed: changing your password signed you out of the browser you changed it in.
+
+## admin/v0.1.0-alpha.11
+2026-12-13 action
+
+Made for building the panel with an AI agent.
+
+- The agent skill covers every field, column and setting, and a test keeps it true. [Building with AI agents](/docs/ai-agents/).
+- [llms.txt](https://tungstengo.com/llms.txt) lists every docs page for agents.
+- **Before upgrading:** a relation to a resource that is not registered, or a filter on a missing column, now stops the app at startup.
+
+## admin/v0.1.0-alpha.10
+2026-12-13
+
+- An admin who signed in as a user the panel refuses has a way back to their own account.
+- The installer picks a menu icon for each resource.
+
+## plugins/health/v0.1.0-alpha.2
+2026-12-13
+
+- New: `Skip` leaves out checks an app has no use for.
+
+## admin/v0.1.0-alpha.9
+2026-12-13
+
+- Fixed: models with embedded structs, such as a money type, map to the right columns.
+- Every night the tests run against the newest Laravel for Go and Go.
+
+## admin/v0.1.0-alpha.8
+2026-12-13
+
+- New: `widget.Count` and `widget.CountPerDay` count what the user's own list shows.
+- A stranger filling an account's count of wrong passwords no longer locks out its owner's browser.
+- Faint text meets WCAG AA contrast in every built-in theme.
+- `Config.ImageSources` limits where images may load from.
+
+## plugins/impersonate/v0.1.0-alpha.1
+2026-12-12
+
+- **The first release of [impersonation](/docs/impersonation/):** "Sign in as" a user, with a banner to come back.
+
+## plugins/backup/v0.1.0-alpha.1
+2026-12-12
+
+- **The first release of [backups](/docs/backups/):** the database every day and on demand, the last seven kept, listed to download.
+
+## plugins/logs/v0.1.0-alpha.1
+2026-12-12
+
+- **The first release of the [log viewer](/docs/log-viewer/):** the app's warnings and errors, searchable, kept for 14 days.
+
+## plugins/health/v0.1.0-alpha.1
+2026-12-12
+
+- **The first release of [system health](/docs/system-health/):** the database, cache, disk, queue, scheduler and settings on one page.
+
+## plugins/queue/v0.1.0-alpha.2
+2026-12-12
+
+- Needs the panel's alpha.7. Nothing else changed.
+
+## admin/v0.1.0-alpha.7
+2026-12-12
+
+- An action or a page's form can send the browser on with `action.Redirect`.
+- A plugin can put a banner above every page.
+- Fixed: a Media field without a disk failed on upload. It uses the `public` disk.
+
+## plugins/queue/v0.1.0-alpha.1
+2026-12-12
+
+- **The first official plugin, the [queue monitor](/docs/queue-monitor/):** waiting and failed jobs with Retry, and each scheduled task's runs.
+
+## admin/v0.1.0-alpha.6
+2026-12-12
+
+- A plugin can add event listeners, scheduled tasks, commands and jobs to the app.
+
+## admin/v0.1.0-alpha.5
+2026-12-12 security action
+
+- **Uploads no save used are deleted after a day,** and a user may upload 500 MB a day.
+- Exports, imports and dashboards have rate limits.
+- **When upgrading:** run `migrate`, and run Laravel's scheduler so the clean-up happens.
+
+## admin/v0.1.0-alpha.4
+2026-12-12 security
+
+- **The panel checks the CSRF token on every write itself,** whatever the app's own middleware does.
+- Wrong passwords are limited for each address and each account too.
+- A click on a picture on a record's page opens it large.
+
+## admin/v0.1.0-alpha.3
+2026-12-11 security action
+
+Fixes from a second security review.
+
+- Lists and the dashboard clean rich text, and a notification's link must be safe to open.
+- **Before upgrading:** the profile page refuses ids, timestamps and file fields, and an action's form refuses uploads. An app that had one does not start until it is removed.
+
+## admin/v0.1.0-alpha.2
+2026-12-11 security action
+
+Fixes from a first security review.
+
+- A File field takes only the record's own files and what its user uploaded for it.
+- **When upgrading, if you use roles and widgets:** add `VisibleTo` to each widget, or only the super role sees it.
+
+## admin/v0.1.0-alpha.1
+2026-12-11
+
+**The first public alpha.** Lists, forms, filters, actions, relations, roles, two-factor sign-in, tenancy, dashboards, a media library, translations, themes, import and export, and an activity log, on SQLite, PostgreSQL and MySQL.
