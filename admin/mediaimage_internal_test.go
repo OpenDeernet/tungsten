@@ -1,9 +1,12 @@
 package admin
 
 import (
+	"context"
 	"image"
 	"image/color"
+	"sync"
 	"testing"
+	"time"
 )
 
 func TestShrinkAveragesAndKeepsEdgesClean(t *testing.T) {
@@ -41,17 +44,116 @@ func TestShrinkAveragesAndKeepsEdgesClean(t *testing.T) {
 	}
 }
 
-func TestDecodeBudgetCountsColourDepth(t *testing.T) {
-	photo := image.Config{Width: 6000, Height: 4000, ColorModel: color.YCbCrModel}  // 24 MP JPEG
-	deep := image.Config{Width: 6000, Height: 4000, ColorModel: color.NRGBA64Model} // 24 MP 16-bit PNG
-	huge := image.Config{Width: 8000, Height: 6000, ColorModel: color.RGBAModel}    // 48 MP
-	if decodeBytes(photo) > maxDecodeBytes || decodeBytes(deep) > maxDecodeBytes {
-		t.Errorf("a 24 MP picture is over the budget: %d, %d", decodeBytes(photo), decodeBytes(deep))
+// jpegHeader is the start of a JPEG: its frame header alone, for a picture
+// of three channels with the colour ones at a quarter of the size.
+func jpegHeader(marker byte, w, h int) []byte {
+	return []byte{0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, marker, 0, 17, 8, byte(h >> 8), byte(h), byte(w >> 8), byte(w), 3, 1, 0x22, 0, 2, 0x11, 0, 3, 0x11, 0}
+}
+
+func TestDecodeBudget(t *testing.T) {
+	png := make([]byte, 33)
+	interlaced := make([]byte, 33)
+	interlaced[28] = 1
+	for _, c := range []struct {
+		name   string
+		w, h   int
+		model  color.Model
+		format string
+		raw    []byte
+		ok     bool
+	}{
+		{"a 48 MP photo", 8000, 6000, color.YCbCrModel, "jpeg", jpegHeader(0xc0, 8000, 6000), true},
+		{"a 24 MP progressive photo", 6000, 4000, color.YCbCrModel, "jpeg", jpegHeader(0xc2, 6000, 4000), true},
+		{"a 48 MP progressive photo", 8000, 6000, color.YCbCrModel, "jpeg", jpegHeader(0xc2, 8000, 6000), false},
+		{"a JPEG without a readable frame", 6000, 4000, color.YCbCrModel, "jpeg", []byte{0xff, 0xd8, 0, 0, 0, 0, 0}, false},
+		{"a 48 MP PNG", 8000, 6000, color.NRGBAModel, "png", png, true},
+		{"a 48 MP interlaced PNG", 8000, 6000, color.NRGBAModel, "png", interlaced, false},
+		{"a 24 MP 16-bit PNG", 6000, 4000, color.NRGBA64Model, "png", png, true},
+		{"a 30 MP 16-bit PNG", 6000, 5000, color.RGBA64Model, "png", png, false},
+		// Times 8 or 12 bytes a pixel these pass an int64, and came out negative.
+		{"a size that overflows", 1_000_000_000, 900_000_000, color.NRGBA64Model, "png", png, false},
+		{"the largest size a PNG can claim", 1<<31 - 1, 1<<31 - 1, color.NRGBA64Model, "png", png, false},
+		{"no size", 0, 10, color.NRGBAModel, "png", png, false},
+	} {
+		n, ok := decodeBytes(image.Config{Width: c.w, Height: c.h, ColorModel: c.model}, c.format, c.raw)
+		if ok != c.ok || n < 0 || n > maxDecodeBytes {
+			t.Errorf("%s: %d MB, ok %v, want %v", c.name, n>>20, ok, c.ok)
+		}
 	}
-	if decodeBytes(huge) <= maxDecodeBytes {
-		t.Errorf("a 48 MP picture fits the budget: %d", decodeBytes(huge))
+}
+
+// Pictures decoded at once share one budget, and one that waits gives up
+// with its request.
+func TestDecodeBudgetIsShared(t *testing.T) {
+	b := newBudget(100)
+	var mu sync.Mutex
+	var now, most int64
+	var wg sync.WaitGroup
+	for i := range 40 {
+		n := int64(10 + i*2)
+		wg.Go(func() {
+			if !b.take(t.Context(), n) {
+				t.Error("gave up without a reason")
+				return
+			}
+			mu.Lock()
+			now += n
+			most = max(most, now)
+			mu.Unlock()
+			time.Sleep(time.Millisecond)
+			mu.Lock()
+			now -= n
+			mu.Unlock()
+			b.give(n)
+		})
 	}
-	if deep16 := (image.Config{Width: 6000, Height: 5000, ColorModel: color.RGBA64Model}); decodeBytes(deep16) <= maxDecodeBytes {
-		t.Errorf("a 30 MP 16-bit picture fits the budget: %d", decodeBytes(deep16))
+	wg.Wait()
+	if most > 100 || b.free != 100 {
+		t.Errorf("at most %d of 100 were out, %d are back", most, b.free)
+	}
+
+	b.take(t.Context(), 60)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if b.take(ctx, 50) {
+		t.Error("a request that ended still got its share")
+	}
+}
+
+// Shrinking converts a few rows at a time; every kind of picture comes out
+// as it would from a whole copy.
+func TestShrinkReadsEveryColourModel(t *testing.T) {
+	at := func(x, y int) color.NRGBA { return color.NRGBA{uint8(x * 3), uint8(y * 5), uint8(x + y), 255} }
+	r := image.Rect(3, 2, 70, 47) // not at the origin
+	ycc := image.NewYCbCr(r, image.YCbCrSubsampleRatio444)
+	deep, flat := image.NewNRGBA64(r), image.NewRGBA(r)
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			c := at(x, y)
+			deep.Set(x, y, c)
+			flat.Set(x, y, c)
+			yy, cb, cr := color.RGBToYCbCr(c.R, c.G, c.B)
+			ycc.Y[ycc.YOffset(x, y)], ycc.Cb[ycc.COffset(x, y)], ycc.Cr[ycc.COffset(x, y)] = yy, cb, cr
+		}
+	}
+	want := shrink(flat, 10, 7)
+	// One target pixel, averaged by hand.
+	x0, x1, y0, y1 := 4*67/10, 5*67/10, 3*45/7, 4*45/7
+	sum, n := 0, 0
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
+			sum, n = sum+int(at(x+3, y+2).R), n+1
+		}
+	}
+	if got := int(want.RGBAAt(4, 3).R); got != sum/n {
+		t.Errorf("averaged to %d, want %d", got, sum/n)
+	}
+	for name, img := range map[string]image.Image{"YCbCr": ycc, "16-bit": deep} {
+		got := shrink(img, 10, 7)
+		for i := range got.Pix {
+			if d := int(got.Pix[i]) - int(want.Pix[i]); d < -2 || d > 2 {
+				t.Fatalf("%s differs at byte %d: %d, want %d", name, i, got.Pix[i], want.Pix[i])
+			}
+		}
 	}
 }

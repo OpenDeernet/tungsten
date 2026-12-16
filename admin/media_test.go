@@ -1,7 +1,10 @@
 package admin_test
 
 import (
+	"encoding/binary"
 	"fmt"
+	"hash/crc32"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -191,4 +194,22 @@ func TestMediaOnTheDefaultDisk(t *testing.T) {
 	client.Disk("public").AssertExists(path)
 	id := jsonID(t, client.PostJSON("/admin/api/r/gifts", map[string]any{"name": "Mug", "photos": []any{map[string]any{"path": path, "name": "mug.png"}}}).AssertCreated())
 	client.GetJSON(fmt.Sprintf("/admin/api/view/gifts/%d", id)).AssertOK().AssertJSONPath("data.photos.0.name", "mug.png")
+}
+
+// A tiny file whose header claims a size past an int64 once multiplied is
+// kept without thumbnails; it used to pass the size check and panic.
+func TestMediaWithAnImpossibleSize(t *testing.T) {
+	client := newGiftApp(t)
+	chunk := func(kind string, data []byte) []byte {
+		out := binary.BigEndian.AppendUint32(nil, uint32(len(data)))
+		body := append([]byte(kind), data...)
+		out = append(out, body...)
+		return binary.BigEndian.AppendUint32(out, crc32.ChecksumIEEE(body))
+	}
+	header := binary.BigEndian.AppendUint32(binary.BigEndian.AppendUint32(nil, 1_000_000_000), 900_000_000)
+	file := slices.Concat([]byte("\x89PNG\r\n\x1a\n"), chunk("IHDR", append(header, 16, 6, 0, 0, 0)), chunk("IDAT", []byte{0x78, 0x9c, 0x63, 0, 0, 0, 1, 0, 1}), chunk("IEND", nil))
+
+	up := client.Upload("/admin/api/upload?resource=gifts&field=photos", nil, webtest.File{Field: "file", Name: "x.png", Content: file}).AssertCreated()
+	client.PostJSON("/admin/api/r/gifts", map[string]any{"name": "Mug", "photos": []any{map[string]any{"path": jsonField(t, up, "path"), "name": "x.png"}}}).AssertCreated()
+	client.AssertDatabaseHas("admin_media", db.Values{"name": "x.png", "conversions": nil})
 }
