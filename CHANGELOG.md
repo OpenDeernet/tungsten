@@ -6,9 +6,16 @@ Newest first, one part for each release: `admin/v…` is the panel, `plugins/<na
 
 ## Unreleased
 
+Nothing yet.
+
+## admin/v0.1.0-alpha.23 (2026-12-17)
+
 - A dashboard's number whose comparison with the days before fails is logged. It lost its percentage without a word.
 - The interface is built with Vite 8 and TypeScript 7, with the icons of lucide-react 1.x. Nothing for an app to do.
-- `plugins/backup` fixed: each backup the disk refused left a goroutine running until the app restarted.
+
+## plugins/backup/v0.1.0-alpha.5 (2026-12-17)
+
+- Fixed: each backup the disk refused, such as on a full disk, left a goroutine running until the app restarted. The backup failed with its error, as it should.
 
 ## admin/v0.1.0-alpha.22 (2026-12-17)
 

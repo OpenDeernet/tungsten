@@ -3,6 +3,19 @@ heading is its date, then "security" if it fixes a weakness and "action" if
 some apps must do something when they upgrade. Keep each to what a user would
 notice; the release on GitHub has the rest. This paragraph is not shown.
 
+## admin/v0.1.0-alpha.23
+2026-12-17
+
+A small release. Nothing to do when you upgrade.
+
+- A [dashboard](/docs/dashboards/) number whose comparison with the days before fails says why in the log. It lost its percentage without a word.
+- The interface is built with newer tools and icons. It looks and works as before.
+
+## plugins/backup/v0.1.0-alpha.5
+2026-12-17
+
+- Fixed: each backup the disk refused, such as on a full disk, left a little work hanging in memory until the app restarted.
+
 ## admin/v0.1.0-alpha.22
 2026-12-17 security action
 
