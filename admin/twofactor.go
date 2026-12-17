@@ -352,9 +352,7 @@ func (p *Panel) spendCode(r *web.Request, userID, code, recovery string) (bool, 
 			for i, h := range hashes {
 				if subtle.ConstantTimeCompare([]byte(h), []byte(want)) == 1 {
 					rest, _ := json.Marshal(append(hashes[:i:i], hashes[i+1:]...))
-					// Only the request that removes it signs in.
-					n, err := db.Table(twoFactorTable).WhereEq("user_id", userID).WhereEq("recovery", *row.Recovery).Update(r, db.Values{"recovery": string(rest)})
-					return n == 1, err
+					return claimRecovery(r, userID, *row.Recovery, string(rest))
 				}
 			}
 		}
@@ -368,7 +366,20 @@ func (p *Panel) spendCode(r *web.Request, userID, code, recovery string) (bool, 
 	if step == 0 {
 		return false, nil
 	}
-	n, err := db.Table(twoFactorTable).WhereEq("user_id", userID).WhereLt("last_step", step).Update(r, db.Values{"last_step": step})
+	return claimStep(r, userID, step)
+}
+
+// claimStep marks a code's step as used, and reports whether this request
+// did it: of two that read the row before either wrote, one signs in.
+func claimStep(ctx context.Context, userID string, step int64) (bool, error) {
+	n, err := db.Table(twoFactorTable).WhereEq("user_id", userID).WhereLt("last_step", step).Update(ctx, db.Values{"last_step": step})
+	return n == 1, err
+}
+
+// claimRecovery is claimStep for a recovery code: was are the stored codes
+// as the request read them, rest those left without the one it was given.
+func claimRecovery(ctx context.Context, userID, was, rest string) (bool, error) {
+	n, err := db.Table(twoFactorTable).WhereEq("user_id", userID).WhereEq("recovery", was).Update(ctx, db.Values{"recovery": rest})
 	return n == 1, err
 }
 

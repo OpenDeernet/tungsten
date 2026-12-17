@@ -28,7 +28,7 @@ The panel aims to be safe without configuration: each protection below is on by 
 c.TwoFactor = admin.TwoFactor[models.User]()
 ```
 
-Users turn it on from their Security page with any authenticator app and get recovery codes. Secrets are stored encrypted with your app's key; recovery codes only as HMACs keyed with it and bound to their user, so a leaked table cannot be searched offline. Wrong codes are limited to 5 a minute and 30 a day at sign-in, and 5 a minute while turning it on; each code and recovery code works once.
+Users turn it on from their Security page with any authenticator app and get recovery codes. Secrets are stored encrypted with your app's key; recovery codes only as HMACs keyed with it and bound to their user, so a leaked table cannot be searched offline. Wrong codes are limited to 5 a minute and 30 in a row at sign-in, then one every 48 minutes, and 5 a minute while turning it on; each code and recovery code works once.
 
 ## Password reset
 

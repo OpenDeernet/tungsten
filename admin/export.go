@@ -24,7 +24,7 @@ import (
 // exportLimit caps one CSV download; past it the file says so on its last
 // line instead of silently stopping. The download is streamed, so the cap
 // is about the time it takes, not the server's memory.
-const exportLimit = 1_000_000
+var exportLimit = 1_000_000 // a test sets it lower
 
 const exportChunk = 1000
 

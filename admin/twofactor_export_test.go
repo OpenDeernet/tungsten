@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"context"
 	"time"
 )
 
@@ -12,4 +13,26 @@ func TOTPCode(secret string, at time.Time) string {
 		panic(err)
 	}
 	return totp(raw, at.Unix()/totpPeriod)
+}
+
+// ClaimStep and ClaimRecovery are tried directly: what they decide depends
+// on two requests meeting at one moment.
+var (
+	ClaimStep     = claimStep
+	ClaimRecovery = claimRecovery
+)
+
+// SetExportLimit lowers the most rows an export holds, and returns what puts
+// it back.
+func SetExportLimit(n int) (restore func()) {
+	was := exportLimit
+	exportLimit = n
+	return func() { exportLimit = was }
+}
+
+// HoldDecoding takes the whole budget for decoding pictures, as one large
+// picture does, and returns what gives it back.
+func HoldDecoding() (release func()) {
+	decoding.take(context.Background(), maxDecodeBytes)
+	return func() { decoding.give(maxDecodeBytes) }
 }

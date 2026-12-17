@@ -90,7 +90,7 @@ func newAuthApp(t *testing.T, extra ...func(*admin.Config)) *laraveltest.Client 
 				change(c)
 			}
 		})},
-	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL(), "SESSION_DRIVER": "memory", "BCRYPT_ROUNDS": "4"}),
+	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL(), "SESSION_DRIVER": "memory", "BCRYPT_ROUNDS": "4"}), laraveltest.FakeDisk("public"),
 		resetIDs, laraveltest.RefreshDatabase)
 
 	for _, u := range []User{
