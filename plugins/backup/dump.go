@@ -139,6 +139,9 @@ func gzipOnto(ctx context.Context, disk, from, to string) error {
 	}
 	defer in.Close()
 	r, w := io.Pipe()
+	// A disk that gives up before the end leaves the goroutine writing to
+	// nobody: closing the reader ends it.
+	defer func() { _ = r.Close() }()
 	go func() {
 		gz := gzip.NewWriter(w)
 		_, err := io.Copy(gz, in)

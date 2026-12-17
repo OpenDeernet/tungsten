@@ -1,13 +1,45 @@
 package backup
 
 import (
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	laravel "go.laravel.com"
+	"go.laravel.com/laraveltest"
+	"go.laravel.com/storage"
 	"go.laravel.com/web"
 )
+
+// A backup the disk refuses leaves no goroutine behind: one a day would
+// pile up for as long as the disk is full or misconfigured.
+func TestARefusedBackupLeavesNothingRunning(t *testing.T) {
+	client := laraveltest.New(t, laravel.Options{}, laraveltest.FakeDisk("local"))
+	from := filepath.Join(t.TempDir(), "dump")
+	if err := os.WriteFile(from, make([]byte, 1<<20), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// A file where the directory should be: the disk cannot write below it.
+	if err := storage.Use("local").Put(client.Context(), "backups", []byte("x")); err != nil {
+		t.Fatal(err)
+	}
+	if err := gzipOnto(client.Context(), "local", from, "backups/a.gz"); err == nil {
+		t.Fatal("the disk took the backup")
+	}
+	running := func() bool {
+		buf := make([]byte, 1<<20)
+		return strings.Contains(string(buf[:runtime.Stack(buf, true)]), "gzipOnto.func")
+	}
+	for deadline := time.Now().Add(5 * time.Second); running(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the goroutine that packs the backup still runs")
+		}
+	}
+}
 
 // Neither database's password is on the command line, where every user of
 // the server could read it.

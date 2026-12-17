@@ -1,7 +1,11 @@
 package admin_test
 
 import (
+	"bytes"
 	"encoding/json"
+	"log/slog"
+	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -180,4 +184,35 @@ func TestADashboardWhoseWidgetsDoNotParseStillOpens(t *testing.T) {
 	}
 	ada.GetJSON("/admin/api/dashboards/1").AssertOK().AssertJSONPath("name", "Sales").AssertJSONCount("widgets", 0)
 	ada.GetJSON("/admin/api/dashboards/1/data").AssertOK().AssertJSONCount("data", 0)
+}
+
+// A number whose comparison cannot be computed shows without its change,
+// and the log says why. The days before hold two amounts whose sum is more
+// than SQLite counts to.
+func TestAFailedComparisonIsLogged(t *testing.T) {
+	if testDatabaseURL() != "sqlite::memory:" {
+		t.Skip("the other databases add these amounts up")
+	}
+	client, owner, _ := newDashboardApp(t)
+	for range 2 {
+		if err := model.Create(client.Context(), &Product{Name: "Huge", Price: math.MaxInt64, CreatedAt: time.Now().AddDate(0, 0, -45)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ada := client.ActingAs(&owner)
+	ada.PostJSON("/admin/api/dashboards", map[string]any{"name": "Sales", "widgets": []any{
+		map[string]any{"id": "sum", "type": "stat", "resource": "products", "metric": "sum", "column": "price", "date": "created_at", "days": 30},
+	}}).AssertCreated()
+
+	var log bytes.Buffer
+	was := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	defer slog.SetDefault(was)
+	body := ada.GetJSON("/admin/api/dashboards/1/data").AssertOK().AssertJSONPath("data.0.data.value", 7200).Body
+	if strings.Contains(body, `"delta"`) {
+		t.Errorf("a change with nothing to compare to: %s", body)
+	}
+	if !strings.Contains(log.String(), "could not be compared") {
+		t.Errorf("the log does not say why: %s", log.String())
+	}
 }

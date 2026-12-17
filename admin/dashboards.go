@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strconv"
@@ -247,7 +248,10 @@ func (p *Panel) widgetData(r *web.Request, w DashboardWidget) (any, error) {
 		}
 		if w.Date != "" && days > 0 {
 			before, err := run("SELECT " + agg + " AS " + lg.Quote(r, "v") + from + since(start.AddDate(0, 0, -days), start))
-			if err == nil && len(before) > 0 && before[0].V != nil && *before[0].V != 0 {
+			if err != nil {
+				// The number itself is right: it is shown without its change.
+				slog.WarnContext(r, "admin: a dashboard's number could not be compared with the days before", "resource", w.Resource, "error", err)
+			} else if len(before) > 0 && before[0].V != nil && *before[0].V != 0 {
 				d := (stat.Value - *before[0].V) / *before[0].V * 100
 				stat.Delta = &d
 			}
