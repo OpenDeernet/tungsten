@@ -3,6 +3,25 @@ heading is its date, then "security" if it fixes a weakness and "action" if
 some apps must do something when they upgrade. Keep each to what a user would
 notice; the release on GitHub has the rest. This paragraph is not shown.
 
+## admin/v0.1.0-alpha.22
+2026-12-17 security action
+
+A security release. Please update, first of all if a resource's `Query` holds an OR.
+
+- **An OR in `Query` could make the panel take another record.** Opening, saving or deleting one record could reach a different one, and under Tenancy a list could show another tenant's rows. What `Query` adds is now kept [on its own](/docs/resources/#query-which-rows-a-user-sees). A `Query` without an OR was not affected.
+- **What `VisibleTo` hides stays hidden** as a label in other resources, as a name in the activity log, and in a list's order.
+- **Demo accounts** can no longer be changed by a visitor through the app's own users page.
+- Uploads sent at the same moment share the daily quota, and the hourly clean-up works until none is left.
+- The activity log holds changes to settings, profiles and two-factor sign-in, and goes back in time without page numbers.
+- Fixed: an edit form opened while someone else saved the record could undo their change without asking.
+- Fixed: amounts in Excel exports show their currency's own number of decimals.
+- **Check your forms** if a `VisibleWhen` field looks at another one: it is now hidden along with it. [Upgrading](/docs/upgrading/#things-only-you-can-check).
+
+## plugins/impersonate/v0.1.0-alpha.4
+2026-12-17
+
+- **The activity log names who is really behind a change** made while signed in as another user: `Ada Admin → Cem Customer`. [How it works](/docs/impersonation/#how-it-works).
+
 ## admin/v0.1.0-alpha.21
 2026-12-16
 

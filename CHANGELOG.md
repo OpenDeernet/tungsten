@@ -6,6 +6,10 @@ Newest first, one part for each release: `admin/v…` is the panel, `plugins/<na
 
 ## Unreleased
 
+Nothing yet.
+
+## admin/v0.1.0-alpha.22 (2026-12-17)
+
 - **Security, please update:** an OR in a resource's `Query`, such as `q.WhereEq("published", true).OrWhereEq("owner_id", id)`, reached past the panel's own conditions. Opening, saving or deleting one record could take another, deleting one of a `SoftDeletes` resource could move every record the OR let through to the trash, and under Tenancy a list could show other tenants' rows. What `Query` adds is kept in parentheses now. A `Query` without an OR was never affected. `Query` can no longer leave the tenant either, not even by starting a query of its own.
 - **Security:** a column or field hidden with `VisibleTo` could still be read as a relation's label in another resource's list, picker or export (it shows `#12` now), as a record's name in the activity log, and from the order of a list whose `DefaultSort` it is. And an app that returns the same slice from `Form()` each time lost the hidden fields for everyone.
 - **Security:** a visitor of a public demo could change the demo account's password through the app's own users resource. A demo account's row can no longer be changed or deleted by a demo visitor.
@@ -16,7 +20,7 @@ Newest first, one part for each release: `admin/v…` is the panel, `plugins/<na
 - Fixed: a `VisibleWhen` field that looks at a field which is itself hidden is hidden and not written. The app does not start when fields wait for each other in a circle.
 - Fixed: an action's redirect or a notification's link with a tab or line break in it could lead to another site; a `next` with `..` in it could leave the panel after signing in.
 - Fixed: a CSV cell with a formula behind a line break or an invisible character is escaped too.
-- The activity log holds changes to the settings, to users' own profiles and to two-factor sign-in, by name and without values. What someone changes while signed in as another user is logged under both names (with the next release of the impersonation plugin). A plugin of your own can do the same: implement `admin.Standin`.
+- The activity log holds changes to the settings, to users' own profiles and to two-factor sign-in, by name and without values. What someone changes while signed in as another user is logged under both names (with `plugins/impersonate/v0.1.0-alpha.4`). A plugin of your own can do the same: implement `admin.Standin`.
 - The activity page goes from newer to older without page numbers: the total counted entries about records the reader may not open, and could leave a page empty.
 - A viewer of a shared dashboard no longer gets the definition of a widget built on what they may not see.
 - A user keeps at most 50 saved views of each resource.
@@ -28,6 +32,10 @@ Newest first, one part for each release: `admin/v…` is the panel, `plugins/<na
 - A file that cannot be deleted with its record is logged, with its disk and path. It stayed behind without a word.
 - A save over 1 MB says that it is too large, not that it is no JSON; an upload or import answered by something other than the panel is an error, not a success, and says so when the session has expired.
 - Fixed: a custom action's button was shown to users whose role may not run actions, and a header action's to those its `Can` refuses. The server refused them, as it still does; the buttons are no longer offered.
+
+## plugins/impersonate/v0.1.0-alpha.4 (2026-12-17)
+
+- What someone changes in the panel while signed in as another user is in the activity log under both names, such as `Ada Admin → Cem Customer`. It was logged as the other user's own doing. Needs `admin/v0.1.0-alpha.22` or later for it; with an older panel the plugin works as before.
 
 ## admin/v0.1.0-alpha.21 (2026-12-16)
 
