@@ -13,12 +13,12 @@ export default defineConfig({
         outDir: '../dist',
         emptyOutDir: true,
         cssCodeSplit: false,
-        rollupOptions: {
+        rolldownOptions: {
             input: 'src/main.tsx',
             output: {
                 entryFileNames: 'app.js',
                 assetFileNames: (asset) => (asset.names?.[0]?.endsWith('.css') ? 'style.css' : 'assets/[name]-[hash][extname]'),
-                inlineDynamicImports: true,
+                codeSplitting: false,
             },
         },
     },
