@@ -180,6 +180,8 @@ export interface Schema {
     // tenants are the tenants this user may switch between; tenant is the current one.
     tenants?: Tenant[];
     tenant?: Tenant;
+    // tenant_label is what the app calls a tenant; without it "Workspace".
+    tenant_label?: string;
     // locales are the content languages of Translatable fields, the default first.
     locales?: string[];
     // dashboards is whether users may build their own dashboards.

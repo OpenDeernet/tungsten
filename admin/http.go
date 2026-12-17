@@ -155,8 +155,9 @@ type schemaResponse struct {
 	SavedViews    bool `json:"saved_views,omitempty"`
 	// Tenants are the tenants this user may switch between; Tenant is the
 	// current one.
-	Tenants []Tenant `json:"tenants,omitempty"`
-	Tenant  *Tenant  `json:"tenant,omitempty"`
+	Tenants     []Tenant `json:"tenants,omitempty"`
+	Tenant      *Tenant  `json:"tenant,omitempty"`
+	TenantLabel string   `json:"tenant_label,omitempty"`
 	// TwoFactor is whether users may turn on sign-in codes.
 	TwoFactor bool `json:"two_factor,omitempty"`
 	// Roles is whether this user may edit the role matrix.
@@ -220,7 +221,7 @@ func (p *Panel) schemaFor(r *web.Request) schemaResponse {
 	out.Roles = p.cfg.Roles != nil && superOnly(r) == nil
 	out.TwoFactor = p.cfg.TwoFactor != nil
 	if s := tenantOf(r); s != nil {
-		out.Tenants, out.Tenant = s.all, &s.current
+		out.Tenants, out.Tenant, out.TenantLabel = s.all, &s.current, p.cfg.Tenancy.Label
 	}
 	out.Settings = len(p.cfg.Settings) > 0 && p.settingsAllowed(r) == nil
 	for _, res := range p.visible(r) {

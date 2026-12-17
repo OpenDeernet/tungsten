@@ -285,7 +285,7 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
                                                 )}
                                             </th>
                                         ))}
-                                        {hasMenu && <th scope="col" className="w-12"><span className="sr-only">{t.rowActions}</span></th>}
+                                        {hasMenu && <th scope="col" className={`w-12 ${pinned} bg-[color-mix(in_oklab,var(--color-surface-sunken)_60%,var(--color-surface))]`}><span className="sr-only">{t.rowActions}</span></th>}
                                     </tr>
                                 </thead>
                                 <tbody className={list.isFetching && list.isPlaceholderData ? 'opacity-60 transition-opacity' : ''}>
@@ -294,7 +294,7 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
                                             key={String(row.id)}
                                             onClick={openRow(row.id)}
                                             aria-selected={selectable ? selected.has(row.id) : undefined}
-                                            className={`cursor-pointer border-b border-line transition-colors last:border-0 ${selected.has(row.id) ? 'bg-accent-soft/60' : 'hover:bg-surface-sunken/50'}`}
+                                            className={`group cursor-pointer border-b border-line transition-colors last:border-0 ${selected.has(row.id) ? 'bg-accent-soft/60' : 'hover:bg-surface-sunken/50'}`}
                                         >
                                             {selectable && (
                                                 <td className="w-10 pl-4" onClick={(e) => e.stopPropagation()}>
@@ -317,7 +317,7 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
                                                 </td>
                                             ))}
                                             {hasMenu && (
-                                                <td className="w-12 pr-2 text-right">
+                                                <td className={`w-12 pr-2 text-right ${pinned} ${selected.has(row.id) ? 'bg-[color-mix(in_oklab,var(--color-accent-soft)_60%,var(--color-surface))]' : 'bg-surface group-hover:bg-[color-mix(in_oklab,var(--color-surface-sunken)_50%,var(--color-surface))]'}`}>
                                                     <RowMenu
                                                         actions={allowed}
                                                         editHref={editable && !trashed ? `${listURL}/${row.id}/edit` : undefined}
@@ -349,7 +349,7 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
                                                     ) : null}
                                                 </td>
                                             ))}
-                                            {hasMenu && <td />}
+                                            {hasMenu && <td className={`${pinned} bg-surface-sunken`} />}
                                         </tr>
                                     </tfoot>
                                 )}
@@ -440,6 +440,13 @@ function PageButton({ label, disabled, onClick, children }: { label: string; dis
 }
 
 // cellPad keeps image columns narrow and snug against the next column.
+// pinned keeps a row's menu at the right edge while a wide table scrolls
+// under it: on a phone the menu was out of sight, and scrolling to it took
+// the record's name away. The fade before it has the cell's own colour. A
+// pinned cell is a layer of its own, so the one whose menu is open goes
+// above the cells of the rows below it.
+const pinned = "sticky right-0 before:pointer-events-none before:absolute before:inset-y-0 before:-left-3 before:w-3 before:bg-inherit before:[mask-image:linear-gradient(to_left,#000,transparent)] before:content-[''] has-aria-expanded:z-20";
+
 function cellPad(c: ColumnSpec): string {
     return c.type === 'image' ? 'w-12 pr-0 pl-4' : 'px-4';
 }

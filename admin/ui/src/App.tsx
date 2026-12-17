@@ -107,7 +107,7 @@ export function App({ path, brand }: { path: string; brand: string }) {
                     </a>
                     {schema.data?.notifications && <Bell path={path} navigate={navigate} />}
                 </div>
-                {schema.data?.tenant && schema.data.tenants && <TenantPicker path={path} tenant={schema.data.tenant} tenants={schema.data.tenants} />}
+                {schema.data?.tenant && schema.data.tenants && <TenantPicker path={path} tenant={schema.data.tenant} tenants={schema.data.tenants} label={schema.data.tenant_label} />}
                 <div className="px-3 pt-3">
                     <button
                         type="button"
@@ -202,7 +202,8 @@ export function App({ path, brand }: { path: string; brand: string }) {
             </aside>
 
             <main className="adm-main flex min-w-0 flex-1 flex-col overflow-hidden">
-                <MobileMenu brand={schema.data?.brand ?? brand} resources={resources} current={current} path={path} navigate={navigate} bell={!!schema.data?.notifications} profile={!!schema.data?.profile} security={!!schema.data?.two_factor} settings={!!schema.data?.settings} roles={!!schema.data?.roles} pages={pages} page={url.pathname} />
+                <MobileMenu brand={schema.data?.brand ?? brand} resources={resources} current={current} path={path} navigate={navigate} bell={!!schema.data?.notifications} profile={!!schema.data?.profile} security={!!schema.data?.two_factor} activity={!!schema.data?.activity} dashboards={!!schema.data?.dashboards} settings={!!schema.data?.settings} roles={!!schema.data?.roles} pages={pages} page={url.pathname} />
+                {schema.data?.tenant && schema.data.tenants && <TenantPicker compact path={path} tenant={schema.data.tenant} tenants={schema.data.tenants} label={schema.data.tenant_label} />}
                 {schema.data?.banners?.map((b, i) => <BannerBar key={i} banner={b} notify={notify} />)}
                 {schema.isPending && <Centered><LoaderCircle className="size-5 animate-spin text-ink-faint" /></Centered>}
                 {schema.isError && schema.error instanceof ApiError && (schema.error.data.banners as Banner[] | undefined)?.map((b, i) => <BannerBar key={i} banner={b} notify={notify} />)}
@@ -298,7 +299,7 @@ function MenuLink({ label, icon, count, href, active, onClick }: { label: string
 
 // MobileMenu replaces the sidebar on narrow screens: the brand, then one
 // picker for every page.
-function MobileMenu({ brand, resources, current, path, navigate, bell, profile, security, settings, roles, pages, page }: {
+function MobileMenu({ brand, resources, current, path, navigate, bell, profile, security, activity, dashboards, settings, roles, pages, page }: {
     brand: string;
     resources: ResourceSchema[];
     current?: ResourceSchema;
@@ -307,12 +308,14 @@ function MobileMenu({ brand, resources, current, path, navigate, bell, profile, 
     bell: boolean;
     profile: boolean;
     security: boolean;
+    activity: boolean;
+    dashboards: boolean;
     settings: boolean;
     roles: boolean;
     pages: PageSpec[];
     page: string;
 }) {
-    const own = page === `${path}/settings` ? 'settings' : page === `${path}/roles` ? 'roles' : page.startsWith(`${path}/p/`) ? page.slice(path.length + 1) : '';
+    const own = page === `${path}/activity` ? 'activity' : page.startsWith(`${path}/dashboards`) ? 'dashboards' : page === `${path}/settings` ? 'settings' : page === `${path}/roles` ? 'roles' : page.startsWith(`${path}/p/`) ? page.slice(path.length + 1) : '';
     return (
         <div className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2.5 md:hidden">
             <BrandMark brand={brand} />
@@ -325,6 +328,8 @@ function MobileMenu({ brand, resources, current, path, navigate, bell, profile, 
                     onChange={(e) => navigate(e.target.value.startsWith('#') ? `${path}/${e.target.value.slice(1)}` : e.target.value ? `${path}/r/${e.target.value}` : path)}
                 >
                     <option value="">{t.dashboard}</option>
+                    {activity && <option value="#activity">{t.activity}</option>}
+                    {dashboards && <option value="#dashboards">{t.dashboardsTitle}</option>}
                     {settings && <option value="#settings">{t.settings}</option>}
                     {roles && <option value="#roles">{t.roles}</option>}
                     {resources.map((r) => <option key={r.slug} value={r.slug}>{r.label}</option>)}
@@ -340,13 +345,13 @@ function MobileMenu({ brand, resources, current, path, navigate, bell, profile, 
 
 // TenantPicker switches the workspace; the whole panel reloads in it, so no
 // list or count of the previous one lingers in a cache.
-function TenantPicker({ path, tenant, tenants, compact }: { path: string; tenant: Tenant; tenants: Tenant[]; compact?: boolean }) {
+function TenantPicker({ path, tenant, tenants, label, compact }: { path: string; tenant: Tenant; tenants: Tenant[]; label?: string; compact?: boolean }) {
     const [busy, setBusy] = useState(false);
     if (tenants.length < 2 && compact) return null;
     return (
-        <div className={compact ? 'relative min-w-0' : 'px-3 pt-1'}>
-            <label htmlFor={compact ? 'tenant-mobile' : 'tenant'} className={compact ? 'sr-only' : 'px-1 text-[11px] font-semibold tracking-[0.06em] text-ink-faint uppercase'}>{t.tenant}</label>
-            <div className="relative mt-1">
+        <div className={compact ? 'border-b border-line bg-surface px-4 py-2 md:hidden' : 'px-3 pt-1'}>
+            <label htmlFor={compact ? 'tenant-mobile' : 'tenant'} className={compact ? 'sr-only' : 'px-1 text-[11px] font-semibold tracking-[0.06em] text-ink-faint uppercase'}>{label || t.tenant}</label>
+            <div className={compact ? 'relative' : 'relative mt-1'}>
                 <select
                     id={compact ? 'tenant-mobile' : 'tenant'}
                     value={String(tenant.id)}

@@ -161,20 +161,29 @@ test('an action with a form checks it, then runs', async ({ page }) => {
     await expect(rows(page).getByRole('switch')).toHaveAttribute('aria-checked', 'true');
 });
 
-test('the row menu stays open after a scroll just before it, and closes on one after', async ({ page }) => {
-    await page.setViewportSize({ width: 900, height: 500 });
+test('the row menu stays with its row: open while the table scrolls under it, closed when the row moves', async ({ page }) => {
+    await page.setViewportSize({ width: 780, height: 500 });
     await page.goto('r/companies');
     const button = rows(page).first().getByRole('button', { name: 'Row actions' });
     await expect(button).toBeAttached();
     // In one go, as a click right after a scroll is.
     await button.evaluate((el: HTMLElement) => {
-        el.scrollIntoView({ inline: 'end', block: 'nearest', behavior: 'instant' });
+        el.closest('table')!.parentElement!.scrollTo({ left: 30, behavior: 'instant' });
         el.click();
     });
     const menu = page.getByRole('menu');
     await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
     await expect(menu).toBeVisible();
-    await page.locator('main table').evaluate((el) => el.parentElement!.scrollBy({ left: -80, behavior: 'instant' }));
+    // Sideways the button stays where it is, and so does its menu.
+    const table = page.locator('main table');
+    expect(await table.evaluate((el) => { el.parentElement!.scrollTo({ left: 0, behavior: 'instant' }); return el.parentElement!.scrollWidth - el.parentElement!.clientWidth; })).toBeGreaterThan(30);
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
+    await expect(menu).toBeVisible();
+    await table.evaluate((el) => {
+        let box = el.parentElement;
+        while (box && box.scrollHeight <= box.clientHeight + 40) box = box.parentElement;
+        box!.scrollBy({ top: 40, behavior: 'instant' });
+    });
     await expect(menu).toHaveCount(0);
 });
 
@@ -327,4 +336,54 @@ test('a long action form scrolls, and shows what its handler refuses', async ({ 
     await last.scrollIntoViewIfNeeded();
     await expect(last).toBeInViewport();
     await expect(dialog.getByRole('button', { name: 'Move to category' })).toBeInViewport({ ratio: 1 });
+});
+
+// On a phone a row's menu is in sight without scrolling the table, beside
+// the record's name, and nothing of the rows below lies over it when open.
+test('a row menu is in reach on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('r/companies');
+    const row = rows(page).first();
+    const menu = row.getByRole('button', { name: 'Row actions' });
+    await expect(row.getByRole('link').first()).toBeInViewport();
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await menu.click();
+    const items = page.getByRole('menuitem');
+    await expect(items.first()).toBeVisible();
+    // The topmost element over the whole right edge of the menu is the menu.
+    const covered = await page.getByRole('menu').evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const over: string[] = [];
+        for (let y = box.top + 4; y < box.bottom - 4; y += 6) {
+            const top = document.elementFromPoint(box.right - 6, y);
+            if (!el.contains(top)) over.push(`${top?.tagName} at ${Math.round(y)}`);
+        }
+        return over;
+    });
+    expect(covered).toEqual([]);
+});
+
+// Someone who works in several tenants can change between them on a phone
+// too, under the name the app has for them.
+test('the tenant picker is there on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const tenants = '&#34;tenants&#34;:[{&#34;id&#34;:1,&#34;name&#34;:&#34;North&#34;},{&#34;id&#34;:2,&#34;name&#34;:&#34;South&#34;}],&#34;tenant&#34;:{&#34;id&#34;:1,&#34;name&#34;:&#34;North&#34;},&#34;tenant_label&#34;:&#34;Branch&#34;,';
+    await page.route('**/r/companies', async (route) => {
+        if (route.request().resourceType() !== 'document') return route.fallback();
+        const answer = await route.fetch();
+        const body = (await answer.text()).replace('&#34;schema&#34;:{', `&#34;schema&#34;:{${tenants}`);
+        return route.fulfill({ response: answer, body });
+    });
+    let picked: unknown;
+    await page.route('**/api/tenant', (route) => {
+        picked = route.request().postDataJSON();
+        return route.fulfill({ json: { redirect: '/admin/activity' } });
+    });
+    await page.goto('r/companies');
+    const picker = page.getByLabel('Branch').last();
+    await expect(picker).toBeVisible();
+    await picker.selectOption({ label: 'South' });
+    await page.waitForURL(/activity/);
+    expect(picked).toEqual({ id: 2 });
+    await expect(page.getByLabel('Menu').last()).toHaveValue('#activity');
 });

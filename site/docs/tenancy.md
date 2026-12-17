@@ -16,7 +16,7 @@ c.Tenancy = &admin.Tenancy{
 }
 ```
 
-`Of` lists the tenants the signed-in user may work in; a user with none may not use the panel.
+`Of` lists the tenants the signed-in user may work in; a user with none may not use the panel. The picker in the menu says "Workspace" above them; `Label: "Team"` calls them what your app does.
 
 ## What is narrowed
 
