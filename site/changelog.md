@@ -8,7 +8,7 @@ notice; the release on GitHub has the rest. This paragraph is not shown.
 
 A small release. Nothing to do when you upgrade.
 
-- A [dashboard](/docs/dashboards/) number whose comparison with the days before fails says why in the log. It lost its percentage without a word.
+- A [dashboard](/docs/user-dashboards/) number whose comparison with the days before fails says why in the log. It lost its percentage without a word.
 - The interface is built with newer tools and icons. It looks and works as before.
 
 ## plugins/backup/v0.1.0-alpha.5
