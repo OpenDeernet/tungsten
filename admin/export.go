@@ -176,8 +176,9 @@ func xlsxCells(table []column.Spec, text []string, row map[string]any) []xlsxCel
 			}
 		case "money":
 			if n, err := strconv.ParseInt(fmt.Sprint(v), 10, 64); err == nil {
-				amount := float64(n) / math.Pow10(column.MinorDigits(c.Currency))
-				out[i] = xlsxCell{Number: &amount, Style: xlsxMoney}
+				digits := column.MinorDigits(c.Currency)
+				amount := float64(n) / math.Pow10(digits)
+				out[i] = xlsxCell{Number: &amount, Style: moneyStyle(digits)}
 			}
 		case "date":
 			if t, ok := v.(time.Time); ok {

@@ -2,6 +2,7 @@ package lg
 
 import (
 	"errors"
+	"log/slog"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/web"
@@ -37,6 +38,20 @@ func Login[U auth.Authenticatable](r *web.Request, user *U, remember bool) error
 
 // Logout signs the user out and renews the session.
 func Logout(r *web.Request) error { return auth.Logout(r) }
+
+// EndSession signs this browser out whatever happens. Logout first renews
+// the user's remember token, and leaves the session as it is when that
+// cannot be written; then the session alone is ended.
+func EndSession(r *web.Request) {
+	err := auth.Logout(r)
+	if err == nil {
+		return
+	}
+	slog.ErrorContext(r, "admin: signing out could not renew the user's remember token; only this browser is signed out", "error", err)
+	if err := auth.LogoutCurrentDevice(r); err != nil {
+		slog.ErrorContext(r, "admin: signing this browser out", "error", err)
+	}
+}
 
 // UpdatePassword stores a new password for the signed-in user. This
 // browser stays signed in; every other session and remember-me cookie of

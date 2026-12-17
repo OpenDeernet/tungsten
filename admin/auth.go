@@ -260,7 +260,7 @@ func (p *Panel) login(r *web.Request) *web.Response {
 	// A valid account without panel access is signed out again, so a
 	// customer's login cannot linger in the admin's session cookie.
 	if err := p.access(r); err != nil {
-		_ = lg.Logout(r)
+		lg.EndSession(r)
 		return web.JSON(map[string]string{"message": "This account cannot use the admin panel."}).WithStatus(http.StatusForbidden)
 	}
 

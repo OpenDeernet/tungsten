@@ -238,6 +238,29 @@ test('a file that is not what its name says is refused', async ({ page }) => {
     await expect(page.getByText('Drop an image here, or choose one')).toBeVisible();
 });
 
+test('an upload counts only when the panel itself answered', async ({ page }) => {
+    await page.goto('r/companies/new');
+    await tab(page, 'Contact and media').click();
+    const logo = page.locator('input[type=file]').first();
+    // A proxy's own page, with a 200.
+    await page.route('**/api/upload?*', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Please wait</h1>' }));
+    await logo.setInputFiles(picture('logo.png'));
+    await expect(page.getByText('The server sent an answer the panel cannot read.')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Change', exact: true })).toHaveCount(0);
+    await page.unroute('**/api/upload?*');
+
+    // With something typed, a session that has ended keeps the page and says so.
+    await tab(page, 'General').click();
+    await field(page, 'name').fill('Typed first');
+    await tab(page, 'Contact and media').click();
+    await page.waitForLoadState('networkidle');
+    await page.context().clearCookies();
+    await logo.setInputFiles(picture('logo.png'));
+    await expect(page.getByText('Your session has expired.')).toBeVisible();
+    await tab(page, 'General').click();
+    await expect(field(page, 'name')).toHaveValue('Typed first');
+});
+
 test('a step does not let an empty required field by', async ({ page }) => {
     await page.goto('r/users/new');
     await page.getByRole('button', { name: 'Next' }).click();

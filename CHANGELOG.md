@@ -6,6 +6,12 @@ Newest first, one part for each release: `admin/v…` is the panel, `plugins/<na
 
 ## Unreleased
 
+- Fixed: an edit form opened at the moment someone else saved the record could show the old values under the new version, and saving it put them back without the "someone else saved this" question. Values and version come from one read now, and a version that cannot be read is an error, not an unchecked save.
+- Fixed: an export reads its rows as it goes, and one that had left the user's `Query` or tenant since the export began was written with its new contents. Rows are read inside the user's scope, as their ids are.
+- Fixed: in an Excel export, amounts in currencies with three decimals (KWD) were shown with two, and those without any (JPY) with two zeros. The numbers were right.
+- A customer refused by the panel is signed out of this browser even when their remember token cannot be renewed, and the failure is logged.
+- A file that cannot be deleted with its record is logged, with its disk and path. It stayed behind without a word.
+- A save over 1 MB says that it is too large, not that it is no JSON; an upload or import answered by something other than the panel is an error, not a success, and says so when the session has expired.
 - Fixed: a custom action's button was shown to users whose role may not run actions, and a header action's to those its `Can` refuses. The server refused them, as it still does; the buttons are no longer offered.
 
 ## admin/v0.1.0-alpha.21 (2026-12-16)

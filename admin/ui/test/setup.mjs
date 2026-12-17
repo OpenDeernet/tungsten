@@ -1,6 +1,6 @@
 // Lets the tests import the panel's own .ts modules as the bundler does:
 // a relative import without an extension finds the .ts file, and the few
-// browser globals the modules read at load time exist. No dependency.
+// browser globals the modules read at load time exist.
 import { registerHooks } from 'node:module';
 
 registerHooks({

@@ -317,7 +317,7 @@ func (p *Panel) loginTwoFactor(r *web.Request) *web.Response {
 	}
 	r.Session().Put(passedKey, pending.ID)
 	if err := p.access(r); err != nil {
-		_ = lg.Logout(r)
+		lg.EndSession(r)
 		return web.JSON(map[string]string{"message": "This account cannot use the admin panel."}).WithStatus(http.StatusForbidden)
 	}
 	return web.JSON(map[string]string{"redirect": safeNext(fmt.Sprint(body["next"]), p.cfg.Path)})

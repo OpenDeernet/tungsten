@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"math"
 	"net/http"
 	"slices"
@@ -546,7 +547,7 @@ func discardPrepared(ctx context.Context, fields []field.Field, taken map[string
 				continue
 			}
 			for _, path := range conversionsOf(ctx, mediaRow{Conversions: &text}) {
-				_ = lg.Disk(ctx, spec.Disk).Delete(ctx, path)
+				deleteFile(ctx, spec.Disk, lg.Disk(ctx, spec.Disk), path)
 			}
 		}
 	}
@@ -608,8 +609,8 @@ func sniff(ctx context.Context, disk *storage.Disk, path string) ([]byte, error)
 
 // removeMediaFiles deletes files whose rows are gone, with their
 // conversions. A file another row still names (AddMedia may attach one
-// file twice) is kept. A file that cannot be deleted is left; the row is
-// what the panel shows.
+// file twice) is kept. A file that cannot be deleted is left, and logged; the
+// row is what the panel shows.
 func removeMediaFiles(ctx context.Context, rows []mediaRow) {
 	for _, row := range rows {
 		name := ""
@@ -617,13 +618,24 @@ func removeMediaFiles(ctx context.Context, rows []mediaRow) {
 			name = *row.Disk
 		}
 		disk := lg.Disk(ctx, name)
-		if n, err := db.Table(mediaTable).WhereEq("path", row.Path).Count(ctx); err != nil || n > 0 {
+		if n, err := db.Table(mediaTable).WhereEq("path", row.Path).Count(ctx); err != nil {
+			slog.WarnContext(ctx, "admin: a deleted record's file stays on the disk: whether another uses it could not be read", "disk", name, "path", row.Path, "error", err)
+			continue
+		} else if n > 0 {
 			continue
 		}
-		_ = disk.Delete(ctx, row.Path)
+		deleteFile(ctx, name, disk, row.Path)
 		for _, p := range conversionsOf(ctx, row) {
-			_ = disk.Delete(ctx, p)
+			deleteFile(ctx, name, disk, p)
 		}
+	}
+}
+
+// deleteFile deletes a file nothing names any more. A failure changes
+// nothing for the user, so it goes to the log, with where the file is.
+func deleteFile(ctx context.Context, name string, disk *storage.Disk, path string) {
+	if err := disk.Delete(ctx, path); err != nil {
+		slog.WarnContext(ctx, "admin: an unused file could not be deleted", "disk", name, "path", path, "error", err)
 	}
 }
 

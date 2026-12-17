@@ -41,6 +41,10 @@ jobs:
           for m in admin demo-app examples/shop examples/gallery examples/plugin-starter plugins/*; do (cd "$m" && GOWORK=off go mod tidy -diff); done
       - name: go vet
         run: go vet $MODULES
+      - name: each plugin builds on the oldest panel its go.mod names
+        # The workspace builds them on this commit's panel instead.
+        run: |
+          for m in plugins/*; do (cd "$m" && GOWORK=off go build ./...); done
       - name: go test
         run: go test -race $MODULES
       - name: the site (its own go.work)

@@ -189,10 +189,12 @@ func (b Base[T]) sortedIDs(r *web.Request, self Resource, q listQuery, table []c
 	return query.Limit(limit).Pluck[any](r, "id")
 }
 
-// rowsByID reads the rows with the given ids, already checked to be in
-// scope, in the order of ids.
-func (b Base[T]) rowsByID(r *web.Request, _ Resource, ids []any, names []string) ([]map[string]any, error) {
-	rows, err := model.Query[T]().WhereIn("id", ids).Get(r)
+// rowsByID reads the rows with the given ids, in the order of ids. The
+// resource's Query and the tenant apply again: an export reads its ids at the
+// start and its rows as it goes, and one that has left the user's scope
+// since, with whatever it holds now, is left out.
+func (b Base[T]) rowsByID(r *web.Request, self Resource, ids []any, names []string) ([]map[string]any, error) {
+	rows, err := b.queried(r, self).WhereIn("id", ids).Get(r)
 	if err != nil {
 		return nil, fmt.Errorf("listing: %w", err)
 	}

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -367,9 +368,20 @@ func (p *Panel) show(r *web.Request) *web.Response {
 			cols = append(cols, f.Spec().Name)
 		}
 	}
+	// The version comes from the same read as the values. Read after them, it
+	// could be that of a save made in between: the form would show the old
+	// values under the new version, and write them back without a conflict.
+	shown := slices.Contains(cols, updatedAt)
+	if !shown && lg.HasColumn(res.modelType(), updatedAt) {
+		cols = append(cols, updatedAt)
+	}
 	values, err := res.find(r, res, r.PathValue("id"), cols)
 	if err != nil {
 		return failRecord(err)
+	}
+	version := versionOf(values)
+	if !shown {
+		delete(values, updatedAt)
 	}
 	for _, f := range fields {
 		if s := f.Spec(); s.Translatable && values[s.Name] != nil {
@@ -440,7 +452,7 @@ func (p *Panel) show(r *web.Request) *web.Response {
 		}
 	}
 
-	return web.JSON(map[string]any{"data": values, "labels": labels, "choices": choices, "urls": fileURLs(r, fields, values), "version": p.version(r, res, r.PathValue("id"))})
+	return web.JSON(map[string]any{"data": values, "labels": labels, "choices": choices, "urls": fileURLs(r, fields, values), "version": version})
 }
 
 func (p *Panel) store(r *web.Request) *web.Response {
@@ -574,7 +586,9 @@ func (p *Panel) updateRecord(r *web.Request) *web.Response {
 		return key, res.update(tr, res, key, values)
 	})
 	if errors.Is(err, errStale) {
-		return p.conflict(r, res, key, p.version(r, res, key))
+		// Without a version the answer still says that there is a conflict.
+		current, _ := p.version(r, res, key)
+		return p.conflict(r, res, key, current)
 	}
 	if resp := brokeUnique(err, fields); resp != nil {
 		return resp
@@ -699,8 +713,11 @@ const maxBody = 1 << 20
 
 func readBody(r *web.Request) (map[string]any, *web.Response) {
 	body := map[string]any{}
-	dec := json.NewDecoder(io.LimitReader(r.Body, maxBody))
-	if err := dec.Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+	limited := &io.LimitedReader{R: r.Body, N: maxBody + 1}
+	if err := json.NewDecoder(limited).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+		if limited.N == 0 {
+			return nil, web.JSON(map[string]string{"message": "This is more than the panel takes in one save (1 MB). Shorten the text, or put large files in a file field."}).WithStatus(http.StatusRequestEntityTooLarge)
+		}
 		return nil, web.JSON(map[string]string{"message": "The request body must be a JSON object."}).WithStatus(http.StatusBadRequest)
 	}
 	return body, nil
@@ -771,20 +788,19 @@ func atoi(s string, fallback int) int {
 // version is what an edit form saw of the record: its updated_at, or "" for
 // a model without one. Sent back as "_version", it lets a save notice that
 // someone else changed the record in the meantime.
-func (p *Panel) version(r *web.Request, res Resource, key string) string {
-	if !lg.HasColumn(res.modelType(), "updated_at") {
-		return ""
+func (p *Panel) version(r *web.Request, res Resource, key string) (string, error) {
+	if !lg.HasColumn(res.modelType(), updatedAt) {
+		return "", nil
 	}
-	values, err := res.find(r, res, key, []string{"updated_at"})
-	if err != nil {
-		return ""
-	}
-	return versionOf(values)
+	values, err := res.find(r, res, key, []string{updatedAt})
+	return versionOf(values), err
 }
+
+const updatedAt = "updated_at"
 
 // versionOf is a record's version: its updated_at, to the nanosecond.
 func versionOf(values map[string]any) string {
-	if t, ok := deref(values["updated_at"]).(time.Time); ok {
+	if t, ok := deref(values[updatedAt]).(time.Time); ok {
 		return t.UTC().Format(time.RFC3339Nano)
 	}
 	return ""
@@ -804,7 +820,10 @@ func (p *Panel) checkVersion(r *web.Request, res Resource, key string, body map[
 	if seen == "" {
 		return nil
 	}
-	current := p.version(r, res, key)
+	current, err := p.version(r, res, key)
+	if err != nil {
+		return failRecord(err)
+	}
 	if current == "" || current == seen {
 		return nil
 	}

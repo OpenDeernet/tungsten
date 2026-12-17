@@ -321,15 +321,17 @@ export class ApiError extends Error {
 const csrfToken = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+    // A FormData body (a file) sets its own content type.
+    const form = body instanceof FormData;
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (method !== 'GET') headers['X-CSRF-TOKEN'] = csrfToken;
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
 
     const res = await fetch(url, {
         method,
         headers,
         credentials: 'same-origin',
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : form ? body : JSON.stringify(body),
     });
 
     if (!res.ok) {
@@ -349,7 +351,14 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
         if (res.headers.get('X-CSRF-Error') === 'token-mismatch') message = t.sessionExpired;
         throw new ApiError(res.status, message, errors, data);
     }
-    return (res.status === 204 ? undefined : res.json()) as Promise<T>;
+    if (res.status === 204) return undefined as T;
+    try {
+        return (await res.json()) as T;
+    } catch {
+        // A success that is not the panel's, such as a proxy's own page:
+        // taking it for one would save a file or an import that is not there.
+        throw new ApiError(res.status, t.badAnswer);
+    }
 }
 
 const get = <T,>(url: string) => request<T>('GET', url);
@@ -456,15 +465,7 @@ export function fetchTotals(path: string): Promise<{ resources: { slug: string; 
 export async function uploadFile(path: string, slug: string, field: string, file: File): Promise<{ path: string; url: string }> {
     const body = new FormData();
     body.append('file', file);
-    const res = await fetch(`${path}/api/upload?resource=${encodeURIComponent(slug)}&field=${encodeURIComponent(field)}`, {
-        method: 'POST',
-        headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
-        credentials: 'same-origin',
-        body,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new ApiError(res.status, data.message ?? res.statusText, data.errors ?? {});
-    return data;
+    return request('POST', `${path}/api/upload?resource=${encodeURIComponent(slug)}&field=${encodeURIComponent(field)}`, body);
 }
 
 export interface ImportResult {
@@ -481,20 +482,16 @@ export interface ImportResult {
 export async function importFile(path: string, slug: string, file: File, dryRun: boolean): Promise<{ ok: boolean; result: ImportResult; fileError?: string }> {
     const body = new FormData();
     body.append('file', file);
-    const res = await fetch(`${path}/api/r/${encodeURIComponent(slug)}/import${dryRun ? '?dry_run=1' : ''}`, {
-        method: 'POST',
-        headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
-        credentials: 'same-origin',
-        body,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.status === 422 && Array.isArray(data.errors)) return { ok: false, result: data };
-    if (res.status === 422) {
-        const e = data.errors?.file?.[0];
-        return { ok: false, result: data, fileError: e ? t.rule(e.rule, e.value) : data.message };
+    try {
+        return { ok: true, result: await request<ImportResult>('POST', `${path}/api/r/${encodeURIComponent(slug)}/import${dryRun ? '?dry_run=1' : ''}`, body) };
+    } catch (err) {
+        if (!(err instanceof ApiError) || err.status !== 422) throw err;
+        const result = err.data as unknown as ImportResult;
+        // A list names rows; an object, what is wrong with the file.
+        if (Array.isArray(err.data.errors)) return { ok: false, result };
+        const e = err.errors.file?.[0];
+        return { ok: false, result, fileError: e ? t.rule(e.rule, e.value) : err.message };
     }
-    if (!res.ok) throw new ApiError(res.status, data.message ?? res.statusText);
-    return { ok: true, result: data };
 }
 
 export const importTemplateURL = (path: string, slug: string) => `${path}/api/r/${encodeURIComponent(slug)}/import/template`;

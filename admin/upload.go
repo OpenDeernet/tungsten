@@ -99,7 +99,7 @@ func (p *Panel) upload(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if err := noteUpload(r, spec.Disk, stored, form.File.Size); err != nil {
-		_ = disk.Delete(r, stored)
+		deleteFile(r, spec.Disk, disk, stored)
 		return web.Fail(err)
 	}
 	url, err := disk.URL(r, stored)
