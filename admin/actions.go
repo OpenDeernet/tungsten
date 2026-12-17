@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"unicode"
 
 	"go.laravel.com/db"
 	"go.laravel.com/web"
@@ -273,9 +274,10 @@ func (p *Panel) checkActions() error {
 }
 
 // sitePath is p when it is a path on this site, else "": an action's
-// redirect may not send the browser to another site.
+// redirect may not send the browser to another site. A browser drops a tab
+// or line break in an address, which makes "/<tab>/elsewhere" another host.
 func sitePath(p string) string {
-	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.HasPrefix(p, "/\\") || strings.ContainsAny(p, "\r\n") {
+	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.HasPrefix(p, "/\\") || strings.ContainsFunc(p, unicode.IsControl) {
 		return ""
 	}
 	return p

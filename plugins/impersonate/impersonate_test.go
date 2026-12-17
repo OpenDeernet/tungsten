@@ -74,6 +74,11 @@ func newApp(t *testing.T, change ...func(*laravel.Middleware)) (*laraveltest.Cli
 
 func newAppWith(t *testing.T, listeners []laravel.Listener, change ...func(*laravel.Middleware)) (*laraveltest.Client, map[string]int64) {
 	t.Helper()
+	return newAppOf(t, nil, listeners, change...)
+}
+
+func newAppOf(t *testing.T, configure func(*admin.Config), listeners []laravel.Listener, change ...func(*laravel.Middleware)) (*laraveltest.Client, map[string]int64) {
+	t.Helper()
 	client := laraveltest.New(t, laravel.Options{
 		Listeners:  listeners,
 		Drivers:    []db.Driver{sqlite.Driver},
@@ -94,6 +99,9 @@ func newAppWith(t *testing.T, listeners []laravel.Listener, change ...func(*lara
 			}
 			c.Resources = []admin.Resource{Users{}}
 			c.Plugins = []admin.Plugin{imp}
+			if configure != nil {
+				configure(c)
+			}
 		})},
 	}, laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite::memory:", "SESSION_DRIVER": "memory", "BCRYPT_ROUNDS": "4"}), laraveltest.RefreshDatabase)
 

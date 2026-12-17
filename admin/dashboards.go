@@ -571,6 +571,15 @@ func (p *Panel) showDashboard(r *web.Request) *web.Response {
 	if widgets == nil {
 		widgets = []DashboardWidget{}
 	}
+	// A shared dashboard may read a resource or a column this viewer may not
+	// see: of such a widget they get its place and the title its owner gave it.
+	if row.UserID != auth.ID(r) {
+		for i, w := range widgets {
+			if p.checkWidget(r, w) != "" {
+				widgets[i] = DashboardWidget{ID: w.ID, Title: w.Title, Type: w.Type, Size: w.Size}
+			}
+		}
+	}
 	return web.JSON(map[string]any{"id": row.ID, "name": row.Name, "shared": row.Shared, "mine": row.UserID == auth.ID(r), "widgets": widgets})
 }
 
@@ -634,13 +643,13 @@ func (p *Panel) dashboardData(r *web.Request) *web.Response {
 	}
 	result := make([]out, len(widgets))
 	for i, w := range widgets {
-		result[i] = out{ID: w.ID, Currency: p.currencyOf(r, w)}
+		result[i] = out{ID: w.ID}
 		data, err := p.widgetData(r, w)
 		if err != nil {
 			result[i].Failed = true
 			continue
 		}
-		result[i].Data = data
+		result[i].Data, result[i].Currency = data, p.currencyOf(r, w)
 	}
 	return web.JSON(map[string]any{"data": result})
 }

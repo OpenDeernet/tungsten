@@ -10,6 +10,7 @@ import { ApiError, fetchProfile, fetchSettings, saveProfile, saveSettings, type 
 import { FieldInput } from './fields';
 import { t } from './i18n';
 import { useUnsavedGuard } from './router';
+import { conditionsOf } from './conditions';
 import { cellClass, FieldRow, FormFailed, gridClass, initialValues, sectionsOf, ShownWhen, type Values } from './RecordForm';
 
 // The server's default profile fields are labelled in English; show them in
@@ -136,7 +137,7 @@ function PageEditor({ path, notify, queryKey, title, intro, page, save, withCurr
                             )}
                             <div className={gridClass(section)}>
                                 {section.fields.map((field) => (
-                                    <ShownWhen key={field.name} control={control} field={field} className={cellClass(field, section)}>
+                                    <ShownWhen key={field.name} control={control} field={field} conditions={conditionsOf(field, page.form)} className={cellClass(field, section)}>
                                         <Controller
                                             name={field.name}
                                             control={control}

@@ -8,6 +8,8 @@ import (
 
 	"go.laravel.com/auth"
 	"go.laravel.com/web"
+
+	"github.com/tungstengo/tungsten/admin/internal/lg"
 )
 
 // A demo account is shared by everyone trying the panel, so what one
@@ -94,10 +96,30 @@ func IsDemoAccount(r *web.Request) bool {
 	return ok && p.demoUser(r)
 }
 
+// keepsDemoAccount refuses a demo visitor's change to a demo account's own
+// row, through a resource of the app's users: its password and role stay as
+// the sign-in page promises the next visitor. Other users are theirs to try.
+func keepsDemoAccount(r *web.Request, record any) error {
+	p, ok := r.Context().Value(panelKey{}).(*Panel)
+	if !ok || !p.demoUser(r) {
+		return nil
+	}
+	user, ok := lg.Account(record)
+	if !ok {
+		return nil
+	}
+	if email, _ := lg.Values(record, []string{"email"})["email"].(string); p.demo.has(user.AuthIdentifier()) || p.isDemoEmail(email) {
+		return auth.Deny(demoRefusal)
+	}
+	return nil
+}
+
+const demoRefusal = "This is a shared demo account: its password, email and sign-in settings stay as they are for the next visitor."
+
 // refuseDemo answers a demo account's attempt to change the account itself.
 func (p *Panel) refuseDemo(r *web.Request) *web.Response {
 	if !p.demoUser(r) {
 		return nil
 	}
-	return web.JSON(map[string]string{"message": "This is a shared demo account: its password, email and sign-in settings stay as they are for the next visitor."}).WithStatus(http.StatusForbidden)
+	return web.JSON(map[string]string{"message": demoRefusal}).WithStatus(http.StatusForbidden)
 }

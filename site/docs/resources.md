@@ -58,6 +58,8 @@ func (Companies) Query(r *web.Request, q *model.Builder[models.Company]) *model.
 }
 ```
 
+Add your conditions to the `q` you are given. An OR is fine: the panel puts what you add in parentheses, so `q.WhereEq("published", true).OrWhereEq("owner_id", u.ID)` never reaches past the record being opened or the current tenant.
+
 ## Can: what a user may do
 
 `Can` allows or denies each operation. `record` is the record in question, or nil for questions about the resource as a whole, such as listing it or creating one:
@@ -88,7 +90,7 @@ A record that others still point to with a foreign key is not deleted: the panel
 
 ## Hiding a column or field from some users
 
-`VisibleTo` on a column or field removes it for users it does not allow, everywhere at once: the list, the record page, the form, exports, search, filters, writes and the activity log.
+`VisibleTo` on a column or field removes it for users it does not allow, everywhere at once: the list, the record page, the form, exports, search, filters, writes and the activity log. Other resources that show the column as a label, through a `BelongsTo`, show the record's number to those users, such as `#12`.
 
 ```go
 column.Money("cost").Currency("EUR").VisibleTo(isManager)

@@ -160,6 +160,13 @@ func (p *Panel) updateSettings(r *web.Request) *web.Response {
 		if _, err := db.Table(settingsTable).Upsert(r, rows, []string{"name"}, []string{"value", "updated_at"}); err != nil {
 			return web.Fail(err)
 		}
+		// Names only: a setting may be a secret, and not every reader of the
+		// log may see each one.
+		names := make([]string, len(rows))
+		for i, row := range rows {
+			names[i] = row["name"].(string)
+		}
+		p.logPanel(r, settingsEntries, "", "settings", names...)
 	}
 	return web.JSON(map[string]any{"saved": true})
 }

@@ -9,6 +9,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { ApiError, type ActionSpec, type ResourceSchema } from './api';
 import { FieldInput } from './fields';
 import { t } from './i18n';
+import { conditionsOf } from './conditions';
 import { FieldRow, initialValues, isMarker, ShownWhen, type Values } from './RecordForm';
 
 export function ActionFormDialog({ path, resource, action, count, busy, onCancel, onSubmit }: {
@@ -56,7 +57,7 @@ export function ActionFormDialog({ path, resource, action, count, busy, onCancel
                 </header>
                 <div className="flex flex-col gap-5 p-5">
                     {form.filter((f) => !isMarker(f)).map((field) => (
-                        <ShownWhen key={field.name} control={control} field={field} className="min-w-0">
+                        <ShownWhen key={field.name} control={control} field={field} conditions={conditionsOf(field, form)} className="min-w-0">
                             <Controller
                                 name={field.name}
                                 control={control}

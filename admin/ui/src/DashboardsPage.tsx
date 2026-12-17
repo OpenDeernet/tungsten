@@ -213,6 +213,8 @@ function WidgetTile({ widget, data, loading, sources }: { widget: DashboardWidge
 const metricLabel = (m: DashboardWidget['metric']) => ({ count: t.metricCount, sum: t.metricSum, avg: t.metricAvg, min: t.metricMin, max: t.metricMax })[m];
 
 function autoTitle(w: DashboardWidget, sources: DashboardSource[]): string {
+    // Another user's widget on something this user may not see comes bare.
+    if (!w.resource) return t.widgetHidden;
     const s = sources.find((x) => x.slug === w.resource);
     const col = s?.numbers.find((c) => c.name === w.column)?.label;
     const metric = metricLabel(w.metric);

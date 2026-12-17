@@ -159,6 +159,7 @@ func (p *Panel) askForCode(r *web.Request) *web.Response {
 
 type pendingLogin struct {
 	ID       string `json:"id"`
+	Email    string `json:"email"`
 	Remember bool   `json:"remember"`
 	Until    int64  `json:"until"`
 }
@@ -254,7 +255,7 @@ func (p *Panel) beginTwoFactor(r *web.Request, email, password string, remember 
 	if row == nil || row.ConfirmedAt == nil {
 		return false, p.cfg.TwoFactor.login(r, id, remember)
 	}
-	r.Session().Put(pendingKey, pendingLogin{ID: id, Remember: remember, Until: date.Now(r).Add(pendingFor).Unix()})
+	r.Session().Put(pendingKey, pendingLogin{ID: id, Email: email, Remember: remember, Until: date.Now(r).Add(pendingFor).Unix()})
 	return true, nil
 }
 
@@ -320,7 +321,12 @@ func (p *Panel) loginTwoFactor(r *web.Request) *web.Response {
 		lg.EndSession(r)
 		return web.JSON(map[string]string{"message": "This account cannot use the admin panel."}).WithStatus(http.StatusForbidden)
 	}
-	return web.JSON(map[string]string{"redirect": safeNext(fmt.Sprint(body["next"]), p.cfg.Path)})
+	res := web.JSON(map[string]string{"redirect": safeNext(fmt.Sprint(body["next"]), p.cfg.Path)})
+	if pending.Email == "" {
+		return res // signed in elsewhere, and only asked for the code here
+	}
+	p.markDemo(r, pending.Email)
+	return p.rememberDevice(r, res, pending.Email)
 }
 
 // spendCode checks a code or a recovery code for a user and uses it up:
@@ -514,6 +520,7 @@ func (p *Panel) confirmTwoFactor(r *web.Request) *web.Response {
 	}
 	// This session just showed a code from the app.
 	r.Session().Put(passedKey, auth.ID(r))
+	p.logAccount(r, "two_factor_on")
 	return web.JSON(map[string]any{"recovery_codes": plain})
 }
 
@@ -536,6 +543,7 @@ func (p *Panel) disableTwoFactor(r *web.Request) *web.Response {
 	if _, err := db.Table(twoFactorTable).WhereEq("user_id", auth.ID(r)).Delete(r); err != nil {
 		return web.Fail(err)
 	}
+	p.logAccount(r, "two_factor_off")
 	return web.JSON(map[string]bool{"enabled": false})
 }
 
@@ -567,6 +575,7 @@ func (p *Panel) newRecovery(r *web.Request) *web.Response {
 	if n == 0 {
 		return web.JSON(map[string]string{"message": "Two-factor sign-in is off."}).WithStatus(http.StatusConflict)
 	}
+	p.logAccount(r, "recovery_codes")
 	return web.JSON(map[string]any{"recovery_codes": plain})
 }
 

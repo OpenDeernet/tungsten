@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"unicode"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/web"
@@ -70,8 +71,15 @@ func (p *Panel) loginBuckets(r *web.Request, email string) []loginBucket {
 		{"admin-login:" + email + "|" + r.IP(), loginLimit, true, false},
 		{"admin-login-tries:" + r.IP(), loginAddressTries, false, false},
 	}
-	if !slices.ContainsFunc(p.cfg.DemoAccounts, func(d DemoAccount) bool { return strings.EqualFold(d.Email, email) }) && !knownDevice(r, email) {
-		buckets = append(buckets, loginBucket{"admin-login-account:" + email, loginAccountLimit, true, true})
+	if !p.isDemoEmail(email) && !knownDevice(r, email) {
+		// MySQL finds admin@ under ádmin@ as well, and under more spellings
+		// than could be listed: those with a letter outside ASCII share one
+		// count, or each would be a fresh set of guesses at the account.
+		account := email
+		if strings.ContainsFunc(email, func(c rune) bool { return c > unicode.MaxASCII }) {
+			account = "(not ascii)"
+		}
+		buckets = append(buckets, loginBucket{"admin-login-account:" + account, loginAccountLimit, true, true})
 	}
 	return buckets
 }
@@ -254,7 +262,7 @@ func (p *Panel) login(r *web.Request) *web.Response {
 	}
 	// The password was right; the code is the second step.
 	if twoStep {
-		return p.rememberDevice(r, web.JSON(map[string]bool{"two_factor": true}), email)
+		return web.JSON(map[string]bool{"two_factor": true})
 	}
 
 	// A valid account without panel access is signed out again, so a
@@ -317,6 +325,10 @@ func safeNext(next, base string) string {
 	}
 	u, err := url.Parse(next)
 	if err != nil || next == "" || u.IsAbs() || u.Host != "" || strings.HasPrefix(next, "//") || strings.Contains(next, "\\") {
+		return home
+	}
+	// The browser takes "/admin/../x" for "/x", however the dots are written.
+	if slices.ContainsFunc(strings.Split(u.Path, "/"), func(s string) bool { return s == "." || s == ".." }) {
 		return home
 	}
 	if !strings.HasPrefix(u.Path, "/") || (base != "" && u.Path != base && !strings.HasPrefix(u.Path, base+"/")) {

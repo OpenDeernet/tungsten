@@ -205,7 +205,9 @@ func storedValue(ctx context.Context, spec field.Spec, value any) (any, error) {
 // visibility returns whether a field takes part in this write: it is not on
 // the other form (OnlyOnCreate / OnlyOnEdit), and its VisibleWhen condition
 // holds for the request's value of the controlling field, or, on an edit
-// that leaves it out, the stored one.
+// that leaves it out, the stored one. A field whose controlling field is
+// hidden by a condition of its own is hidden with it, whatever the request
+// says that field holds.
 func (p *Panel) visibility(ctx *web.Request, res Resource, fields []field.Field, body map[string]any, currentKey string) (func(field.Spec) bool, error) {
 	byName := map[string]field.Spec{}
 	for _, f := range fields {
@@ -238,12 +240,13 @@ func (p *Panel) visibility(ctx *web.Request, res Resource, fields []field.Field,
 		}
 	}
 
-	return func(s field.Spec) bool {
-		switch {
-		case s.Only == "create" && currentKey != "", s.Only == "edit" && currentKey == "":
-			return false
-		case s.When == nil:
+	var holds func(s field.Spec) bool
+	holds = func(s field.Spec) bool {
+		if s.When == nil {
 			return true
+		}
+		if by, ok := byName[s.When.Field]; ok && !holds(by) {
+			return false
 		}
 		var v any
 		switch {
@@ -255,6 +258,10 @@ func (p *Panel) visibility(ctx *web.Request, res Resource, fields []field.Field,
 			v, _ = normalize(byName[s.When.Field], byName[s.When.Field].Default)
 		}
 		return slices.ContainsFunc(s.When.Values, func(want any) bool { return fmt.Sprint(want) == fmt.Sprint(v) })
+	}
+	return func(s field.Spec) bool {
+		otherForm := (s.Only == "create" && currentKey != "") || (s.Only == "edit" && currentKey == "")
+		return !otherForm && holds(s)
 	}, nil
 }
 

@@ -264,13 +264,13 @@ export interface ActivityEntry {
 
 export interface ActivityPage {
     data: ActivityEntry[];
-    current_page: number;
-    last_page: number;
-    total: number;
+    // The "before" of the entries after these; null at the end.
+    next: number | null;
 }
 
-export function fetchActivity(path: string, params: { page: number; resource?: string; record?: string }): Promise<ActivityPage> {
-    const q = new URLSearchParams({ page: String(params.page) });
+export function fetchActivity(path: string, params: { before?: number; resource?: string; record?: string }): Promise<ActivityPage> {
+    const q = new URLSearchParams();
+    if (params.before) q.set('before', String(params.before));
     if (params.resource) q.set('resource', params.resource);
     if (params.record) q.set('record', params.record);
     return get(`${path}/api/activity?${q}`);

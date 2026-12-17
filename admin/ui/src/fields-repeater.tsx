@@ -9,6 +9,7 @@ import { Controller, useFieldArray, useWatch, type Control } from 'react-hook-fo
 import type { FieldSpec } from './api';
 import { FieldInput } from './fields';
 import { t } from './i18n';
+import { conditionsOf } from './conditions';
 import { cellClass, FieldRow, initialValues, isMarker, ShownWhen, type Values } from './RecordForm';
 
 interface Props {
@@ -48,9 +49,10 @@ export function RepeaterInput({ field, control, editing, path, slug }: Props) {
                         {subs.map((sub) => {
                             // The sub-field under this item's path; a VisibleWhen looks at its siblings.
                             const name = `${field.name}.${i}.${sub.name}`;
-                            const spec: FieldSpec = { ...sub, name, when: sub.when ? { ...sub.when, field: `${field.name}.${i}.${sub.when.field}` } : undefined };
+                            const spec: FieldSpec = { ...sub, name };
+                            const conditions = conditionsOf(sub, subs).map((c) => ({ ...c, field: `${field.name}.${i}.${c.field}` }));
                             return (
-                                <ShownWhen key={name} control={control} field={spec} className={cellClass(sub, {})}>
+                                <ShownWhen key={name} control={control} field={spec} conditions={conditions} className={cellClass(sub, {})}>
                                     <Controller
                                         name={name}
                                         control={control}

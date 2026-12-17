@@ -177,7 +177,7 @@ func safeLink(u string) bool {
 	case u == "":
 		return true
 	case strings.HasPrefix(u, "/"):
-		return !strings.HasPrefix(u, "//") && !strings.HasPrefix(u, "/\\")
+		return sitePath(u) != ""
 	}
 	parsed, err := url.Parse(u)
 	return err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != ""

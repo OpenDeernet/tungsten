@@ -51,7 +51,7 @@ func detailFor(r *web.Request, res Resource) []column.Spec {
 
 // formFor is the resource's form as this user may see and write it.
 func formFor(r *web.Request, res Resource) []field.Field {
-	return tenantFields(r, res, slices.DeleteFunc(formOf(res), func(f field.Field) bool { return !fieldVisible(r, f) }))
+	return tenantFields(r, res, visibleFields(r, formOf(res)))
 }
 
 // hiddenNames lists the columns and fields this user may not see.
@@ -75,11 +75,15 @@ func hiddenNames(r *web.Request, res Resource) []string {
 	return out
 }
 
-// metaFor is the resource's Meta without hidden columns in its search.
+// metaFor is the resource's Meta without hidden columns in its search and
+// its default sort: the order of the rows tells of the values.
 func metaFor(r *web.Request, res Resource) Meta {
 	meta := res.Meta()
 	hidden := hiddenNames(r, res)
 	meta.Search = slices.DeleteFunc(slices.Clone(meta.Search), func(c string) bool { return slices.Contains(hidden, c) })
+	if slices.Contains(hidden, meta.defaultSortColumn()) {
+		meta.DefaultSort = ""
+	}
 	return meta
 }
 

@@ -72,11 +72,26 @@ func checkMoney(res Resource, fields []field.Field) error {
 	return nil
 }
 
-// checkConditions finds a VisibleWhen that names a field the form lacks.
+// checkConditions finds a VisibleWhen that names a field the form lacks, and
+// fields that wait for each other: none of them would ever be shown.
 func checkConditions(res Resource, fields []field.Field) error {
 	for _, f := range fields {
 		if s := f.Spec(); s.When != nil && !hasInput(fields, s.When.Field) {
 			return fmt.Errorf("admin: field %s of %q is VisibleWhen(%q), which is not a field of its form", s.Name, res.Meta().Slug, s.When.Field)
+		}
+	}
+	waits := map[string]string{}
+	for _, f := range fields {
+		if s := f.Spec(); s.When != nil {
+			waits[s.Name] = s.When.Field
+		}
+	}
+	for name := range waits {
+		at := name
+		for range waits {
+			if at = waits[at]; at == name {
+				return fmt.Errorf("admin: field %s of %q is VisibleWhen a field that waits for it in turn, so neither is ever shown", name, res.Meta().Slug)
+			}
 		}
 	}
 	return nil

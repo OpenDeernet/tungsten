@@ -182,3 +182,34 @@ test('an address that leads nowhere says so', async ({ page }) => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(0);
     await expect(page.locator('main')).not.toBeEmpty();
 });
+
+test('the activity page holds the settings', async ({ page }) => {
+    await page.goto('settings');
+    await page.locator('#field-site_name').fill(unique('Directory'));
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await toast(page, 'Saved.');
+    await menu(page).getByRole('link', { name: 'Activity' }).click();
+    const entry = page.locator('main ol li').filter({ hasText: 'changed the settings' }).first();
+    await entry.getByRole('link', { name: 'Settings' }).click();
+    await expect(page.locator('#field-site_name')).toBeVisible();
+});
+
+// The log is walked by its arrows: no page number tells how much of it is
+// about records this user may not open.
+test('the activity page goes back in time and forward again', async ({ page }) => {
+    const entry = (id: number) => ({ id, resource: '@account', record_id: '', title: null, action: 'profile', user_name: `User ${id}`, created_at: '2026-12-01T10:00:00Z' });
+    await page.route('**/api/activity**', (route) => {
+        const before = new URL(route.request().url()).searchParams.get('before');
+        return route.fulfill({ json: before === '8' ? { data: [entry(7)], next: null } : { data: [entry(9), entry(8)], next: 8 } });
+    });
+    await page.goto('activity');
+    const older = page.getByRole('button', { name: 'Next' });
+    const newer = page.getByRole('button', { name: 'Previous' });
+    await expect(page.getByText('User 9')).toBeVisible();
+    await expect(newer).toBeDisabled();
+    await older.click();
+    await expect(page.getByText('User 7')).toBeVisible();
+    await expect(older).toBeDisabled();
+    await newer.click();
+    await expect(page.getByText('User 9')).toBeVisible();
+});

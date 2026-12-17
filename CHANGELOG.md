@@ -6,6 +6,21 @@ Newest first, one part for each release: `admin/v…` is the panel, `plugins/<na
 
 ## Unreleased
 
+- **Security, please update:** an OR in a resource's `Query`, such as `q.WhereEq("published", true).OrWhereEq("owner_id", id)`, reached past the panel's own conditions. Opening, saving or deleting one record could take another, deleting one of a `SoftDeletes` resource could move every record the OR let through to the trash, and under Tenancy a list could show other tenants' rows. What `Query` adds is kept in parentheses now. A `Query` without an OR was never affected. `Query` can no longer leave the tenant either, not even by starting a query of its own.
+- **Security:** a column or field hidden with `VisibleTo` could still be read as a relation's label in another resource's list, picker or export (it shows `#12` now), as a record's name in the activity log, and from the order of a list whose `DefaultSort` it is. And an app that returns the same slice from `Form()` each time lost the hidden fields for everyone.
+- **Security:** a visitor of a public demo could change the demo account's password through the app's own users resource. A demo account's row can no longer be changed or deleted by a demo visitor.
+- **Security:** the note that spares a known browser the per-account sign-in limit is given after the two-factor code, not after the password alone. Emails with letters outside ASCII share one count, as MySQL takes many spellings for one address.
+- **Security:** a password reset link asked for before the password was changed on the profile page no longer works.
+- **Security:** files uploaded at the same moment could together pass the daily quota, and the hourly clean-up handled 500 unused uploads a run, fewer than one user may send in an hour. It now works until none is left.
+- Fixed: a password sent to the profile's API as a JSON number was stored as an empty one. The panel's own form never does that.
+- Fixed: a `VisibleWhen` field that looks at a field which is itself hidden is hidden and not written. The app does not start when fields wait for each other in a circle.
+- Fixed: an action's redirect or a notification's link with a tab or line break in it could lead to another site; a `next` with `..` in it could leave the panel after signing in.
+- Fixed: a CSV cell with a formula behind a line break or an invisible character is escaped too.
+- The activity log holds changes to the settings, to users' own profiles and to two-factor sign-in, by name and without values. What someone changes while signed in as another user is logged under both names (with the next release of the impersonation plugin). A plugin of your own can do the same: implement `admin.Standin`.
+- The activity page goes from newer to older without page numbers: the total counted entries about records the reader may not open, and could leave a page empty.
+- A viewer of a shared dashboard no longer gets the definition of a widget built on what they may not see.
+- A user keeps at most 50 saved views of each resource.
+- Error pages inside the panel carry a Content-Security-Policy.
 - Fixed: an edit form opened at the moment someone else saved the record could show the old values under the new version, and saving it put them back without the "someone else saved this" question. Values and version come from one read now, and a version that cannot be read is an error, not an unchecked save.
 - Fixed: an export reads its rows as it goes, and one that had left the user's `Query` or tenant since the export began was written with its new contents. Rows are read inside the user's scope, as their ids are.
 - Fixed: in an Excel export, amounts in currencies with three decimals (KWD) were shown with two, and those without any (JPY) with two zeros. The numbers were right.

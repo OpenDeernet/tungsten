@@ -3,6 +3,7 @@ package admin
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"path"
 	"strings"
@@ -75,15 +76,6 @@ func (p *Panel) upload(r *web.Request) *web.Response {
 	if len(errs) > 0 {
 		return invalid(errs)
 	}
-	// The rate above slows a loop down; the quota caps what a day of one
-	// adds to the disk.
-	if over, quota, err := p.overQuota(r, form.File.Size); err != nil {
-		return web.Fail(err)
-	} else if over {
-		errs.add("file", "upload_quota", quota)
-		return invalid(errs)
-	}
-
 	// Only a file this user uploaded for this field may be put in a record
 	// by a save, File and Media alike: its name says so (uploadedHere).
 	disk := lg.Disk(r, spec.Disk)
@@ -94,13 +86,26 @@ func (p *Panel) upload(r *web.Request) *web.Response {
 	if ext := form.File.Extension(); ext != "" {
 		name += "." + ext
 	}
-	stored, err := form.File.StoreAs(r, disk, "admin/"+res.Meta().Slug, name)
+	// The rate above slows a loop down; the quota caps what a day of one
+	// adds to the disk. The note is made before the file is written, so that
+	// files sent together each count the others.
+	folder := "admin/" + res.Meta().Slug
+	expected := folder + "/" + name
+	if over, quota, err := p.takeQuota(r, spec.Disk, expected, form.File.Size); err != nil {
+		return web.Fail(err)
+	} else if over {
+		errs.add("file", "upload_quota", quota)
+		return invalid(errs)
+	}
+	stored, err := form.File.StoreAs(r, disk, folder, name)
 	if err != nil {
+		dropUpload(r, expected)
 		return web.Fail(err)
 	}
-	if err := noteUpload(r, spec.Disk, stored, form.File.Size); err != nil {
+	if stored != expected {
 		deleteFile(r, spec.Disk, disk, stored)
-		return web.Fail(err)
+		dropUpload(r, expected)
+		return web.Fail(fmt.Errorf("admin: an upload was stored as %q, not as %q", stored, expected))
 	}
 	url, err := disk.URL(r, stored)
 	if err != nil {

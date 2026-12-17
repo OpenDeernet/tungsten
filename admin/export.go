@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"go.laravel.com/date"
 	"go.laravel.com/web"
@@ -268,11 +269,19 @@ func exportRow(table []column.Spec, row map[string]any, labels map[string]map[st
 // user typed like "=HYPERLINK(...)" is kept as text.
 func csvSafe(s string) string {
 	// A number such as -5 or +3.2 stays a number; anything else a
-	// spreadsheet would read as a formula, even after leading spaces, does not.
+	// spreadsheet would read as a formula does not, even after leading spaces,
+	// line breaks or signs nobody sees.
 	if _, err := strconv.ParseFloat(s, 64); err == nil {
 		return s
 	}
-	if t := strings.TrimLeft(s, " "); t != "" && strings.ContainsRune("=+-@\t\r", rune(t[0])) {
+	if t := strings.TrimLeft(s, " "); t != "" && strings.ContainsRune("\t\r", rune(t[0])) {
+		return "'" + s
+	}
+	t := strings.TrimLeftFunc(s, func(c rune) bool {
+		return unicode.IsSpace(c) || unicode.IsControl(c) || unicode.Is(unicode.Cf, c)
+	})
+	// Some spreadsheets read the wide signs as the plain ones.
+	if t != "" && strings.ContainsRune("=+-@＝＋－＠", []rune(t)[0]) {
 		return "'" + s
 	}
 	return s

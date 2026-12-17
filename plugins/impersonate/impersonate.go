@@ -52,6 +52,9 @@ const sessionKey = "impersonate.by"
 // ends the impersonation as it ends their other sessions.
 const proofKey = "impersonate.proof"
 
+// nameKey holds that user's name, for the activity log.
+const nameKey = "impersonate.name"
+
 // Plugin is the impersonation. Build it with New, for the app's user type.
 type Plugin[U auth.Authenticatable] struct {
 	allow func(r *web.Request, target *U) error
@@ -203,6 +206,7 @@ func (p *Plugin[U]) start(r *web.Request, in action.Input) (action.Result, error
 	}
 	r.Session().Put(sessionKey, (*by).AuthIdentifier())
 	r.Session().Put(proofKey, proof(by))
+	r.Session().Put(nameKey, p.label(by))
 	// The user who started it showed their own code to reach the panel.
 	admin.PassedTwoFactor(r)
 	slog.WarnContext(r, "impersonation started", "by", (*by).AuthIdentifier(), "as", target.AuthIdentifier())
@@ -260,6 +264,19 @@ func (w watch[U]) Handle(r *web.Request, next web.Next) *web.Response {
 	return next(r)
 }
 
+// Behind names the user who started the impersonation, for the panel's
+// activity log: what they change as someone else is logged as theirs.
+func (p *Plugin[U]) Behind(r *web.Request) string {
+	if !Active(r) {
+		return ""
+	}
+	if name, ok := r.Session().Value[string](nameKey); ok && name != "" {
+		return name
+	}
+	id, _ := r.Session().Value[string](sessionKey)
+	return "#" + id
+}
+
 // stop signs back in the user who started the impersonation.
 func (p *Plugin[U]) stop(r *web.Request) *web.Response {
 	if !Active(r) {
@@ -283,7 +300,7 @@ func (p *Plugin[U]) goBack(r *web.Request) *web.Response {
 	if err := auth.Login(switching(r), by, false); err != nil {
 		return web.Fail(err)
 	}
-	r.Session().Forget(sessionKey, proofKey)
+	r.Session().Forget(sessionKey, proofKey, nameKey)
 	admin.PassedTwoFactor(r)
 	slog.WarnContext(r, "impersonation ended", "by", (*by).AuthIdentifier(), "as", as)
 	return p.answer(r, p.path)

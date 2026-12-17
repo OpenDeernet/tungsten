@@ -9,13 +9,13 @@ import (
 	"net/http"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/pagination"
 	"go.laravel.com/schema"
 	"go.laravel.com/web"
 
@@ -94,6 +94,11 @@ func (p *Panel) logActivity(r *web.Request, res Resource, recordID any, title, a
 	}
 	if p.cfg.User != nil {
 		values["user_name"] = nilIfEmpty(p.cfg.User(r).Name)
+	}
+	// Someone signed in as another user is named first: the change is theirs.
+	if by := p.behind(r); by != "" {
+		name, _ := values["user_name"].(string)
+		values["user_name"] = by + " → " + cmpOr(name, "#"+auth.ID(r))
 	}
 	if s := tenantOf(r); s != nil {
 		values["tenant"] = fmt.Sprint(s.current.ID)
@@ -252,9 +257,63 @@ type activityItem struct {
 	Changes json.RawMessage `json:"changes,omitempty"`
 }
 
+// The log's entries about the panel itself, next to "roles". No resource's
+// slug can be one of these.
+const (
+	settingsEntries = "@settings"
+	accountEntries  = "@account"
+)
+
+// logPanel records a change to the panel's own pages, by the names of what
+// changed.
+func (p *Panel) logPanel(r *web.Request, entries, title, action string, names ...string) {
+	if !p.cfg.ActivityLog {
+		return
+	}
+	var changes any
+	if len(names) > 0 {
+		changes = map[string]any{"fields": names}
+	}
+	p.logActivity(r, formOnly[settingsModel]{slug: entries}, "", title, action, changes)
+}
+
+// logAccount records a change the signed-in user made to their own account.
+func (p *Panel) logAccount(r *web.Request, action string, names ...string) {
+	p.logPanel(r, accountEntries, "", action, names...)
+}
+
+// Standin is a Plugin under which a user works signed in as another, as the
+// impersonation plugin. The activity log names the one behind the change.
+type Standin interface {
+	// Behind names who is really at the keyboard, or is empty when the
+	// signed-in user is.
+	Behind(r *web.Request) string
+}
+
+func (p *Panel) behind(r *web.Request) string {
+	for _, plugin := range p.cfg.Plugins {
+		if s, ok := plugin.(Standin); ok {
+			if name := s.Behind(r); name != "" {
+				return name
+			}
+		}
+	}
+	return ""
+}
+
+const (
+	activityPage = 25
+	// activityScan is how many entries one answer looks through for those
+	// the user may read: each may cost a query.
+	activityScan = 200
+)
+
 // activity answers GET {path}/api/activity: the latest entries of the
-// resources the user may view, 25 a page; ?resource= and &record= narrow
+// resources the user may view, 25 at a time; ?resource= and &record= narrow
 // it to one resource or one record (which the user must be able to see).
+// "next" is the ?before= of the entries after these, or null. It says
+// nothing of how many there are: the entries about records this user may
+// not open can only be told apart one by one, and a total would count them.
 func (p *Panel) activity(r *web.Request) *web.Response {
 	if !p.cfg.ActivityLog {
 		return web.Abort(http.StatusNotFound)
@@ -266,6 +325,12 @@ func (p *Panel) activity(r *web.Request) *web.Response {
 	// Changes to the role matrix are for the role that makes them.
 	if p.cfg.Roles != nil && superOnly(r) == nil {
 		slugs = append(slugs, "roles")
+	}
+	if p.settingsAllowed(r) == nil {
+		slugs = append(slugs, settingsEntries)
+	}
+	if Super(r) == nil {
+		slugs = append(slugs, accountEntries)
 	}
 	q := db.Table(activityTable).WhereIn("resource", slugs)
 	// Under Tenancy, only the current tenant's entries; one logged before
@@ -280,50 +345,56 @@ func (p *Panel) activity(r *web.Request) *web.Response {
 		}
 		q = q.WhereEq("resource", slug)
 		if record := r.URL.Query().Get("record"); record != "" {
-			res := p.bySlug[slug]
-			if err := res.authorize(r, res, OpView, record); err != nil {
-				return failRecord(err)
+			if res, ok := p.bySlug[slug]; ok {
+				if err := res.authorize(r, res, OpView, record); err != nil {
+					return failRecord(err)
+				}
 			}
 			q = q.WhereEq("record_id", record)
 		}
 	}
 
-	page, err := q.OrderByDesc("id").Paginate[activityRow](r, pagination.Page{Number: atoi(r.URL.Query().Get("page"), 1), Size: 25})
+	if before, err := strconv.ParseInt(r.URL.Query().Get("before"), 10, 64); err == nil {
+		q = q.WhereLt("id", before)
+	}
+
+	rows, err := q.OrderByDesc("id").Limit(activityScan + 1).Get[activityRow](r)
 	if err != nil {
 		return web.Fail(err)
 	}
-	items := make([]activityItem, 0, len(page.Items()))
-	for _, row := range page.Items() {
+	items := make([]activityItem, 0, activityPage)
+	var next any
+	for i, row := range rows {
+		if len(items) == activityPage || i == activityScan {
+			next = rows[i-1].ID
+			break
+		}
 		if !p.entryVisible(r, row) {
 			continue
 		}
 		item := activityItem{activityRow: row}
-		if res, ok := p.bySlug[row.Resource]; ok && titleHidden(r, res) {
-			item.Title = nil
-		}
-		if row.Changes != nil {
-			if res, ok := p.bySlug[row.Resource]; ok {
+		if res, ok := p.bySlug[row.Resource]; ok {
+			if titleHidden(r, res) {
+				item.Title = nil
+			}
+			if row.Changes != nil {
 				item.Changes = visibleChanges(r, res, *row.Changes)
 			}
 		}
 		items = append(items, item)
 	}
-	return web.JSON(map[string]any{
-		"data":         items,
-		"current_page": page.CurrentPage(),
-		"last_page":    page.LastPage(),
-		"total":        page.Total(),
-	})
+	return web.JSON(map[string]any{"data": items, "next": next})
 }
 
 // entryVisible decides, entry by entry, what the resource's own rules let
 // this user see: an entry about a record only if they may view that record
 // (its Query scope and Can), one about a record that is gone only when the
-// resource has no per-record rules. A page may so hold fewer than 25.
+// resource has no per-record rules.
 func (p *Panel) entryVisible(r *web.Request, row activityRow) bool {
 	res, ok := p.bySlug[row.Resource]
 	if !ok {
-		return row.Resource == "roles" // checked by the query: only the super role gets it
+		// The panel's own entries: the query left out those not for this user.
+		return slices.Contains([]string{"roles", settingsEntries, accountEntries}, row.Resource)
 	}
 	if row.RecordID == "" {
 		return res.permits(r, res, OpView) == nil
@@ -348,13 +419,18 @@ func titleHidden(r *web.Request, res Resource) bool {
 
 // titleFor names a record for the log by its first text field, read
 // before a delete or after a write. It is a snapshot: the log keeps the
-// name the record had then.
+// name the record had then. A user who may not see that field logs no name:
+// the next text field would be shown to readers it is hidden from, who are
+// asked about the first one only (titleHidden).
 func (p *Panel) titleFor(r *web.Request, res Resource, key string) string {
 	if !p.cfg.ActivityLog {
 		return ""
 	}
-	for _, f := range formFor(r, res) {
+	for _, f := range formOf(res) {
 		if s := f.Spec(); s.Type == "text" {
+			if !fieldVisible(r, f) {
+				return ""
+			}
 			values, err := res.find(r, res, key, []string{s.Name})
 			if err != nil || values[s.Name] == nil {
 				return ""

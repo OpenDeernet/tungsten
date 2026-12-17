@@ -47,6 +47,7 @@ Each of these used to start and then fail, or do nothing, when someone opened th
 | A filter on a column the model lacks | alpha.11 | Fix the name, or add the field to the model |
 | A table column, detail column or form field the model lacks | alpha.13 | The same |
 | A typo in `DefaultSort`, `Search`, a Slug's source, a Repeater's `ItemLabel`, or the column of a `Count` or `CountPerDay` widget | alpha.14 | Fix the name |
+| Fields that are `VisibleWhen` each other, in a circle | alpha.22 | Take one of the conditions out; none of them was ever shown |
 | A Media, password or shared tags field in `Config.Settings` | alpha.17 | Take it out; keep secrets in `.env` |
 
 ### Things only you can check
@@ -55,6 +56,7 @@ These do not stop the app, so nothing tells you about them:
 
 - **Roles and widgets** (alpha.1). With `Config.Roles` on, a dashboard widget without `VisibleTo` is shown to the super role only. Give each widget the roles that should see it, such as `.VisibleTo(admin.CanView("orders"))` ([Dashboard](../dashboard/)).
 - **The scheduler** (alpha.4 or before). The panel deletes uploads no save used, a day later, in a scheduled task. Run Laravel's scheduler on the server, or run `admin:prune-uploads` by hand ([Production](../production/#the-scheduler)).
+- **Fields behind hidden fields** (alpha.21 or before). When a `VisibleWhen` field looks at another `VisibleWhen` field that is itself hidden, it is hidden too, in the form and on the server. It used to go by whatever the hidden field last held.
 - **Indexes on PostgreSQL** (alpha.18 or before). Our earlier advice, an index that starts with `deleted_at`, suits SQLite and MySQL. PostgreSQL needs one that starts with the column the list sorts by; without it, a large table is sorted whole for every page. Add it in a migration of your own ([Performance](../performance/#postgresql)).
 - **Limits** (alpha.16 or before). Exports, imports, dashboards and searches are limited per user and address. Behind a load balancer, tell the app to [trust the proxy](../production/#behind-a-load-balancer), or every visitor has the balancer's address and they use up each other's share.
 - **Listeners for sign-ins** (alpha.19 or before). Laravel for Go v0.4.0 announces each sign-in as `auth.LoggedIn`, and starting or ending an impersonation counts as one. If your app sends mail on it, skip those with [`impersonate.Switching(ctx)`](../impersonation/#sign-in-listeners).

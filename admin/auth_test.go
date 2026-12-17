@@ -249,6 +249,9 @@ func TestLoginRedirectStaysInPanel(t *testing.T) {
 		"//evil.example/admin":       "/admin",
 		"/elsewhere":                 "/admin",
 		"/admin-not-really":          "/admin",
+		"/admin/../elsewhere":        "/admin",
+		"/admin/%2e%2e//evil":        "/admin",
+		"/admin/.%2E/elsewhere":      "/admin",
 		"/admin/r/companies?page=2":  "/admin/r/companies?page=2",
 		"":                           "/admin",
 	} {

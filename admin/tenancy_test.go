@@ -112,5 +112,5 @@ func TestActivityStaysInItsTenant(t *testing.T) {
 		t.Fatalf("Bursa sees Ankara's activity: %s", body)
 	}
 	client.PostJSON("/admin/api/r/companies", map[string]any{"name": "Bursa Note"}).AssertCreated()
-	client.GetJSON("/admin/api/activity").AssertJSONPath("data.0.title", "Bursa Note").AssertJSONPath("total", 1.0)
+	client.GetJSON("/admin/api/activity").AssertJSONPath("data.0.title", "Bursa Note").AssertJSONCount("data", 1)
 }

@@ -30,6 +30,7 @@ No migration: the plugin keeps who started it in the session.
 - It ends by itself when your account is deleted or its password changes, on the next request to any page: the browser is signed out, as your other sessions are. To end it also when you lose the right to impersonate, set `While`.
 - You cannot sign in as yourself, or as someone else while you already are someone else.
 - Each start and return is logged at warning level with both users' IDs (`impersonation started by=1 as=7`), so the [log viewer](../log-viewer/) keeps them.
+- With the [activity log](../pages-and-settings/#activity-log) on, what you change as someone else is logged under both names: `Ada Admin → Cem Customer`.
 - If you showed a two-factor code to reach the panel, the impersonated session counts as having shown one, and so does your return.
 
 Your own layout can offer the way back too, with a template function `impersonating` that calls `impersonate.Active(r)`:
@@ -47,7 +48,7 @@ Your own layout can offer the way back too, with a template function `impersonat
 | `Allow(func(r *web.Request, target *U) error)` | `admin.Super` | Who may sign in as whom; it sees the target |
 | `While(func(r *web.Request, by *U) error)` | none | Whether one under way may go on; it sees who started it |
 | `Then(path)` | `"/"` | Where the impersonated user lands; `"/admin"` for users who may use the panel |
-| `Label(func(*U) string)` | the user's `Name`, else `Email` | How the banner names the user |
+| `Label(func(*U) string)` | the user's `Name`, else `Email` | How the banner and the activity log name a user |
 
 ## Who may
 

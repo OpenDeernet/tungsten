@@ -5,6 +5,7 @@ import { Controller, useForm, useWatch, type Control, type UseFormGetFieldState,
 
 import { Centered, ErrorState } from './App';
 import { ApiError, createRecord, deleteRecord, fetchRecord, updateRecord, type FieldSpec, type ResourceSchema } from './api';
+import { conditionsOf, holds, type Condition } from './conditions';
 import { Breadcrumbs, type Crumb } from './Breadcrumbs';
 import { ConfirmDialog } from './ConfirmDialog';
 import { FieldInput } from './fields';
@@ -191,7 +192,7 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
         const values = getValues();
         const fields = layout.groups[active].sections.flatMap((sec) => sec.fields);
         clearErrors(fields.map((f) => f.name));
-        const missing = missingRequired(fields, values, !!id);
+        const missing = missingRequired(fields, resource.form, values, !!id);
         for (const f of missing) setError(f.name, { type: 'required', message: t.rule('required') });
         if (missing.length > 0) {
             document.getElementById(`field-${missing[0].name}`)?.focus();
@@ -295,7 +296,7 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
                                     )}
                                     <div className={gridClass(section)}>
                                         {section.fields.map((field) => (
-                                            <ShownWhen key={field.name} control={control} field={field} className={cellClass(field, section)}>
+                                            <ShownWhen key={field.name} control={control} field={field} conditions={conditionsOf(field, resource.form)} className={cellClass(field, section)}>
                                                 {field.type === 'repeater' && (
                                                     <FieldRow field={field} error={repeaterError(formState.errors[field.name])} editing={!!id}>
                                                         {() => <RepeaterInput field={field} control={control} editing={!!id} path={path} slug={resource.slug} />}
@@ -597,9 +598,9 @@ export function FieldRow({ field, error, editing, children }: {
 // ShownWhen renders a field only while its VisibleWhen condition holds,
 // watching the controlling field as the user types; a read-only field is
 // rendered disabled. The server applies the same rules.
-export function ShownWhen({ control, field, className, children }: { control: Control<Values>; field: FieldSpec; className: string; children: React.ReactNode }) {
-    const watched = useWatch({ control, name: field.when?.field ?? '', disabled: !field.when });
-    if (field.when && !field.when.values.some((v) => String(v) === String(watched ?? ''))) return null;
+export function ShownWhen({ control, field, conditions, className, children }: { control: Control<Values>; field: FieldSpec; conditions: Condition[]; className: string; children: React.ReactNode }) {
+    const watched = useWatch({ control, name: conditions.map((c) => c.field), disabled: conditions.length === 0 });
+    if (!conditions.every((c, i) => holds(c, watched?.[i]))) return null;
     if (field.read_only) {
         return (
             <fieldset disabled className={`${className} opacity-70`}>
@@ -620,10 +621,10 @@ function defaultsOf(form: FieldSpec[]): Record<string, unknown> {
 // missingRequired lists the shown required fields left empty, for a check
 // before the server's (a wizard step, a form that asks for confirmation).
 // An edit leaves a password empty to keep it.
-export function missingRequired(fields: FieldSpec[], values: Values, editing: boolean): FieldSpec[] {
+export function missingRequired(fields: FieldSpec[], form: FieldSpec[], values: Values, editing: boolean): FieldSpec[] {
     return fields.filter((f) => {
         if (!f.rules.required || f.read_only || (f.type === 'password' && editing)) return false;
-        if (f.when && !f.when.values.some((v) => String(v) === String(values[f.when!.field] ?? ''))) return false;
+        if (!conditionsOf(f, form).every((c) => holds(c, values[c.field]))) return false;
         const v = values[f.name];
         return v === '' || v === null || v === undefined || (Array.isArray(v) && v.length === 0);
     });

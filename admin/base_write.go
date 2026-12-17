@@ -123,8 +123,13 @@ func (b Base[T]) queried(r *web.Request, self Resource) *model.Builder[T] {
 	if s := tenantOf(r); s != nil && lg.HasColumn(b.modelType(), s.column) {
 		q = q.WhereEq(s.column, s.current.ID)
 	}
+	// Scope puts what Query adds in parentheses and keeps what stood before
+	// it. Without it an OR in Query reaches past the tenant and past the
+	// "and id = ?" that finds one record: opening, saving or deleting one
+	// would take another. A Query that builds on a query of its own instead
+	// of q keeps to the tenant too.
 	if s, ok := self.(querier[T]); ok {
-		q = s.Query(r, q)
+		q = q.Scope(func(q *model.Builder[T]) *model.Builder[T] { return s.Query(r, q) })
 	}
 	return q
 }
@@ -139,6 +144,11 @@ func (Base[T]) can(r *web.Request, self Resource, op Op, record *T) error {
 	// in the matrix; each has its own check.
 	if _, own := self.(panelForm); !own {
 		if err := matrixAllows(r, self.Meta().Slug, op); err != nil {
+			return err
+		}
+	}
+	if record != nil && (op == OpUpdate || op == OpDelete || op == OpRestore || op == OpForceDelete) {
+		if err := keepsDemoAccount(r, record); err != nil {
 			return err
 		}
 	}
@@ -329,6 +339,12 @@ func (b Base[T]) options(r *web.Request, self Resource, display, search string, 
 	}
 
 	query := b.scoped(r, self)
+	// A column hidden from this user is hidden as a label too: the rows can
+	// still be picked, by their number, and searched for by it.
+	hidden := slices.Contains(hiddenNames(r, self), display)
+	if hidden {
+		display = "id"
+	}
 	switch {
 	case len(ids) > 0:
 		keys := make([]any, 0, len(ids))
@@ -343,7 +359,13 @@ func (b Base[T]) options(r *web.Request, self Resource, display, search string, 
 		query = query.WhereIn("id", keys)
 	case strings.TrimSpace(search) != "":
 		term := strings.TrimSpace(search)
-		if slices.Contains(translatableNames(formOf(self)), display) {
+		if hidden {
+			key, err := lg.ParseKey(b.modelType(), strings.TrimPrefix(term, "#"))
+			if err != nil {
+				return []field.Option{}, nil
+			}
+			query = query.WhereEq("id", key)
+		} else if slices.Contains(translatableNames(formOf(self)), display) {
 			sql, args := lg.ContainsTranslated(r, display, term, contentLocalesOf(r))
 			query = query.WhereRaw(sql, args...)
 		} else {
@@ -359,7 +381,11 @@ func (b Base[T]) options(r *web.Request, self Resource, display, search string, 
 	out := make([]field.Option, 0, len(rows))
 	for _, row := range rows {
 		v := lg.Values(&row, []string{"id", display})
-		out = append(out, field.Option{Value: v["id"], Label: displayText(r, v[display])})
+		label := displayText(r, v[display])
+		if hidden {
+			label = fmt.Sprintf("#%v", v["id"])
+		}
+		out = append(out, field.Option{Value: v["id"], Label: label})
 	}
 	return out, nil
 }
@@ -381,7 +407,7 @@ func (b Base[T]) exists(r *web.Request, self Resource, rawKey string) (bool, err
 // view.
 func (b Base[T]) byLabel(r *web.Request, self Resource, display, label string) ([]field.Option, error) {
 	display = displayColumn(b.modelType(), display)
-	if !lg.HasColumn(b.modelType(), display) || b.permits(r, self, OpView) != nil {
+	if !lg.HasColumn(b.modelType(), display) || b.permits(r, self, OpView) != nil || slices.Contains(hiddenNames(r, self), display) {
 		return []field.Option{}, nil
 	}
 	rows, err := b.scoped(r, self).WhereRaw(lg.ILike(r, display, lg.EscapeLike(label))).OrderBy("id").Limit(50).Get(r)

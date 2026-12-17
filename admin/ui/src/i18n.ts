@@ -108,6 +108,11 @@ const en = {
     activityForceDeleted: 'deleted for good',
     activityRan: (action: string) => `ran “${action}”`,
     activityRoles: 'changed the role permissions',
+    activitySettings: 'changed the settings',
+    activityProfile: 'changed their profile',
+    activityTwoFactorOn: 'turned two-factor sign-in on',
+    activityTwoFactorOff: 'turned two-factor sign-in off',
+    activityRecoveryCodes: 'made new recovery codes',
     activityChangedSecret: 'changed',
     theme: 'Theme',
     themeSystem: 'System',
@@ -134,6 +139,7 @@ const en = {
     moveDown: 'Move down',
     deleteDashboard: 'Delete dashboard',
     deleteDashboardQ: 'Delete this dashboard? Its widgets go with it.',
+    widgetHidden: 'Widget',
     widgetNotVisible: 'You may not see the records this widget is built from.',
     noSources: 'There is no list you may see to build a widget from.',
     widgetSource: 'Records',
@@ -382,6 +388,7 @@ const en = {
             case 'throttled': return `Too many attempts. Try again in ${value} seconds.`;
             case 'image': return 'Choose an image file.';
             case 'max_size': return `The file must be at most ${value} KB.`;
+            case 'max_views': return `You have ${value} saved views here, the most allowed. Delete one first.`;
             case 'upload_quota': return `You have uploaded ${value} MB today, the most allowed. Try again tomorrow.`;
             case 'file_path': return 'This file path is not allowed.';
             default: return 'This value is not valid.';
@@ -496,6 +503,11 @@ const tr: typeof en = {
     activityForceDeleted: 'kalıcı olarak sildi',
     activityRan: (action) => `“${action}” işlemini uyguladı`,
     activityRoles: 'rol izinlerini değiştirdi',
+    activitySettings: 'ayarları değiştirdi',
+    activityProfile: 'profilini değiştirdi',
+    activityTwoFactorOn: 'iki adımlı girişi açtı',
+    activityTwoFactorOff: 'iki adımlı girişi kapattı',
+    activityRecoveryCodes: 'yeni kurtarma kodları oluşturdu',
     activityChangedSecret: 'değiştirildi',
     theme: 'Tema',
     themeSystem: 'Sistem',
@@ -522,6 +534,7 @@ const tr: typeof en = {
     moveDown: 'Aşağı taşı',
     deleteDashboard: 'Panoyu sil',
     deleteDashboardQ: 'Bu pano silinsin mi? Widget\'ları da gider.',
+    widgetHidden: 'Widget',
     widgetNotVisible: 'Bu widget\'ın dayandığı kayıtları görme izniniz yok.',
     noSources: 'Widget kurmak için görebildiğiniz bir liste yok.',
     widgetSource: 'Kayıtlar',
@@ -770,6 +783,7 @@ const tr: typeof en = {
             case 'throttled': return `Çok fazla deneme. ${value} saniye sonra tekrar deneyin.`;
             case 'image': return 'Bir görsel dosyası seçin.';
             case 'max_size': return `Dosya en fazla ${value} KB olabilir.`;
+            case 'max_views': return `Burada ${value} kayıtlı görünümünüz var, izin verilen en fazla bu. Önce birini silin.`;
             case 'upload_quota': return `Bugün ${value} MB yüklediniz, izin verilen en fazla bu. Yarın tekrar deneyin.`;
             case 'file_path': return 'Bu dosya yoluna izin verilmiyor.';
             default: return 'Bu değer geçerli değil.';

@@ -224,7 +224,7 @@ func (p *Panel) schemaFor(r *web.Request) schemaResponse {
 	}
 	out.Settings = len(p.cfg.Settings) > 0 && p.settingsAllowed(r) == nil
 	for _, res := range p.visible(r) {
-		meta, table := res.Meta(), tableFor(r, res)
+		meta, table := metaFor(r, res), tableFor(r, res)
 		editable := len(formOf(res)) > 0
 		label := meta.Label
 		if label == "" {
@@ -239,7 +239,7 @@ func (p *Panel) schemaFor(r *web.Request) schemaResponse {
 			Group:       meta.Group,
 			SoftDeletes: meta.SoftDeletes && editable,
 			Import:      meta.Import && editable,
-			Searchable:  len(searchColumns(table, metaFor(r, res))) > 0,
+			Searchable:  len(searchColumns(table, meta)) > 0,
 			Table:       table,
 			Form:        fieldSpecs(formFor(r, res)),
 			Filters:     filtersFor(r, res),

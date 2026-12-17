@@ -99,7 +99,7 @@ column.Badge("status").Map(map[any]string{models.ProductDraft: "Draft"})
 | --- | --- |
 | `.Default(v)` | The value on the create form |
 | `.ReadOnly()` | Shown, never written |
-| `.VisibleWhen("delivery", true)` | Shown only while another field holds one of the values; a hidden field is neither checked nor written |
+| `.VisibleWhen("delivery", true)` | Shown only while another field holds one of the values; a hidden field is neither checked nor written, and neither is one that depends on it |
 | `.OnlyOnCreate()`, `.OnlyOnEdit()` | Shown on one form only |
 | `.Translatable()` | One value per content language (Text, Textarea, Markdown, RichText) |
 | `.VisibleTo(fn)` | Only for users `fn` allows; others neither see nor write it |

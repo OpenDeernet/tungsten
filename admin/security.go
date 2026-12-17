@@ -38,6 +38,12 @@ func (p *Panel) secure(next web.Handler) web.Handler {
 		if strings.HasPrefix(r.URL.Path, p.apiPrefix()) {
 			res = res.WithHeader("Cache-Control", "no-store")
 		}
+		// The panel's pages bring their own policy. What else may be HTML is
+		// an error page, the framework's or the app's own view, with scripts
+		// and styles the panel cannot know: it gets what breaks none of them.
+		if res.Header.Get("Content-Security-Policy") == "" {
+			res = res.WithHeader("Content-Security-Policy", "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'")
+		}
 		return res
 	}
 }
