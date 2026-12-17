@@ -1,0 +1,13 @@
+# What the demo images (demo-app/Dockerfile, examples/gallery/Dockerfile) are
+# not built from: history, secrets and what a local run leaves behind.
+.git
+**/.env
+**/node_modules
+**/*.exe
+**/*.sqlite*
+**/storage/logs
+.claude
+.temp_files
+.wrongstack
+bench
+site

@@ -64,7 +64,9 @@ jobs:
           cache: false
       - name: Move every module to the Laravel for Go under test
         id: move
-        run: scripts/compat.sh "${{ inputs.version }}"
+        env:
+          VERSION: ${{ inputs.version }}
+        run: scripts/compat.sh "$VERSION"
       - name: .env for the demo app
         run: cp demo-app/.env.example demo-app/.env
       - name: go vet
