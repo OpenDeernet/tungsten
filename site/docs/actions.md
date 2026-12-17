@@ -67,6 +67,16 @@ action.Bulk("move", "Move to category").
 
 File and Media fields belong in a resource's form: an action that asks for one stops the app at startup.
 
+### A link that opens the form
+
+A header action's form opens from a link to the list, with values already in it: `action` names it, and `action.<field>` fills a field.
+
+```
+/admin/r/reservations?action=book&action.arrival=2027-07-20&action.room_type_id=4
+```
+
+Use it from a page of your own, a notification or an email. The link only opens the form: the user still presses its button, and the fields' rules, `Can` and your handler decide as always. An action without a form does nothing from a link, and a password field is never filled from one.
+
 ## Results
 
 A handler returns an `action.Result`. `action.Message("%d published", n)` shows a notice and reloads the list. `action.Redirect("/orders/7")` sends the browser to a path on this site instead, as a full page load; a redirect to another site is dropped. Page forms return the same results. An error stops there: an `auth.Deny` shows its message to the user; any other error is logged and the user sees a general failure.

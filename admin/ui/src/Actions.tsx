@@ -25,7 +25,7 @@ export function useActionRunner(
     const queries = useQueryClient();
     const [pending, setPending] = useState<{ action: ActionSpec; ids: Row['id'][] }>();
 
-    const [asking, setAsking] = useState<{ action: ActionSpec; ids: Row['id'][] }>();
+    const [asking, setAsking] = useState<{ action: ActionSpec; ids: Row['id'][]; given?: Record<string, string> }>();
 
     const run = useMutation({
         mutationFn: (p: { action: ActionSpec; ids: Row['id'][]; values?: Record<string, unknown> }) => runAction(path, resource.slug, p.action.name, p.ids, p.values),
@@ -54,9 +54,10 @@ export function useActionRunner(
         },
     });
 
-    const start = (action: ActionSpec, ids: Row['id'][]) => {
+    // given are values a link put in the form; they are only shown in it.
+    const start = (action: ActionSpec, ids: Row['id'][], given?: Record<string, string>) => {
         if (ids.length === 0 && !action.header) return;
-        if (action.form?.length) setAsking({ action, ids });
+        if (action.form?.length) setAsking({ action, ids, given });
         else if (action.confirm) setPending({ action, ids });
         else run.mutate({ action, ids });
     };
@@ -70,10 +71,11 @@ export function useActionRunner(
                 resource={resource}
                 action={asking.action}
                 count={asking.ids.length}
+                given={asking.given}
                 busy={run.isPending}
                 onCancel={() => setAsking(undefined)}
                 onSubmit={async (values) => {
-                    await run.mutateAsync({ ...asking, values });
+                    await run.mutateAsync({ action: asking.action, ids: asking.ids, values });
                 }}
             />
         )}

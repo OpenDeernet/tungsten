@@ -154,6 +154,25 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
     const hasMenu = (editable && !trashed) || allowed.some((a) => a.row || a.name === 'delete');
     const actions = useActionRunner(path, resource, notify, () => setSelected(new Set()));
 
+    // A link such as ?action=book&action.arrival=2027-01-02 opens a header
+    // action's form with those values in it. It never runs one: an action
+    // without a form is left alone, and the form waits for its button. The
+    // address is cleaned at once, so that a reload does not ask again.
+    const linked = parent ? null : url.searchParams.get('action');
+    useEffect(() => {
+        if (!linked) return;
+        const given: Record<string, string> = {};
+        const clean = new URL(url);
+        for (const [name, value] of url.searchParams) {
+            if (name.startsWith('action.')) given[name.slice(7)] = value;
+            if (name === 'action' || name.startsWith('action.')) clean.searchParams.delete(name);
+        }
+        const action = resource.actions.find((a) => a.name === linked && a.header && !a.denied && !a.trash && a.form?.length);
+        navigate(clean.pathname + clean.search, true);
+        if (action) actions.start(action, [], given);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [linked]);
+
     // A Toggle column is a switch only when the form can write that field.
     const inlineField = (c: ColumnSpec) =>
         c.editable && editable ? resource.form.find((f) => f.name === c.name && inlineTypes.includes(f.type) && !f.read_only) : undefined;

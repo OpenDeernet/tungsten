@@ -387,3 +387,29 @@ test('the tenant picker is there on a phone', async ({ page }) => {
     expect(picked).toEqual({ id: 2 });
     await expect(page.getByLabel('Menu').last()).toHaveValue('#activity');
 });
+
+// A link opens a header action's form with its values, and runs nothing.
+test('a link opens an action form filled in, and only opens it', async ({ page }) => {
+    const ran: string[] = [];
+    page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/actions/')) ran.push(r.url()); });
+    await page.goto('r/companies?sort=name&action=publish_drafts&action.city=Lisbon');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Publish drafts');
+    await expect(dialog.locator('#field-city')).toHaveValue('Lisbon');
+    // The address no longer asks for it, and keeps the rest.
+    await expect(page).toHaveURL(/r\/companies\?sort=name$/);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await page.reload();
+    await expect(rows(page).first()).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+
+    // Not for a row's action, one without a form, or one that is not there.
+    for (const name of ['duplicate', 'delete', 'publish', 'nothing']) {
+        await page.goto(`r/companies?action=${name}`);
+        await expect(rows(page).first()).toBeVisible();
+        await expect(page).toHaveURL(/r\/companies$/);
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+    expect(ran).toEqual([]);
+});

@@ -92,7 +92,7 @@ Rules that matter:
   }
   ```
 
-  `action.Redirect("/orders/7")` sends the browser to a path on this site instead of showing a message (another site is ignored). Refuse with `auth.Deny("...")`: the user sees that message. Refuse one field of the form with `action.Invalid("arrival", "No room is free on these nights.")`: the form stays open with the words under it; any other error is logged and the user sees a general failure.
+  `action.Redirect("/orders/7")` sends the browser to a path on this site instead of showing a message (another site is ignored). Refuse with `auth.Deny("...")`: the user sees that message. Refuse one field of the form with `action.Invalid("arrival", "No room is free on these nights.")`: the form stays open with the words under it. A link opens a header action's form filled in: `/admin/r/orders?action=new&action.customer_id=7` (it never runs it); any other error is logged and the user sees a general failure.
 
 ## Layout, detail pages and more
 
