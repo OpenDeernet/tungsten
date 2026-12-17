@@ -42,7 +42,7 @@ func (Companies) Meta() admin.Meta {
         Slug:        "companies",  // the URL: /admin/r/companies
         Label:       "Companies",  // the menu and page title
         Singular:    "company",    // "New company"
-        Icon:        "building",   // a Lucide icon name
+        Icon:        "building",   // one of the panel's icons
         DefaultSort: "-created_at",
     }
 }

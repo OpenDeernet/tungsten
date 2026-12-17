@@ -6,7 +6,11 @@ Newest first, one part for each release: `admin/v…` is the panel, `plugins/<na
 
 ## Unreleased
 
-Nothing yet.
+- Fixed: an action's form taller than the window could not be scrolled, so its last fields and its button were out of reach. It scrolls now, its buttons stay in sight, and a refused form goes to its first error.
+- An action's handler can refuse one field of its form with `action.Invalid("arrival", "No room is free on these nights.")`: the form stays open with the words under that field. Until now a handler could only refuse the action as a whole.
+- `in.Values.Time(name)` reads a Date or DateTime of an action's form. They always came as `time.Time`, which neither the docs nor the type said; the [docs](https://tungstengo.com/docs/actions/#asking-for-input) now list what each field gives, and an example there that did not compile is corrected.
+- The docs promised any Lucide icon for the menu, while the panel carries a set of them and shows a circle for the rest. They list [the names](https://tungstengo.com/docs/resources/#icons) now, `admin:doctor` warns of one that is not there, and ten are new: bed, calendar-days, door, dumbbell, hammer, hotel, landmark, leaf, ship and stethoscope.
+- The browser tab shows the first letter of `Brand` on `Color` when the app sets no `Favicon`.
 
 ## admin/v0.1.0-alpha.23 (2026-12-17)
 

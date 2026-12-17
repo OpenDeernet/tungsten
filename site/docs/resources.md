@@ -16,7 +16,7 @@ func (Companies) Table() []column.Column    { return []column.Column{column.Text
 | `Slug` | `"companies"` | The URL segment and the name other resources use to refer to this one. Required. |
 | `Label` | `"Companies"` | The menu entry and page title |
 | `Singular` | `"company"` | Names one record: "New company" |
-| `Icon` | `"building"` | A [Lucide](https://lucide.dev/icons/) icon name for the menu |
+| `Icon` | `"building"` | The menu icon, one of [these names](#icons) |
 | `Group` | `"Directory"` | Puts the resource under a heading in the menu |
 | `Search` | `[]string{"email"}` | Columns the search box also matches, beyond `Searchable` ones |
 | `DefaultSort` | `"-created_at"` | The sort when the user picks none; `-` for descending |
@@ -24,6 +24,14 @@ func (Companies) Table() []column.Column    { return []column.Column{column.Text
 | `Import` | `true` | Adds CSV import to the list |
 
 `SoftDeletes` needs a nullable `deleted_at` column (`table.SoftDeletes()` in the migration) and a `DeletedAt *time.Time` field on the model. Records in the trash are left out of everything else: lists, pickers, counts and record pages.
+
+### Icons
+
+The panel carries a set of [Lucide](https://lucide.dev/icons/) icons, so that a page stays small. `Icon` takes one of these names, on a resource and on a [page of your own](../pages-and-settings/):
+
+`activity`, `award`, `banknote`, `bar-chart`, `bed`, `bed-double`, `bell`, `book`, `book-open`, `bookmark`, `box`, `briefcase`, `bug`, `building`, `building-2`, `calendar`, `calendar-check`, `calendar-days`, `camera`, `campaign`, `car`, `chart`, `chart-column`, `chart-pie`, `clipboard`, `clock`, `cloud`, `code`, `coffee`, `coupon`, `credit-card`, `database`, `discount`, `door`, `door-open`, `dumbbell`, `file`, `file-text`, `flag`, `folder`, `gauge`, `gift`, `globe`, `graduation-cap`, `grid`, `hammer`, `headphones`, `heart`, `home`, `hotel`, `house`, `image`, `inbox`, `invoice`, `key`, `landmark`, `layers`, `layout-grid`, `leaf`, `life-buoy`, `list`, `list-checks`, `lock`, `mail`, `map`, `map-pin`, `megaphone`, `message`, `message-circle`, `message-square`, `money`, `news`, `newspaper`, `order`, `package`, `palette`, `percent`, `phone`, `pie-chart`, `plane`, `plugin`, `puzzle`, `receipt`, `report`, `restaurant`, `school`, `server`, `settings`, `shield`, `ship`, `shipping`, `shop`, `shopping-bag`, `shopping-cart`, `sparkles`, `star`, `stethoscope`, `store`, `support`, `tag`, `tags`, `tasks`, `terminal`, `ticket`, `tool`, `trending-up`, `truck`, `user`, `users`, `utensils`, `video`, `wallet`, `warehouse`, `wrench`.
+
+Any other name shows as a plain circle, and `go run . admin:doctor` names it. Miss one? [Open an issue](https://github.com/tungstengo/tungsten/issues).
 
 ## The methods
 

@@ -11,6 +11,7 @@ package action
 
 import (
 	"fmt"
+	"time"
 
 	"go.laravel.com/web"
 
@@ -32,8 +33,9 @@ type Input struct {
 }
 
 // Values are a Form's checked values, by field name: a Text as string, a
-// Number as float64, a Toggle as bool, a BelongsTo's id as string, Tags as
-// a comma-separated string. A field left empty is missing.
+// Number as float64, a Money as int64 minor units, a Toggle as bool, a Date or DateTime as time.Time (a
+// Date's midnight, in UTC), a BelongsTo's id as string, Tags as a
+// comma-separated string. A field left empty is missing.
 type Values map[string]any
 
 // String is a value as text; "" when it is missing.
@@ -54,6 +56,33 @@ func (v Values) Float(name string) (n float64, ok bool) {
 func (v Values) Bool(name string) bool {
 	b, _ := v[name].(bool)
 	return b
+}
+
+// Time is a Date's or DateTime's value; ok is false when it is missing. A
+// Date is midnight UTC of its day: date.Of(t) gives the day itself.
+func (v Values) Time(name string) (t time.Time, ok bool) {
+	t, ok = v[name].(time.Time)
+	return t, ok
+}
+
+// InvalidError is a handler's refusal of one of the Form's fields; make it
+// with Invalid.
+type InvalidError struct {
+	Field   string
+	Message string
+}
+
+func (e *InvalidError) Error() string { return e.Message }
+
+// Invalid refuses what the user gave in one field of the action's Form. The
+// form stays open with the message under that field, for what only the
+// handler can tell: a room already taken, a code already used.
+//
+//	return action.Result{}, action.Invalid("arrival", "No room is free on these nights.")
+//
+// To refuse the action as a whole, return auth.Deny.
+func Invalid(field, message string) error {
+	return &InvalidError{Field: field, Message: message}
 }
 
 // Result is what an action tells the user.

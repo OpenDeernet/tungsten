@@ -37,6 +37,9 @@ export function ActionFormDialog({ path, resource, action, count, busy, onCancel
                 for (const [name, errs] of Object.entries(err.errors)) {
                     setError(name, { type: errs[0].rule, message: t.rule(errs[0].rule, errs[0].value) });
                 }
+                // In a long form the first one may be out of sight.
+                const first = form.find((f) => err.errors[f.name]);
+                if (first) ref.current?.querySelector<HTMLElement>(`#${CSS.escape(`field-${first.name}`)}`)?.focus();
             }
         }
     });
@@ -48,9 +51,12 @@ export function ActionFormDialog({ path, resource, action, count, busy, onCancel
                 e.preventDefault();
                 if (!busy) onCancel();
             }}
-            className="m-auto w-[min(30rem,calc(100%-2rem))] overflow-visible rounded-lg border border-line bg-surface p-0 text-ink shadow-pop animate-pop"
+            // The dialog is the whole screen and scrolls when the form is
+            // taller; the card in it clips nothing, so a picker's list may
+            // hang over its edge.
+            className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none overflow-y-auto border-0 bg-transparent p-0 text-ink open:flex"
         >
-            <form noValidate onSubmit={submit}>
+            <form noValidate onSubmit={submit} className="m-auto w-[min(30rem,calc(100%-2rem))] rounded-lg border border-line bg-surface shadow-pop animate-pop">
                 <header className="border-b border-line px-5 py-4">
                     <h2 className="text-base font-semibold">{action.label}</h2>
                     {count > 0 && <p className="mt-0.5 text-sm text-ink-muted">{t.actionFor(count)}</p>}
@@ -81,7 +87,7 @@ export function ActionFormDialog({ path, resource, action, count, busy, onCancel
                         </ShownWhen>
                     ))}
                 </div>
-                <footer className="flex justify-end gap-2 border-t border-line px-5 py-3">
+                <footer className="sticky bottom-0 z-10 flex justify-end gap-2 rounded-b-lg border-t border-line bg-surface px-5 py-3">
                     <button type="button" onClick={onCancel} disabled={busy} className="h-9 rounded-md px-3 text-sm text-ink-muted hover:bg-surface-sunken hover:text-ink">{t.cancel}</button>
                     <button
                         type="submit"

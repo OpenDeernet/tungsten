@@ -2,11 +2,13 @@ package admin
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
 	"unicode"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
@@ -160,7 +162,7 @@ func (p *Panel) runAction(r *web.Request) *web.Response {
 
 	result, err := found.Handler()(r, action.Input{IDs: ids, Values: values})
 	if err != nil {
-		return web.Fail(err)
+		return failAction(err, fields)
 	}
 	var logged any
 	if withForm {
@@ -201,10 +203,27 @@ func (p *Panel) runHeaderAction(r *web.Request, res Resource, found action.Actio
 	}
 	result, err := found.Handler()(r, action.Input{Values: values})
 	if err != nil {
-		return web.Fail(err)
+		return failAction(err, fields)
 	}
 	p.logActivity(r, res, "", "", found.Spec().Name, logged)
 	return web.JSON(map[string]any{"message": result.Message, "count": 0, "redirect": sitePath(result.Redirect)})
+}
+
+// failAction answers a handler's error: one made with action.Invalid as an
+// error of that field, as a rule's is, and any other as web.Fail does. A
+// field the form does not show would keep the message to itself, so it is
+// refused as a whole then.
+func failAction(err error, fields []field.Field) *web.Response {
+	var refused *action.InvalidError
+	if !errors.As(err, &refused) {
+		return web.Fail(err)
+	}
+	for _, f := range fields {
+		if f.Spec().Name == refused.Field {
+			return invalid(fieldErrors{refused.Field: {{Rule: "message", Value: refused.Message}}})
+		}
+	}
+	return web.Fail(auth.Deny(refused.Message))
 }
 
 var builtinActivity = map[string]string{deleteAction: activityDeleted, restoreAction: activityRestore, forceAction: activityForce}

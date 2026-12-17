@@ -356,8 +356,10 @@ const en = {
     removeFile: 'Remove',
     uploading: 'Uploading…',
     maxSize: (kb: number) => (kb >= 1024 ? `Up to ${Math.round(kb / 1024)} MB` : `Up to ${kb} KB`),
-    rule: (rule: string, value?: number): string => {
+    rule: (rule: string, value?: number | string): string => {
         switch (rule) {
+            // The app's own words, from action.Invalid.
+            case 'message': return String(value);
             case 'required': return 'This field is required.';
             case 'max_length': return `Use at most ${value} characters.`;
             case 'key_value': return 'Every row needs a name, and names must differ.';
@@ -753,6 +755,7 @@ const tr: typeof en = {
     maxSize: (kb) => (kb >= 1024 ? `En fazla ${Math.round(kb / 1024)} MB` : `En fazla ${kb} KB`),
     rule: (rule, value) => {
         switch (rule) {
+            case 'message': return String(value);
             case 'required': return 'Bu alan zorunlu.';
             case 'max_length': return `En fazla ${value} karakter olabilir.`;
             case 'key_value': return 'Her satırın bir adı olmalı ve adlar farklı olmalı.';

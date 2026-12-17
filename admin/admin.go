@@ -49,7 +49,8 @@ type Config struct {
 	// look; other themes keep their palettes. Pick one dark enough to read
 	// on white; dark mode uses a lighter mix of it. ADMIN_COLOR sets it.
 	Color string
-	// Favicon is the tab icon, an absolute path or an http(s) URL.
+	// Favicon is the tab icon, an absolute path or an http(s) URL. Without
+	// one the tab shows the first letter of Brand on Color.
 	Favicon string
 	// Locale is the panel's language for users who have not picked one in
 	// the user menu: "en" (the default), "tr", or "auto" for the browser's

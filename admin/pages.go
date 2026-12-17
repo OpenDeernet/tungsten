@@ -239,7 +239,8 @@ func (p *Panel) runPageForm(r *web.Request) *web.Response {
 		return resp
 	}
 	res := formOnly[pageModel]{slug: "page " + pg.Spec().Slug}
-	values, errs, err := p.formInput(r, res, visibleFields(r, b.FieldList()), body, "")
+	fields := visibleFields(r, b.FieldList())
+	values, errs, err := p.formInput(r, res, fields, body, "")
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -248,7 +249,7 @@ func (p *Panel) runPageForm(r *web.Request) *web.Response {
 	}
 	result, err := b.Handler()(r, action.Input{Values: values})
 	if err != nil {
-		return web.Fail(err)
+		return failAction(err, fields)
 	}
 	return web.JSON(map[string]any{"message": result.Message, "redirect": sitePath(result.Redirect)})
 }

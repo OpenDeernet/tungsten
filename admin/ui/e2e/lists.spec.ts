@@ -299,3 +299,32 @@ test('the keyboard: search everything, shortcuts and a new record', async ({ pag
     await page.getByLabel('Company name').pressSequentially('gd n?');
     await expect(page.getByLabel('Company name')).toHaveValue('gd n?');
 });
+
+// On a small screen an action's form is taller than the window: its end and
+// its buttons can be reached, and a refusal of one field is under it and in
+// sight.
+test('a long action form scrolls, and shows what its handler refuses', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 190 });
+    await page.goto('r/companies');
+    await page.getByRole('button', { name: 'Publish drafts' }).click();
+    const dialog = page.getByRole('dialog');
+    const send = dialog.getByRole('button', { name: 'Publish drafts' });
+    await expect(send).toBeInViewport({ ratio: 1 });
+    await page.route('**/actions/publish_drafts', (route) =>
+        route.fulfill({ status: 422, json: { message: 'The given data was invalid.', errors: { city: [{ rule: 'message', value: 'Nothing is waiting in this city.' }] } } }));
+    await dialog.getByText('Leave empty to publish drafts in every city.').scrollIntoViewIfNeeded();
+    await send.click();
+    const refusal = dialog.getByText('Nothing is waiting in this city.');
+    await expect(refusal).toBeInViewport();
+    await expect(dialog.locator('#field-city')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    // The form is the window's height when it is longer, never more.
+    await rows(page).first().getByRole('button', { name: 'Row actions' }).click();
+    await page.getByRole('menuitem', { name: 'Move to category' }).click();
+    const last = dialog.getByText('Publish them too');
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    await expect(dialog.getByRole('button', { name: 'Move to category' })).toBeInViewport({ ratio: 1 });
+});

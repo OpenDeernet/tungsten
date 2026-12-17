@@ -124,7 +124,7 @@ func (p *Panel) page(r *web.Request, withData bool) *web.Response {
 		"Path":     p.prefix(),
 		"BrandCSS": p.brandCSS(),
 		"Scripts":  append(append([]string{}, p.cfg.Scripts...), p.pluginScriptURLs()...),
-		"Favicon":  p.cfg.Favicon,
+		"Favicon":  p.favicon(),
 		"Logo":     p.cfg.Logo,
 		"LogoDark": p.cfg.LogoDark,
 		"Reset":    p.cfg.PasswordReset != nil,

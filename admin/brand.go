@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 // The panel's look follows the app's brand: Config.Color replaces the
@@ -47,6 +48,29 @@ func (p *Panel) checkBrand() error {
 		}
 	}
 	return nil
+}
+
+// favicon is the tab's icon: the app's, or the letter tile the header
+// shows, so that a browser does not ask the app for a /favicon.ico it may
+// not have.
+func (p *Panel) favicon() template.URL {
+	if p.cfg.Favicon != "" {
+		return template.URL(p.cfg.Favicon) // checked by checkBrand
+	}
+	letter := "A"
+	for _, r := range p.cfg.Brand {
+		if unicode.IsLetter(r) || unicode.IsDigit(r) {
+			letter = string(unicode.ToUpper(r))
+			break
+		}
+	}
+	fill := "#1c1b19"
+	if p.cfg.Color != "" {
+		fill = p.cfg.Color
+	}
+	svg := `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="` + fill +
+		`"/><text x="16" y="22" font-family="system-ui,sans-serif" font-size="17" font-weight="700" fill="#fff" text-anchor="middle">` + letter + `</text></svg>`
+	return template.URL("data:image/svg+xml," + url.PathEscape(svg))
 }
 
 // scriptAddress is imageAddress without plain http: a script fetched in

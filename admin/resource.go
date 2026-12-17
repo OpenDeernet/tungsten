@@ -63,7 +63,8 @@ type Meta struct {
 	Label string
 	// Singular names one record, for "New company"; e.g. "company".
 	Singular string
-	// Icon is a Lucide icon name for the menu, e.g. "building".
+	// Icon is the menu icon, e.g. "building": one of the names the docs list
+	// (https://tungstengo.com/docs/resources/#icons). Another shows a circle.
 	Icon string
 	// Group puts the resource under a heading in the menu, e.g. "Directory";
 	// resources without one come first.

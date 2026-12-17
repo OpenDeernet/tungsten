@@ -37,7 +37,7 @@ func (c *doctorCommand) Flags(flags *flag.FlagSet) {
 
 // doctorProblem is one thing admin:doctor found wrong.
 type doctorProblem struct {
-	Check   string `json:"check"`   // "migration", "table" or "column"
+	Check   string `json:"check"`   // "migration", "table", "column" or "icon"
 	Subject string `json:"subject"` // the migration, resource or column
 	Message string `json:"message"`
 	Fix     string `json:"fix"`
@@ -48,6 +48,9 @@ type doctorReport struct {
 	Migrations int             `json:"migrations"`
 	Resources  int             `json:"resources"`
 	Problems   []doctorProblem `json:"problems"`
+	// Warnings do not fail the command: what they name works, but not as
+	// it was meant.
+	Warnings []doctorProblem `json:"warnings"`
 }
 
 func (c *doctorCommand) Run(ctx context.Context, con *console.Console) error {
@@ -64,6 +67,9 @@ func (c *doctorCommand) Run(ctx context.Context, con *console.Console) error {
 	} else {
 		for _, problem := range report.Problems {
 			con.Errorf("%s\n  %s", problem.Message, problem.Fix)
+		}
+		for _, warning := range report.Warnings {
+			con.Warnf("%s\n  %s", warning.Message, warning.Fix)
 		}
 		if report.OK {
 			con.Successf("The panel's %d migrations have run, and its %d resources match their tables.", report.Migrations, report.Resources)
@@ -83,7 +89,7 @@ func (c *doctorCommand) Run(ctx context.Context, con *console.Console) error {
 
 // diagnose checks the panel against ctx's database.
 func (p *Panel) diagnose(ctx context.Context) (doctorReport, error) {
-	report := doctorReport{Problems: []doctorProblem{}}
+	report := doctorReport{Problems: []doctorProblem{}, Warnings: append([]doctorProblem{}, p.strangeIcons()...)}
 
 	migrations := p.migrations()
 	report.Migrations = len(migrations)

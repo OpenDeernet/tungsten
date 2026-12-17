@@ -45,17 +45,39 @@ An action can show a small form before it runs. Its fields are checked with thei
 action.Bulk("move", "Move to category").
     Form(field.BelongsTo("category_id", "categories").Required()).
     Handle(func(r *web.Request, in action.Input) (action.Result, error) {
-        cat := in.Values.Float("category_id")
-        n, err := model.Query[models.Company]().WhereIn("id", in.IDs).Update(r, db.Values{"category_id": int64(cat)})
+        id, err := strconv.ParseInt(in.Values.String("category_id"), 10, 64)
+        if err != nil {
+            return action.Result{}, err
+        }
+        n, err := model.Query[models.Company]().WhereIn("id", in.IDs).Update(r, db.Values{"category_id": id})
         return action.Message("%d moved", n), err
     })
 ```
 
-`in.Values` reads them with `.String(name)`, `.Float(name)` and `.Bool(name)`. File and Media fields belong in a resource's form: an action that asks for one stops the app at startup.
+`in.Values` holds them by name; a field left empty is missing:
+
+| Field | Read it with |
+| --- | --- |
+| Text, Textarea, Email, Select, Radio, Time, Color | `.String(name)` |
+| BelongsTo | `.String(name)`: the picked record's id as text |
+| Number | `n, ok := in.Values.Float(name)` |
+| Toggle | `.Bool(name)` |
+| Date, DateTime | `t, ok := in.Values.Time(name)`; a Date is midnight UTC of its day, so `date.Of(t)` is the day |
+| Money | `in.Values[name].(int64)`: minor units, such as cents |
+
+File and Media fields belong in a resource's form: an action that asks for one stops the app at startup.
 
 ## Results
 
 A handler returns an `action.Result`. `action.Message("%d published", n)` shows a notice and reloads the list. `action.Redirect("/orders/7")` sends the browser to a path on this site instead, as a full page load; a redirect to another site is dropped. Page forms return the same results. An error stops there: an `auth.Deny` shows its message to the user; any other error is logged and the user sees a general failure.
+
+Some things only the handler can tell: a room is taken, a code is used up. Refuse such a value with `action.Invalid`, and the form stays open with your words under that field:
+
+```go
+if free == 0 {
+    return action.Result{}, action.Invalid("arrival", "No room is free on these nights.")
+}
+```
 
 ## Who may run it
 
