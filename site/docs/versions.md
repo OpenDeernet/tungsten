@@ -7,9 +7,9 @@ What a release promises, what it does not yet, and the limits worth knowing befo
 Each part of the repository is a Go module with tags of its own: the panel is `github.com/tungstengo/tungsten/admin` (tags `admin/v…`), each official plugin is `github.com/tungstengo/tungsten/plugins/<name>` (tags `plugins/<name>/v…`).
 
 - **Semantic versioning.** Until 0.1 the releases are alphas (`v0.1.0-alpha.N`): an alpha may change the public API, and every such change is in the [changelog](https://github.com/tungstengo/tungsten/blob/main/CHANGELOG.md) under **Changed**, with what to write instead. CI holds the panel and each official plugin to this: on every change it compares their public API with their last release, and a breaking change that the changelog does not name fails. From 0.1 on, a patch release (0.1.x) never breaks your code; before 1.0 a minor release (0.2) may, and lists how.
-- **Migrations are forward-only.** A released migration is never renamed or edited, so an upgrade only adds tables or columns: run `migrate` after updating.
+- **Migrations are forward-only.** A released migration is never renamed or edited, so an upgrade only adds tables or columns: run `migrate` after updating ([Upgrading](../upgrading/)).
 - **Plugins.** The `Plugin` interface is two methods and stays so; what a plugin may do grows as new `Registry` methods, which never break a plugin already written. A plugin's `go.mod` names the panel release it needs ([plugin compatibility](../plugins/#compatibility)).
-- **Releases.** An alpha comes out when fixes or features land, about weekly until 0.1. Each has notes on GitHub and a line in the changelog.
+- **Releases.** An alpha comes out when fixes or features land, about weekly until 0.1. Each has notes on GitHub and its own part in the changelog.
 
 ## Compatibility
 
@@ -43,7 +43,7 @@ Every night, CI also runs the whole test suite against the newest published Lara
 
 - the public API has had no breaking change for two alphas in a row,
 - no security issue is open,
-- every feature has its page in these docs and an upgrade note for each change since the first alpha,
+- every feature has its page in these docs and an [upgrade note](../upgrading/) for each change since the first alpha,
 - the official plugins build against it.
 
 ## Known limits

@@ -43,6 +43,7 @@ var docDescriptions = map[string]string{
 	"performance":           "How fast the Tungsten admin panel is and why: measured results, large tables, the indexes your lists need, and what your own widgets cost.",
 	"production":            "Deploy the admin panel with your Laravel for Go app: build, migrations, environment, the scheduler, several servers, HTTPS and a checklist.",
 	"custom-components":     "Draw your own inputs, table cells and widgets with React in the Tungsten admin panel, from one plain JavaScript file and with no build step.",
+	"upgrading":             "Move a Laravel for Go app to a newer Tungsten release: the commands for every upgrade, and what an app made with an alpha has to check before 0.1.",
 	"versions":              "Which Tungsten release works with which Laravel for Go, Go and database versions, what a release promises, the road to 0.1 and the known limits.",
 	"parity":                "parity checks a Laravel PHP to Go or Rust port: it sends the same requests to both apps and reports every difference, down to the database rows.",
 	"parity-scenarios":      "Write parity scenarios in YAML: how requests are sent, what is compared and what is not, running them in CI, and a worked example.",

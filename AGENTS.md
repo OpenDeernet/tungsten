@@ -26,5 +26,6 @@ Tungsten, the admin panel for Laravel for Go, as Go modules joined by `go.work` 
 - Run the demo app: `scripts/admin-demo.ps1` (`-Fresh` reseeds; SQLite by default, see `demo-app/.env`), or `cd demo-app; laravel dev`
 - README GIF: `node scripts/admin-gif.mjs` while the demo runs (headless local Edge/Chrome, ffmpeg) rewrites `admin/docs/demo.gif`
 - Public API against the last release: `bash scripts/apidiff.sh` (needs `go install golang.org/x/exp/cmd/apidiff@latest`); CI runs it, and a breaking change must be named in CHANGELOG.md
+- Releasing: give what is under Unreleased in CHANGELOG.md a part of its own (`## admin/v… (date)`), add the same release to `site/changelog.md`, and what an app must do to `site/docs/upgrading.md`; a site test compares the two changelogs
 - Try a newer Laravel for Go: `bash scripts/compat.sh v0.4.0` (no version: the newest published) moves every module's go.mod to it; `git checkout` the go.mod/go.sum files to undo. CI's nightly `Compatibility` workflow does the same and opens an issue on failure
 - Laravel CLI: `~/.laravel/bin/laravel` (Herd's older `laravel.bat` may appear earlier on PATH and does not support `--go`)

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Compares the public API of the panel and of each official plugin with its
 # last release, as CI does on every push and pull request. Compatible
-# changes are listed; an incompatible one fails unless the changelog lines
-# added since that release name it, as the versioning promise requires.
+# changes are listed; an incompatible one fails unless the changelog's parts
+# since that release name it, as the versioning promise requires.
 #
 #   scripts/apidiff.sh        # needs apidiff: go install golang.org/x/exp/cmd/apidiff@latest
 set -euo pipefail
@@ -39,8 +39,14 @@ for dir in admin plugins/*; do
 	echo "${report:-No change.}"
 	{ echo "### \`$module\` since \`$tag\`"; echo; echo '```'; echo "${report:-No change.}"; echo '```'; } >> "$summary"
 
-	# Each incompatible change's name must be in the changelog's new lines.
-	added="$(git diff "$tag" -- CHANGELOG.md | grep '^+' || true)"
+	# Each incompatible change's name must be in the changelog's parts for
+	# what came after that release: newest first, so those above its own.
+	added="$(awk -v part="## $tag " 'index($0 " ", part) == 1 { found = 1; exit } { print } END { if (!found) print "::no part for this release" }' CHANGELOG.md)"
+	if grep -qxF "::no part for this release" <<<"$added"; then
+		echo "::error::CHANGELOG.md has no part for $tag: move what it released out of Unreleased, under \"## $tag (date)\"."
+		status=1
+		continue
+	fi
 	while IFS= read -r line; do
 		[ -n "$line" ] || continue
 		name="${line#- }"

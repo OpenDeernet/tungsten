@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -30,6 +31,29 @@ func TestTheChangelogHasTheCurrentRelease(t *testing.T) {
 			}
 			break
 		}
+	}
+}
+
+// CHANGELOG.md has a part for each release the page lists, in its order and
+// with its day: scripts/apidiff.sh reads what is new since a release there.
+func TestTheRepositorysChangelogHasTheSameReleases(t *testing.T) {
+	page, err := os.ReadFile("changelog.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	full, err := os.ReadFile("../CHANGELOG.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listed, kept []string
+	for _, m := range regexp.MustCompile(`(?m)^## (\S+)\r?\n(\d{4}-\d\d-\d\d)`).FindAllStringSubmatch(string(page), -1) {
+		listed = append(listed, m[1]+" ("+m[2]+")")
+	}
+	for _, m := range regexp.MustCompile(`(?m)^## (\S+ \(\d{4}-\d\d-\d\d\))`).FindAllStringSubmatch(string(full), -1) {
+		kept = append(kept, m[1])
+	}
+	if len(listed) == 0 || !slices.Equal(listed, kept) {
+		t.Errorf("the page lists\n%s\nCHANGELOG.md has\n%s", strings.Join(listed, "\n"), strings.Join(kept, "\n"))
 	}
 }
 

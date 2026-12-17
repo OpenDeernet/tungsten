@@ -2,20 +2,195 @@
 
 Tungsten follows [semantic versioning](https://semver.org). Until 1.0 a minor release (0.x) may change the public API; every such change is listed here under **Changed** with what to write instead. Database migrations are forward-only and never renamed, so upgrading never loses data: run `migrate` after updating.
 
+Newest first, one part for each release: `admin/v…` is the panel, `plugins/<name>/v…` an official plugin. [tungstengo.com/changelog](https://tungstengo.com/changelog/) has the short version, and [Upgrading](https://tungstengo.com/docs/upgrading/) gathers what an app has to do to move to a newer release.
+
 ## Unreleased
 
-First public release of the admin panel (`github.com/tungstengo/tungsten/admin`). parity, which used to live here, has [its own repository](https://github.com/tungstengo/parity).
-
-### Admin panel
-
 - Fixed: a custom action's button was shown to users whose role may not run actions, and a header action's to those its `Can` refuses. The server refused them, as it still does; the buttons are no longer offered.
+
+## admin/v0.1.0-alpha.21 (2026-12-16)
+
 - Fixed: saving a form after the session had ended went to the sign-in page, and what was typed could be lost. The form now stays, and shows why at once, also when Save is at the foot of a long one.
 - The profile and settings pages ask before unsaved changes are left, as a record's form does.
 - A dashboard whose numbers could not be loaded says so, with a button to try again. They were left out without a word.
 - Fixed: a row's "⋯" menu could close as it opened when the table had just scrolled.
 - A dashboard, a picture's copies or a count of recovery codes whose stored JSON does not parse is logged, with which one it was. It was read as empty without a word.
+
+## admin/v0.1.0-alpha.20 (2026-12-16)
+
 - Built and tested on Laravel for Go v0.4.0. Updating the panel or a plugin moves your app to it too: read its [upgrade guide](https://github.com/laravel/go-framework/blob/v0.4.0/docs/upgrade.md#v0-4-0) first, since it renames relationship methods your own code may use (`WhereHas` is now `HasWhere`). The panel's own API is unchanged. v0.4.0 also closes several ways a crafted request could use up the server's memory.
+
+## plugins/impersonate/v0.1.0-alpha.3 (2026-12-16)
+
 - The impersonation plugin: `impersonate.Switching(ctx)` tells a listener for `auth.LoggedIn` (new in Laravel for Go v0.4.0) that an impersonation is starting or ending, so it sends no "new sign-in" mail for it.
+
+## admin/v0.1.0-alpha.19 (2026-12-16)
+
+- Lists on a large PostgreSQL table are fast with the right indexes, and the advice was wrong for it: an index that starts with `deleted_at` suits SQLite and MySQL, but PostgreSQL sorts the whole table with it. **On PostgreSQL, add an index that starts with the sort column** (`table.Index("created_at", "id", "deleted_at")`); on a million rows page 1 went from 340 ms to 10 ms. The performance docs have it, and the `pg_trgm` index for searches.
+- A search that finds little no longer walks the whole table in the list's order: on a million SQLite rows it took over 20 s, or failed at the 30-second limit, and takes under 3 s. A list's totals are computed in one query, not one each.
+- Deleting a record that others use answers with a sentence on PostgreSQL 18 too, where it was still a 500: 18 has an error code of its own for it. CI now tests on PostgreSQL 17 and 18.
+
+## admin/v0.1.0-alpha.18 (2026-12-16)
+
+- Security: the limits on passwords and two-factor codes held for tries made one after another, but many sent at the same moment were all checked before the first was counted. A try is now counted before it is checked, at sign-in, for two-factor codes, where the panel asks for the password again, and on reset links. One address also gets at most 60 sign-in tries a minute, right ones included.
+- The startup error for a role's wrong grant names every operation, `restore`, `force_delete`, `export` and `import` too.
+- Fixed: an import cell of over 50,000 characters in a `BelongsTo` column was a 500 on SQLite. It is reported as matching no record.
+
+## plugins/backup/v0.1.0-alpha.4 (2026-12-16)
+
+- Backups plugin: the restore instructions were wrong in two ways. On SQLite the old `-wal` and `-shm` files must be deleted too, or what they hold is written over the restored backup without an error. On PostgreSQL `pg_restore` needs `--if-exists`, or it fails on an empty database. CI now backs up and restores each of the three databases with the commands given.
+
+## admin/v0.1.0-alpha.17 (2026-12-16)
+
+- Pictures take far less memory while their thumbnails are made: no full second copy, and 192 MB shared by all that are decoded at once (six large saves together took over 1 GB, now about 340 MB). Progressive JPEGs and interlaced PNGs are counted as what they take. Photos up to about 50 megapixels now get thumbnails. Fixed: a PNG whose header claims an impossible size passed the check and failed the save with a 500.
+- Searches and filtered lists are rate-limited, 120 a minute per user and address over every list, picker and the global search, and a search is cut at 200 characters: on SQLite one over 50,000 was a 500.
+- Fixed: a profile save whose password could not be stored kept the new name and email. It saves all or nothing.
+- `Config.Settings` refuses a Media, password or shared tags field at startup: none could be used from a setting.
+- Fixed: an import row whose only error was inside a Repeater (from a `Default` that breaks its own rules) was left out while the import answered 200. Every error of a row is reported.
+
+## plugins/impersonate/v0.1.0-alpha.2 (2026-12-16)
+
+- Security (impersonation plugin): a new password ends a user's other sessions, but not one they were spending as someone else, whose "Back to my account" then opened the panel again. It now ends with the password or the account, on any page. `While` also ends it when the one who started it loses the right to, and the way back checks CSRF itself. Impersonations under way when you upgrade end.
+
+## plugins/backup/v0.1.0-alpha.3 (2026-12-16)
+
+- Security (backups plugin): the PostgreSQL password was on `pg_dump`'s command line, which every user of the server can read. It goes in the environment, as MySQL's did.
+
+## admin/v0.1.0-alpha.16 (2026-12-15)
+
+- Fixed: in a menu longer than the window, the links at its top (Dashboard, Activity, Settings, Roles) were squeezed together. They keep their height and the menu scrolls.
+- The roles page names every right: Restore, Delete forever, Export and Import were shown as `restore`, `force_delete`, `export` and `import`. A record without an image shows a picture icon in the list, not an empty box.
+- `admin:resource` and the installer know more: a named string type with constants (`type ProductStatus string`) becomes a badge, a Select and a filter with its values; an integer `price`, `amount`, `cost` or `fee` is shown as money; a `slug` is filled from the name and is unique. A field of a type it cannot guess leaves a comment in its place, where it was left out in silence. The command names the file that lists the resources.
+- Deleting a record that a foreign key protects answers that other records still use it, where it was a 500 with the SQL.
+- Fixed: a record's page asked for its history, and got a 404, with the activity log off.
+
+## admin/v0.1.0-alpha.15 (2026-12-15)
+
+- Fixed: the list's search box lost what was typed while a search started: a space before a pause ("french press" became "frenchpress"), or a letter typed at that moment. Edge no longer shows a second eye in the sign-in page's password field.
+
+## admin/v0.1.0-alpha.14 (2026-12-15)
+
+- More names are checked at startup: `Meta.DefaultSort` and `Meta.Search` against the model (a typo there failed the list in SQL when someone opened or searched it), a `Slug`'s source and a `Repeater`'s `ItemLabel` against the form, and the column a `Count` or `CountPerDay` widget reads. `admin:doctor` also checks the tables and columns `Unique` rules and `BelongsToMany` pivots name. `widget.Spec` gains `Column`.
+- Fixed: a search in a `Translatable` column matched the stored JSON, so a language code or a brace found every record. It now matches the text of each content language, in text and JSON columns; on PostgreSQL this needs version 16 or later. By [OpenDeernet](https://github.com/OpenDeernet) in [#10](https://github.com/tungstengo/tungsten/pull/10).
+- A plugin starter (`examples/plugin-starter`): a small complete plugin, with its own table, a resource, a page, a dashboard widget, a setting, a banner and tests, to copy with `gonew` and rename.
+
+## plugins/queue/v0.1.0-alpha.3 (2026-12-15)
+
+- Security: with roles on, the queue monitor's page and the system health page let every role in, not only the super role as their docs say. Both now follow `admin.Super` first, and `Can` narrows it further.
+
+## plugins/health/v0.1.0-alpha.3 (2026-12-15)
+
+- Security: with roles on, the queue monitor's page and the system health page let every role in, not only the super role as their docs say. Both now follow `admin.Super` first, and `Can` narrows it further.
+
+## plugins/backup/v0.1.0-alpha.2 (2026-12-14)
+
+- On a public demo, the shared accounts see the backups listed but cannot download them.
+
+## admin/v0.1.0-alpha.13 (2026-12-14)
+
+- Public demos: a user signed in with one of `Config.DemoAccounts` may try everything but the account itself. The panel refuses their profile changes and two-factor setup and sends no reset link for a demo account's email; the backups plugin lists backups to them without download links. Plugins ask with `admin.IsDemoAccount(r)`. `demo-app` has a Dockerfile and an entrypoint that serves it from a freshly seeded database for an hour at a time.
+- Fixed: a table column, detail column or form field naming a column the model lacks (a typo such as `"nmae"`) now stops the app at startup with the resource and the name, as the docs said; before, the column showed empty and the field failed on save. Layout markers, BelongsToMany, Media and shared Tags, which keep their data elsewhere, need no column.
+
+## admin/v0.1.0-alpha.12 (2026-12-14)
+
+- Large tables: the menu's record counts come from `/api/totals`, which counts and reads no rows. Every page used to load the dashboard for them, and its latest records sort each table by `created_at`, a full scan where that column has no index (about 230 ms a page on 1,000,000 rows in SQLite, against 31 ms for the count).
+- Large tables: a save no longer makes every user's counts out of date. Only its author is given counts computed after it; others see it within the cache's 15 seconds, like a write from outside the panel, and requests that need the same count at once share one query. With many people saving on a table of a million rows, every save used to cost each of them a full COUNT.
+- Fixed: changing one's password on the profile page signed that browser out too, as the new hash was written as a plain column. It now goes through Laravel for Go's `auth.UpdatePassword`: that browser stays signed in, every other session and remember-me cookie ends. The access docs say how long a session lasts.
+- Large tables: the dashboard's latest records are found by an integer `id`, through the primary key index, instead of sorting the table by `created_at`, which is often not indexed; a key that need not grow, such as a UUID, still goes by `created_at`.
+- `admin:doctor` checks the panel against the database it runs on: every migration of the panel and its plugins has run, and every resource's table exists and has a column for each field of its model. It names each problem with what to do, exits with status 1 when it finds one (for deploy scripts), and prints JSON with `--json`.
+
+## admin/v0.1.0-alpha.11 (2026-12-13)
+
+- Fixed: a `BelongsTo` field, column or filter, an action form's field, a setting or a `Relations()` entry naming a resource that is not registered now stops the app at startup with the resource and the slug, and so does a filter on a column the model lacks, as the docs said; before, each failed only when someone opened that screen.
+- AI agents: the installer and `laravel admin:skills` list the panel's skill in the app's `AGENTS.md`, which tells agents which skills to load; the skill covers the official plugins, `widget.Count`, `action.Redirect`, every field, column and setting, and common errors, and a test holds it to the code. The site serves `/llms.txt`, and the docs have a page on building with AI agents.
+
+## admin/v0.1.0-alpha.10 (2026-12-13)
+
+- A signed-in user the panel refuses sees the plugins' banners above the refusal, so an admin impersonating someone who may not use the panel finds "Back to my account" at `/admin` instead of a bare 403.
+- Dashboard lines lead with a column that says something (a log's message, not its level badge) and show when the record was created.
+- The installer gives each generated resource a menu icon guessed from the model's name, and names with a letter such as "Ü" are labelled right.
+- The hosted demo shows the system health and log viewer plugins, and keeps its cache in the database.
+
+## plugins/health/v0.1.0-alpha.2 (2026-12-13)
+
+- System health plugin: `health.New().Skip("queue", "scheduler")` leaves out checks an app has no use for, which would otherwise fail for good.
+
+## admin/v0.1.0-alpha.9 (2026-12-13)
+
+- Docs: a compatibility table (panel, Laravel for Go, Go, databases, and the panel release each official plugin needs) and a compatibility policy for plugin authors.
+- Fixed: models with embedded structs (`db:",embed"`, or embedded anonymously) map to the columns Laravel for Go uses (`total_amount`), so their columns can be form fields, table columns and filters; contract tests hold the panel's model mapping to the framework's on each database.
+- CI compares the public API of the panel and of each official plugin with its last release on every change, and fails on a breaking change the changelog does not name (`scripts/apidiff.sh`).
+- A nightly CI job tests every module against the newest Laravel for Go and Go on SQLite, PostgreSQL and MySQL, and opens an issue when that fails (`scripts/compat.sh` to try a version locally).
+
+## admin/v0.1.0-alpha.8 (2026-12-13)
+
+- Fixed: a label made from a column name that starts with a letter such as "ü" (`ürün_adı`) showed a broken character; a value of a Go number type other than int, int64 or float64 (int32 from a driver, float32) could not be saved; options given as a map came in a different order on each load when two labels were equal.
+- Internal: rate limits and the sign-in calls go through `admin/internal/lg`, so a change to those Laravel for Go APIs in the beta is fixed in one place; a create and an update share one save path (fields, media, tags, links and uploads in one transaction).
+- `widget.Count(label, resource)` and `widget.CountPerDay(label, resource, column, days)` count the records of a resource that the user's list shows (its `Query`, tenant and `Can`, trashed ones left out) and show only to users who may view it; the demo and examples use them. `CountStat` and `PerDay` still read the whole table.
+- Sign-in: a browser that signed in as an account before skips that account's hourly count of wrong passwords, which anyone could fill to keep the owner out; filling it is logged as a warning.
+- `Config.ImageSources` (`ADMIN_IMAGE_SOURCES`) limits the images the panel loads to your own site and the origins you list, instead of any https address. `DemoAccounts` set with `APP_ENV=production` log a warning at start.
+- Accessibility: the faint text colour meets WCAG AA contrast (4.5:1) in every built-in theme, light and dark; the keyboard shortcuts window keeps focus inside it and gives it back when it closes.
+- Tests of their own for the field, column, filter, action, page and widget packages, for `TimeBucket` on each database, and for the UI's money and content-language code.
+
+## plugins/impersonate/v0.1.0-alpha.1 (2026-12-12)
+
+- The impersonation plugin (`plugins/impersonate`): a "Sign in as" row action for the app's users resource, a banner with "Back to my account" while it lasts, no nesting, oneself refused, each start and return logged at warning level; the super role's by default, narrowed with `Allow`.
+
+## plugins/backup/v0.1.0-alpha.1 (2026-12-12)
+
+- The backups plugin (`plugins/backup`): the database copied every day and on demand (SQLite with VACUUM INTO, PostgreSQL and MySQL with their dump tools), gzipped onto a disk, the last 7 kept, listed to download; the super role's by default.
+
+## plugins/logs/v0.1.0-alpha.1 (2026-12-12)
+
+- The log viewer plugin (`plugins/logs`): the app's warnings and errors from its server and workers, through Laravel for Go's log handler hook, buffered and written by a tick, searchable and filtered by level, kept 14 days.
+
+## plugins/health/v0.1.0-alpha.1 (2026-12-12)
+
+- The system health plugin (`plugins/health`): the database, cache, disk, queue, scheduler and production settings checked when the page opens, with memory, uptime and the running build.
+
+## plugins/queue/v0.1.0-alpha.2 (2026-12-12)
+
+- Needs the panel's alpha.7. Nothing else changed.
+
+## admin/v0.1.0-alpha.7 (2026-12-12)
+
+- A Media field without `.Disk(...)` failed on its first upload (`storage.Use("")` panics). It now uses the `public` disk, as a File field does, and every disk lookup goes through one helper that takes "" as the app's default disk.
+- An app without an authentication guard on its web routes now gets an error naming what to add on its first visit to the sign-in page, not a recovered panic at the first password.
+- `admin.Super`: the rule a page without `Can` follows (the super role with roles on, everyone the panel lets in without), for plugins' pages and endpoints.
+- `action.Redirect` sends the browser to a path on this site after an action or a page form; `Registry.Banner` and `Registry.Path` for plugins; `admin.PassedTwoFactor` for code that signs a user in on another proof.
+
+## plugins/queue/v0.1.0-alpha.1 (2026-12-12)
+
+- The first official plugin, the queue monitor (`plugins/queue`): the default queue's counts, failed jobs with Retry, jobs per hour, the scheduler's heartbeat and each scheduled task's runs.
+
+## admin/v0.1.0-alpha.6 (2026-12-12)
+
+- Plugins reach the app's own Laravel for Go registrar with `Registry.App()`, for event listeners, scheduled tasks, commands and jobs.
+- A bar chart with more columns than room for their labels shows every few, as a line chart does.
+
+## admin/v0.1.0-alpha.5 (2026-12-12)
+
+- Uploads no save used are deleted after 24 hours: the panel notes each upload in `admin_uploads` (run `migrate`), marks it when a save puts it in a record, and an hourly scheduled task (`admin:prune-uploads` by hand) deletes the rest, after looking for the path in every File field and the media table. Files uploaded before this are never touched. One user may upload 500 MB a day (`UploadQuotaMB`, `ADMIN_UPLOAD_QUOTA_MB`).
+- Exports and imports (10 a minute each) and dashboards, widgets and pages (60 a minute) are rate-limited per user and address, so one source cannot keep the database busy; people sharing an account do not use up each other's.
+
+## admin/v0.1.0-alpha.4 (2026-12-12)
+
+- The panel checks the CSRF token on every write itself, so an app that takes `ValidateCSRFToken` out of its web group no longer takes it from the panel. Failed sign-ins are now limited per address (20 a minute) and per account (30 an hour) as well as per email and address (5 a minute).
+- A write that breaks a unique index (a second user with the same email, say) answers as the form's error on that field instead of the database's message. The installer's Users resource checks that the email is unique and asks for a password of at least 8 characters on create, and its next steps, like the docs, say how to get a first user.
+- On a record page, a click on a picture (a Media column or a gallery) opens it large over the page instead of in a new tab: the arrow keys step through the others, Escape closes it, and the original is one link away. Other files still open in the browser.
+
+## admin/v0.1.0-alpha.3 (2026-12-11)
+
+- Second security review: `admin.CanView` also asks the resource's own `Can`; the profile page refuses `id`, the timestamps, `deleted_at` and uploads at startup, and an action's form refuses uploads; the notification bell drops a stored link that is not a same-site path or http(s); lists and the dashboard clean rich text columns, and the dashboard's latest records show a Translatable value in the user's language instead of its JSON. `SECURITY.md` says that `CountStat` and `PerDay` read the whole table and that a page's widgets follow the page's `Can`.
+
+## admin/v0.1.0-alpha.2 (2026-12-11)
+
+- Security review fixes: a translatable rich text is cleaned per language on the way to the editor and the record page; a File field takes only the record's own files and uploads its user made for it, as Media does (upload names are signed); uploads are limited to 60 a user a minute; with roles on, a dashboard widget without `VisibleTo` is the super role's (`admin.CanView` ties one to a resource); plugin endpoints send `Cache-Control: no-store`; `admin.Notify` takes only same-site paths and http(s) links; a form that would write `id`, timestamps or `deleted_at` stops the app at startup. `SECURITY.md` now says that row visibility belongs in `Query`, and what the panel relies on the app for.
+
+## admin/v0.1.0-alpha.1 (2026-12-11)
+
+First public release of the admin panel (`github.com/tungstengo/tungsten/admin`). parity, which used to live here, has [its own repository](https://github.com/tungstengo/parity).
+
 - Resources described in Go (`admin.Base[T]`): list with search, sorting, filters, tabs with counts, totals, saved views, column toggles; forms with sections, tabs, steps, repeaters, key-value pairs, rich text, uploads and galleries; detail pages with related records; bulk, row and header actions with forms; trash; CSV import and streamed CSV export; activity log; dashboard widgets.
 - Own pages (`page.New`), notifications, settings, profile page, password reset, two-factor sign-in, a role matrix (`Config.Roles`), tenants (`Config.Tenancy`), plugins (`Config.Plugins`) and the `admin.RecordChanged` event.
 - Every optional resource method is checked at startup, as are actions without a handler and resource slugs.
@@ -23,24 +198,6 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - Money (integer cents, formatted by currency), Time and CheckboxList fields; the activity log shows them readably and no longer reports JSON values that only differ in key order as changes.
 - Editable table cells (`column.X(...).Editable()`), saved through the form field with its rules and permissions.
 - Excel export next to CSV: a streamed workbook with numbers, amounts and dates as real values and the header frozen; 100,000 rows in 9 s with the server at 48 MB.
-- A Media field without `.Disk(...)` failed on its first upload (`storage.Use("")` panics). It now uses the `public` disk, as a File field does, and every disk lookup goes through one helper that takes "" as the app's default disk.
-- An app without an authentication guard on its web routes now gets an error naming what to add on its first visit to the sign-in page, not a recovered panic at the first password.
-- Plugins reach the app's own Laravel for Go registrar with `Registry.App()`, for event listeners, scheduled tasks, commands and jobs.
-- `admin.Super`: the rule a page without `Can` follows (the super role with roles on, everyone the panel lets in without), for plugins' pages and endpoints.
-- The impersonation plugin (`plugins/impersonate`): a "Sign in as" row action for the app's users resource, a banner with "Back to my account" while it lasts, no nesting, oneself refused, each start and return logged at warning level; the super role's by default, narrowed with `Allow`.
-- `action.Redirect` sends the browser to a path on this site after an action or a page form; `Registry.Banner` and `Registry.Path` for plugins; `admin.PassedTwoFactor` for code that signs a user in on another proof.
-- The backups plugin (`plugins/backup`): the database copied every day and on demand (SQLite with VACUUM INTO, PostgreSQL and MySQL with their dump tools), gzipped onto a disk, the last 7 kept, listed to download; the super role's by default.
-- The log viewer plugin (`plugins/logs`): the app's warnings and errors from its server and workers, through Laravel for Go's log handler hook, buffered and written by a tick, searchable and filtered by level, kept 14 days.
-- The system health plugin (`plugins/health`): the database, cache, disk, queue, scheduler and production settings checked when the page opens, with memory, uptime and the running build.
-- The first official plugin, the queue monitor (`plugins/queue`): the default queue's counts, failed jobs with Retry, jobs per hour, the scheduler's heartbeat and each scheduled task's runs.
-- A bar chart with more columns than room for their labels shows every few, as a line chart does.
-- Uploads no save used are deleted after 24 hours: the panel notes each upload in `admin_uploads` (run `migrate`), marks it when a save puts it in a record, and an hourly scheduled task (`admin:prune-uploads` by hand) deletes the rest, after looking for the path in every File field and the media table. Files uploaded before this are never touched. One user may upload 500 MB a day (`UploadQuotaMB`, `ADMIN_UPLOAD_QUOTA_MB`).
-- Exports and imports (10 a minute each) and dashboards, widgets and pages (60 a minute) are rate-limited per user and address, so one source cannot keep the database busy; people sharing an account do not use up each other's.
-- The panel checks the CSRF token on every write itself, so an app that takes `ValidateCSRFToken` out of its web group no longer takes it from the panel. Failed sign-ins are now limited per address (20 a minute) and per account (30 an hour) as well as per email and address (5 a minute).
-- A write that breaks a unique index (a second user with the same email, say) answers as the form's error on that field instead of the database's message. The installer's Users resource checks that the email is unique and asks for a password of at least 8 characters on create, and its next steps, like the docs, say how to get a first user.
-- On a record page, a click on a picture (a Media column or a gallery) opens it large over the page instead of in a new tab: the arrow keys step through the others, Escape closes it, and the original is one link away. Other files still open in the browser.
-- Second security review: `admin.CanView` also asks the resource's own `Can`; the profile page refuses `id`, the timestamps, `deleted_at` and uploads at startup, and an action's form refuses uploads; the notification bell drops a stored link that is not a same-site path or http(s); lists and the dashboard clean rich text columns, and the dashboard's latest records show a Translatable value in the user's language instead of its JSON. `SECURITY.md` says that `CountStat` and `PerDay` read the whole table and that a page's widgets follow the page's `Can`.
-- Security review fixes: a translatable rich text is cleaned per language on the way to the editor and the record page; a File field takes only the record's own files and uploads its user made for it, as Media does (upload names are signed); uploads are limited to 60 a user a minute; with roles on, a dashboard widget without `VisibleTo` is the super role's (`admin.CanView` ties one to a resource); plugin endpoints send `Cache-Control: no-store`; `admin.Notify` takes only same-site paths and http(s) links; a form that would write `id`, timestamps or `deleted_at` stops the app at startup. `SECURITY.md` now says that row visibility belongs in `Query`, and what the panel relies on the app for.
 - Built for Laravel for Go v0.3: `admin.TwoFactor` and `admin.PasswordReset` take a user type that implements `auth.Authenticatable`, as a new app's `User` does; an expired session's 403 (`X-CSRF-Error`) tells the user to reload instead of reporting a missing right.
 - `examples/gallery`: a car dealership whose public site (a listing with filters, a page per car, a question form) and back office are one binary on the same tables; a question sent from the site lands under the staff's bell.
 - `admin.MediaOfMany` reads the files of a page of records in one query, for an app's own list pages.
@@ -56,55 +213,6 @@ First public release of the admin panel (`github.com/tungstengo/tungsten/admin`)
 - English and Turkish interface; light, dark and system themes.
 - Fixed on PostgreSQL: shared tag suggestions failed with a bindings error; a relation filter with a value that is not an id answered 500 and now matches nothing; a search with a NUL byte or invalid UTF-8 answered 500 and now searches for the rest of the text.
 - The test suite runs on PostgreSQL and MySQL as well as SQLite (`ADMIN_TEST_DATABASE_URL`), as CI does.
-- Fixed: a label made from a column name that starts with a letter such as "ü" (`ürün_adı`) showed a broken character; a value of a Go number type other than int, int64 or float64 (int32 from a driver, float32) could not be saved; options given as a map came in a different order on each load when two labels were equal.
-- Docs: a compatibility table (panel, Laravel for Go, Go, databases, and the panel release each official plugin needs) and a compatibility policy for plugin authors.
-- A signed-in user the panel refuses sees the plugins' banners above the refusal, so an admin impersonating someone who may not use the panel finds "Back to my account" at `/admin` instead of a bare 403.
-- Dashboard lines lead with a column that says something (a log's message, not its level badge) and show when the record was created.
-- The installer gives each generated resource a menu icon guessed from the model's name, and names with a letter such as "Ü" are labelled right.
-- System health plugin: `health.New().Skip("queue", "scheduler")` leaves out checks an app has no use for, which would otherwise fail for good.
-- The hosted demo shows the system health and log viewer plugins, and keeps its cache in the database.
-- More names are checked at startup: `Meta.DefaultSort` and `Meta.Search` against the model (a typo there failed the list in SQL when someone opened or searched it), a `Slug`'s source and a `Repeater`'s `ItemLabel` against the form, and the column a `Count` or `CountPerDay` widget reads. `admin:doctor` also checks the tables and columns `Unique` rules and `BelongsToMany` pivots name. `widget.Spec` gains `Column`.
-- Fixed: a search in a `Translatable` column matched the stored JSON, so a language code or a brace found every record. It now matches the text of each content language, in text and JSON columns; on PostgreSQL this needs version 16 or later. By [OpenDeernet](https://github.com/OpenDeernet) in [#10](https://github.com/tungstengo/tungsten/pull/10).
-- Fixed: the list's search box lost what was typed while a search started: a space before a pause ("french press" became "frenchpress"), or a letter typed at that moment. Edge no longer shows a second eye in the sign-in page's password field.
-- Fixed: in a menu longer than the window, the links at its top (Dashboard, Activity, Settings, Roles) were squeezed together. They keep their height and the menu scrolls.
-- The roles page names every right: Restore, Delete forever, Export and Import were shown as `restore`, `force_delete`, `export` and `import`. A record without an image shows a picture icon in the list, not an empty box.
-- `admin:resource` and the installer know more: a named string type with constants (`type ProductStatus string`) becomes a badge, a Select and a filter with its values; an integer `price`, `amount`, `cost` or `fee` is shown as money; a `slug` is filled from the name and is unique. A field of a type it cannot guess leaves a comment in its place, where it was left out in silence. The command names the file that lists the resources.
-- Deleting a record that a foreign key protects answers that other records still use it, where it was a 500 with the SQL.
-- Fixed: a record's page asked for its history, and got a 404, with the activity log off.
-- Security: the limits on passwords and two-factor codes held for tries made one after another, but many sent at the same moment were all checked before the first was counted. A try is now counted before it is checked, at sign-in, for two-factor codes, where the panel asks for the password again, and on reset links. One address also gets at most 60 sign-in tries a minute, right ones included.
-- The startup error for a role's wrong grant names every operation, `restore`, `force_delete`, `export` and `import` too.
-- Lists on a large PostgreSQL table are fast with the right indexes, and the advice was wrong for it: an index that starts with `deleted_at` suits SQLite and MySQL, but PostgreSQL sorts the whole table with it. **On PostgreSQL, add an index that starts with the sort column** (`table.Index("created_at", "id", "deleted_at")`); on a million rows page 1 went from 340 ms to 10 ms. The performance docs have it, and the `pg_trgm` index for searches.
-- A search that finds little no longer walks the whole table in the list's order: on a million SQLite rows it took over 20 s, or failed at the 30-second limit, and takes under 3 s. A list's totals are computed in one query, not one each.
-- Deleting a record that others use answers with a sentence on PostgreSQL 18 too, where it was still a 500: 18 has an error code of its own for it. CI now tests on PostgreSQL 17 and 18.
-- Security (impersonation plugin): a new password ends a user's other sessions, but not one they were spending as someone else, whose "Back to my account" then opened the panel again. It now ends with the password or the account, on any page. `While` also ends it when the one who started it loses the right to, and the way back checks CSRF itself. Impersonations under way when you upgrade end.
-- Security (backups plugin): the PostgreSQL password was on `pg_dump`'s command line, which every user of the server can read. It goes in the environment, as MySQL's did.
-- Backups plugin: the restore instructions were wrong in two ways. On SQLite the old `-wal` and `-shm` files must be deleted too, or what they hold is written over the restored backup without an error. On PostgreSQL `pg_restore` needs `--if-exists`, or it fails on an empty database. CI now backs up and restores each of the three databases with the commands given.
-- Pictures take far less memory while their thumbnails are made: no full second copy, and 192 MB shared by all that are decoded at once (six large saves together took over 1 GB, now about 340 MB). Progressive JPEGs and interlaced PNGs are counted as what they take. Photos up to about 50 megapixels now get thumbnails. Fixed: a PNG whose header claims an impossible size passed the check and failed the save with a 500.
-- Searches and filtered lists are rate-limited, 120 a minute per user and address over every list, picker and the global search, and a search is cut at 200 characters: on SQLite one over 50,000 was a 500.
-- Fixed: a profile save whose password could not be stored kept the new name and email. It saves all or nothing.
-- `Config.Settings` refuses a Media, password or shared tags field at startup: none could be used from a setting.
-- Fixed: an import row whose only error was inside a Repeater (from a `Default` that breaks its own rules) was left out while the import answered 200. Every error of a row is reported.
-- Fixed: an import cell of over 50,000 characters in a `BelongsTo` column was a 500 on SQLite. It is reported as matching no record.
-- A plugin starter (`examples/plugin-starter`): a small complete plugin, with its own table, a resource, a page, a dashboard widget, a setting, a banner and tests, to copy with `gonew` and rename.
-- Security: with roles on, the queue monitor's page and the system health page let every role in, not only the super role as their docs say. Both now follow `admin.Super` first, and `Can` narrows it further.
-- Fixed: models with embedded structs (`db:",embed"`, or embedded anonymously) map to the columns Laravel for Go uses (`total_amount`), so their columns can be form fields, table columns and filters; contract tests hold the panel's model mapping to the framework's on each database.
-- CI compares the public API of the panel and of each official plugin with its last release on every change, and fails on a breaking change the changelog does not name (`scripts/apidiff.sh`).
-- A nightly CI job tests every module against the newest Laravel for Go and Go on SQLite, PostgreSQL and MySQL, and opens an issue when that fails (`scripts/compat.sh` to try a version locally).
-- Internal: rate limits and the sign-in calls go through `admin/internal/lg`, so a change to those Laravel for Go APIs in the beta is fixed in one place; a create and an update share one save path (fields, media, tags, links and uploads in one transaction).
-- `widget.Count(label, resource)` and `widget.CountPerDay(label, resource, column, days)` count the records of a resource that the user's list shows (its `Query`, tenant and `Can`, trashed ones left out) and show only to users who may view it; the demo and examples use them. `CountStat` and `PerDay` still read the whole table.
-- Sign-in: a browser that signed in as an account before skips that account's hourly count of wrong passwords, which anyone could fill to keep the owner out; filling it is logged as a warning.
-- `Config.ImageSources` (`ADMIN_IMAGE_SOURCES`) limits the images the panel loads to your own site and the origins you list, instead of any https address. `DemoAccounts` set with `APP_ENV=production` log a warning at start.
-- Accessibility: the faint text colour meets WCAG AA contrast (4.5:1) in every built-in theme, light and dark; the keyboard shortcuts window keeps focus inside it and gives it back when it closes.
-- Tests of their own for the field, column, filter, action, page and widget packages, for `TimeBucket` on each database, and for the UI's money and content-language code.
-- Fixed: a `BelongsTo` field, column or filter, an action form's field, a setting or a `Relations()` entry naming a resource that is not registered now stops the app at startup with the resource and the slug, and so does a filter on a column the model lacks, as the docs said; before, each failed only when someone opened that screen.
-- AI agents: the installer and `laravel admin:skills` list the panel's skill in the app's `AGENTS.md`, which tells agents which skills to load; the skill covers the official plugins, `widget.Count`, `action.Redirect`, every field, column and setting, and common errors, and a test holds it to the code. The site serves `/llms.txt`, and the docs have a page on building with AI agents.
-- Large tables: the menu's record counts come from `/api/totals`, which counts and reads no rows. Every page used to load the dashboard for them, and its latest records sort each table by `created_at`, a full scan where that column has no index (about 230 ms a page on 1,000,000 rows in SQLite, against 31 ms for the count).
-- Large tables: a save no longer makes every user's counts out of date. Only its author is given counts computed after it; others see it within the cache's 15 seconds, like a write from outside the panel, and requests that need the same count at once share one query. With many people saving on a table of a million rows, every save used to cost each of them a full COUNT.
-- Fixed: changing one's password on the profile page signed that browser out too, as the new hash was written as a plain column. It now goes through Laravel for Go's `auth.UpdatePassword`: that browser stays signed in, every other session and remember-me cookie ends. The access docs say how long a session lasts.
-- Large tables: the dashboard's latest records are found by an integer `id`, through the primary key index, instead of sorting the table by `created_at`, which is often not indexed; a key that need not grow, such as a UUID, still goes by `created_at`.
-- `admin:doctor` checks the panel against the database it runs on: every migration of the panel and its plugins has run, and every resource's table exists and has a column for each field of its model. It names each problem with what to do, exits with status 1 when it finds one (for deploy scripts), and prints JSON with `--json`.
-- Public demos: a user signed in with one of `Config.DemoAccounts` may try everything but the account itself. The panel refuses their profile changes and two-factor setup and sends no reset link for a demo account's email; the backups plugin lists backups to them without download links. Plugins ask with `admin.IsDemoAccount(r)`. `demo-app` has a Dockerfile and an entrypoint that serves it from a freshly seeded database for an hour at a time.
-- Fixed: a table column, detail column or form field naming a column the model lacks (a typo such as `"nmae"`) now stops the app at startup with the resource and the name, as the docs said; before, the column showed empty and the field failed on save. Layout markers, BelongsToMany, Media and shared Tags, which keep their data elsewhere, need no column.
 
 ### Changed before the first release
 
