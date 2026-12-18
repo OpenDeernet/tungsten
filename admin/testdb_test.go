@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -18,6 +19,8 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/schema"
 	"go.laravel.com/webtest"
+
+	"github.com/tungstengo/tungsten/admin"
 )
 
 // The suite runs on SQLite in memory, or on the database
@@ -97,6 +100,23 @@ func recordURL(resource string, id int64) string {
 	return fmt.Sprintf("/admin/api/r/%s/%d", resource, id)
 }
 
+// addPanelTables appends the panel's tables the app's own list lacks, on a
+// shared database only: on SQLite each test migrates its own.
+func addPanelTables(options *laravel.Options) {
+	if strings.HasPrefix(testDatabaseURL(), "sqlite") {
+		return
+	}
+	have, err := laravel.Migrations(*options)
+	if err != nil {
+		return // New reports it
+	}
+	for _, m := range admin.TableMigrations() {
+		if !slices.ContainsFunc(have, func(h db.Migration) bool { return h.Name == m.Name }) {
+			options.Migrations = append(options.Migrations, m)
+		}
+	}
+}
+
 // resetRegistered marks the tests whose reset is registered.
 var resetRegistered sync.Map
 
@@ -110,7 +130,12 @@ var resetRegistered sync.Map
 // A test may build several clients. Only the first registers the reset: its
 // cleanup runs last, once every client's transaction has rolled back, since
 // MySQL's ALTER TABLE waits for open transactions that used the table.
+//
+// It also adds the panel's tables the app does not turn on, on PostgreSQL
+// and MySQL: the first test app migrates the shared copy for every test
+// after it, which may turn on more (an activity log under Tenancy, say).
 var resetIDs = laraveltest.OptionFunc(func(t testing.TB, options *laravel.Options) {
+	addPanelTables(options)
 	if _, done := resetRegistered.LoadOrStore(t, true); done {
 		return
 	}

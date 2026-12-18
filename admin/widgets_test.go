@@ -80,7 +80,7 @@ func TestChartSeries(t *testing.T) {
 				chart("One", widget.Chart{Labels: []string{"Jan", "Feb"}, Values: []float64{1, 2}}),
 			}
 		})},
-	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL()}), laraveltest.RefreshDatabase)
+	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL()}), resetIDs, laraveltest.RefreshDatabase)
 
 	client.GetJSON("/admin/api/widgets").AssertOK().
 		AssertJSONPath("widgets.0.data.series.0.name", "This year").
