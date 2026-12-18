@@ -42,6 +42,7 @@
       <ul class="nav-links">
         <li><a href="#panel">Panel</a></li>
         <li><a href="#plugins">Plugins</a></li>
+        <li><a href="#examples">Examples</a></li>
         <li><a href="#speed">Speed</a></li>
         <li><a href="#deploy">Deploy</a></li>
         <li><a href="#security">Security</a></li>
@@ -163,6 +164,52 @@
   </div>
 </section>
 
+<section class="section section-examples" id="examples" aria-labelledby="examples-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="examples-title">Three apps built on it, live.</h2>
+      <p>Each is an example in the repository, running as it ships. The sign-in page lists accounts for every role; each demo starts over on the hour.</p>
+    </div>
+    <ul class="examples">
+      <li class="example">
+        <div class="example-shots">
+          <img class="example-site" src="{{asset "img/example-hotel-site.webp"}}" width="1200" height="750" alt="The hotel group’s public site: a lamp-lit table by a window over the sea, and a booking bar" loading="lazy">
+          <div class="shot example-panel">
+            <img class="shot-light" src="{{asset "img/example-hotel-panel-light.webp"}}" width="1000" height="625" alt="Its back office: arrivals, rooms taken, nights sold and charts for the coming weeks" loading="lazy">
+            <img class="shot-dark" src="{{asset "img/example-hotel-panel-dark.webp"}}" width="1000" height="625" alt="Its back office, dark theme" loading="lazy">
+          </div>
+        </div>
+        <h3>A hotel group</h3>
+        <p>Four houses, their booking site and the back office: reservations, the room chart, housekeeping, prices, reviews. Each manager sees only their house.</p>
+        <p class="example-links"><a href="https://hotel.tungstengo.com/admin">Open the panel</a> <a href="https://hotel.tungstengo.com/">The site</a> <a href="{{.Repo}}/tree/main/examples/hotel">Code</a></p>
+      </li>
+      <li class="example">
+        <div class="example-shots">
+          <img class="example-site" src="{{asset "img/example-gallery-site.webp"}}" width="1200" height="750" alt="The car dealer’s public site: this week’s picks with photos, prices and a search by make, body and fuel" loading="lazy">
+          <div class="shot example-panel">
+            <img class="shot-light" src="{{asset "img/example-gallery-panel-light.webp"}}" width="1000" height="625" alt="Its panel: cars for sale, stock value, questions per day and cars by make" loading="lazy">
+            <img class="shot-dark" src="{{asset "img/example-gallery-panel-dark.webp"}}" width="1000" height="625" alt="Its panel, dark theme" loading="lazy">
+          </div>
+        </div>
+        <h3>A car dealership</h3>
+        <p>A public site with search and a question form, and the panel behind it: cars with photos, makes, the questions customers send.</p>
+        <p class="example-links"><a href="https://demo.tungstengo.com/admin">Open the panel</a> <a href="https://demo.tungstengo.com/">The site</a> <a href="{{.Repo}}/tree/main/examples/gallery">Code</a></p>
+      </li>
+      <li class="example">
+        <div class="example-shots example-shots-one">
+          <div class="shot">
+            <img class="shot-light" src="{{asset "img/dashboard-light.webp"}}" width="1600" height="1000" alt="The demo app’s dashboard: figures, a chart and the latest records" loading="lazy">
+            <img class="shot-dark" src="{{asset "img/dashboard-dark.webp"}}" width="1600" height="1000" alt="The demo app’s dashboard, dark theme" loading="lazy">
+          </div>
+        </div>
+        <h3>Everything switched on</h3>
+        <p>The demo app with all five plugins, roles, custom pages and settings: the place to try every part of the panel.</p>
+        <p class="example-links"><a href="https://full.tungstengo.com/admin">Open the panel</a> <a href="{{.Repo}}/tree/main/demo-app">Code</a></p>
+      </li>
+    </ul>
+  </div>
+</section>
+
 <section class="section section-speed" id="speed" aria-labelledby="speed-title">
   <div class="wrap">
     <div class="section-head">
@@ -262,6 +309,28 @@
       </dl>
     </div>
     <p class="source">From <a href="{{.Repo}}/blob/main/SECURITY.md"><code>SECURITY.md</code></a>. Found a hole? Report it privately through the repository’s Security tab.</p>
+  </div>
+</section>
+
+<section class="section section-agents" id="agents" aria-labelledby="agents-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="agents-title">Made for the AI agent writing your panel.</h2>
+      <p>Most panel code is now written by asking Claude, Codex or Cursor. The panel gives the agent what it needs to get it right, and tells it plainly when it did not.</p>
+    </div>
+    <div class="agents-grid">
+      <ul class="ticks">
+        <li><strong>A skill, copied when you install.</strong> <code>.agents/skills/admin-panel/SKILL.md</code>, listed in your <code>AGENTS.md</code>: how to add a resource, who sees what, testing, what the errors mean.</li>
+        <li><strong>The docs for your version, on disk.</strong> The module carries every page of these docs as Markdown, so the agent reads the version you installed, offline.</li>
+        <li><strong>Mistakes stop the build or the start.</strong> Go’s types catch a wrong method; the panel checks every resource at startup and names the fix.</li>
+        <li><strong>Tests without a browser.</strong> The agent proves a list, a form or an action works through the same API the screens use.</li>
+      </ul>
+      <div>
+        <p class="code-caption">An agent’s typo in a <code>BelongsTo</code>, at <code>go run .</code></p>
+        <div class="code code-wrap"><pre><code>admin: field customer_id of "invoices" names resource "customer", which is not registered; add it to Config.Resources (or a plugin's), or fix the slug</code></pre></div>
+      </div>
+    </div>
+    <p class="source">From <a href="docs/ai-agents/">Building with AI agents</a> and the skill, <a href="{{.Repo}}/blob/main/admin/.agents/skills/admin-panel/SKILL.md"><code>SKILL.md</code></a>.</p>
   </div>
 </section>
 

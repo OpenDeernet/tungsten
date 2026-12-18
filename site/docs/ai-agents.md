@@ -14,6 +14,12 @@ laravel admin:skills --force
 
 In an app that had the panel before this, the same command lists the skill in `AGENTS.md` too.
 
+**The docs for your version, on disk.** The panel's module carries every page of these docs as Markdown in `docs/`, for the version you installed, so an agent needs no network to read them. The skill sends it there first:
+
+```sh
+ls "$(go list -m -f '{{.Dir}}' {{module}}/admin)/docs"
+```
+
 **The documentation as text.** [/llms.txt](/llms.txt) lists every page of these docs with a sentence on each; [/llms-full.txt](/llms-full.txt) is every page in one file. A chat assistant that cannot see your code does best with the second: give it the link, or paste the file, before you ask.
 
 **The Go API** on [pkg.go.dev](https://pkg.go.dev/{{module}}/admin).
