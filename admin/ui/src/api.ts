@@ -139,6 +139,8 @@ export interface ActionSpec {
     header?: boolean;
     // The user may not run it: no button, but the log still names it.
     denied?: boolean;
+    // from_record opens the form, on one record, with that record's values.
+    from_record?: boolean;
 }
 
 export interface FieldError {
@@ -567,6 +569,11 @@ export function logout(path: string): Promise<{ redirect: string }> {
 
 export function runAction(path: string, slug: string, action: string, ids: Row['id'][], values?: Record<string, unknown>): Promise<{ message: string; count: number; redirect?: string }> {
     return request('POST', `${recordURL(path, slug)}/actions/${encodeURIComponent(action)}`, values ? { ids, values } : { ids });
+}
+
+// fetchActionValues is the record's values for an action's form.
+export function fetchActionValues(path: string, slug: string, action: string, id: Row['id']): Promise<{ values: Record<string, unknown> }> {
+    return get(`${recordURL(path, slug)}/actions/${encodeURIComponent(action)}/values/${encodeURIComponent(String(id))}`);
 }
 
 export function fetchOptions(path: string, slug: string, field: string, params: { q?: string; ids?: string[] }): Promise<{ data: Option[] }> {

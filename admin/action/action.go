@@ -128,6 +128,8 @@ type Spec struct {
 	Trash bool `json:"trash,omitempty"`
 	// Form is the input the action asks for before it runs.
 	Form []field.Spec `json:"form,omitempty"`
+	// FromRecord opens the Form on one record with that record's values.
+	FromRecord bool `json:"from_record,omitempty"`
 }
 
 // Header is a button above the list, beside New, run on the resource as a
@@ -190,6 +192,20 @@ func (a Action) Form(fields ...field.Field) Action {
 	}
 	return a
 }
+
+// FromRecord opens the Form, run on one record, with the record's values:
+// a field named like a column of the model starts with that column's
+// value. A ReadOnly field shows it and is never sent back, so the form
+// can show what the action is about beside what it asks:
+//
+//	action.Row("answer", "Answer").FromRecord().Form(
+//		field.Textarea("text").Label("Review").ReadOnly(),
+//		field.Textarea("reply").Label("Your answer"),
+//	)
+//
+// The values are read only for a user who may run the action on that
+// record and view it. Run on several records, the Form opens empty.
+func (a Action) FromRecord() Action { a.spec.FromRecord = true; return a }
 
 // Fields returns the action's Form fields.
 func (a Action) Fields() []field.Field { return a.fields }

@@ -148,10 +148,9 @@ test('an action with a form checks it, then runs', async ({ page }) => {
     await rows(page).getByRole('button', { name: 'Row actions' }).click();
     await page.getByRole('menuitem', { name: 'Move to category' }).click();
 
+    // From its row the form starts on the company's own category.
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: 'Move to category' }).click();
-    await expect(dialog.getByText('This field is required.')).toBeVisible();
-
+    await expect(dialog.getByRole('button', { name: 'New category' })).toContainText('Café');
     await dialog.getByRole('button', { name: 'New category' }).click();
     await dialog.getByRole('option', { name: 'Grocery' }).getByRole('button').click();
     await dialog.getByRole('switch').click();
@@ -159,6 +158,14 @@ test('an action with a form checks it, then runs', async ({ page }) => {
     await toast(page, 'Moved 1 company.');
     await expect(rows(page)).toContainText('Grocery');
     await expect(rows(page).getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+
+    // For several companies at once it starts empty, and asks for one.
+    await page.goto('r/companies');
+    await page.getByLabel('Select all on this page').check();
+    await page.getByRole('toolbar').getByRole('button', { name: 'Move to category' }).click();
+    await dialog.getByRole('button', { name: 'Move to category' }).click();
+    await expect(dialog.getByText('This field is required.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
 });
 
 test('the row menu stays with its row: open while the table scrolls under it, closed when the row moves', async ({ page }) => {

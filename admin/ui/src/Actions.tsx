@@ -6,7 +6,7 @@ import { Ellipsis, Pencil, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ActionFormDialog } from './ActionForm';
-import { ApiError, runAction, type ActionSpec, type ResourceSchema, type Row } from './api';
+import { ApiError, fetchActionValues, runAction, type ActionSpec, type ResourceSchema, type Row } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
 import { t } from './i18n';
 
@@ -25,7 +25,7 @@ export function useActionRunner(
     const queries = useQueryClient();
     const [pending, setPending] = useState<{ action: ActionSpec; ids: Row['id'][] }>();
 
-    const [asking, setAsking] = useState<{ action: ActionSpec; ids: Row['id'][]; given?: Record<string, string> }>();
+    const [asking, setAsking] = useState<{ action: ActionSpec; ids: Row['id'][]; given?: Record<string, string>; filled?: Record<string, unknown> }>();
 
     const run = useMutation({
         mutationFn: (p: { action: ActionSpec; ids: Row['id'][]; values?: Record<string, unknown> }) => runAction(path, resource.slug, p.action.name, p.ids, p.values),
@@ -55,9 +55,15 @@ export function useActionRunner(
     });
 
     // given are values a link put in the form; they are only shown in it.
+    // An action FromRecord, run on one record, opens with its values.
     const start = (action: ActionSpec, ids: Row['id'][], given?: Record<string, string>) => {
         if (ids.length === 0 && !action.header) return;
-        if (action.form?.length) setAsking({ action, ids, given });
+        if (action.form?.length && action.from_record && ids.length === 1) {
+            fetchActionValues(path, resource.slug, action.name, ids[0]).then(
+                (res) => setAsking({ action, ids, given, filled: res.values }),
+                (err: Error) => notify(err.message),
+            );
+        } else if (action.form?.length) setAsking({ action, ids, given });
         else if (action.confirm) setPending({ action, ids });
         else run.mutate({ action, ids });
     };
@@ -72,6 +78,7 @@ export function useActionRunner(
                 action={asking.action}
                 count={asking.ids.length}
                 given={asking.given}
+                filled={asking.filled}
                 busy={run.isPending}
                 onCancel={() => setAsking(undefined)}
                 onSubmit={async (values) => {

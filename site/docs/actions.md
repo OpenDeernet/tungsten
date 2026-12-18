@@ -35,6 +35,7 @@ func publish(r *web.Request, in action.Input) (action.Result, error) {
 | `.Confirm("Question?")` | Asks before running; without text, a general question |
 | `.Destructive()` | Shows the action in red and its confirmation as a warning |
 | `.Form(fields...)` | Asks for input first; see below |
+| `.FromRecord()` | Opens the form on one record with its values; see [Starting from the record](#starting-from-the-record) |
 | `.InTrash()` | Offers the action in the trash instead of the list |
 
 ## Asking for input
@@ -66,6 +67,19 @@ action.Bulk("move", "Move to category").
 | Money | `in.Values[name].(int64)`: minor units, such as cents |
 
 File and Media fields belong in a resource's form: an action that asks for one stops the app at startup.
+
+### Starting from the record
+
+`FromRecord()` opens the form, run on one record, with that record's values: a field named like a column of the model starts with the column's value. Mark a field `ReadOnly()` to show the record beside what the form asks; the handler never receives it, whatever the browser sends.
+
+```go
+action.Row("answer", "Answer").FromRecord().Form(
+    field.Textarea("text").Label("Review").ReadOnly(),
+    field.Textarea("reply").Label("Your answer"),
+).Handle(answer)
+```
+
+The values come only to a user who may run the action on that record and may view it, inside the resource's `Query` and tenant. A bulk action with `AlsoRow()` opens with them from a row's menu, or with one record selected; with several selected it opens with the fields' defaults. A field that is not a column of the model, such as `reply` on a model without one, starts empty.
 
 ### A link that opens the form
 

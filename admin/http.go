@@ -91,6 +91,7 @@ func (p *Panel) routes(route *routing.Router, _ *config.Config) {
 		route.Get(base+"/api/dashboards/{dashboard}/data", p.guard(throttled("dashboard", dashboardRate, p.dashboardData))).Name("admin.dashboards.data")
 	}
 	route.Post(base+"/api/r/{resource}/actions/{action}", p.guard(p.runAction)).Name("admin.action")
+	route.Get(base+"/api/r/{resource}/actions/{action}/values/{id}", p.guard(p.actionValues)).Name("admin.action.values")
 	route.Get(base+"/api/r/{resource}/{id}", p.guard(p.show)).Name("admin.show")
 	route.Get(base+"/api/view/{resource}/{id}", p.guard(p.view)).Name("admin.view")
 	route.Patch(base+"/api/r/{resource}/{id}", p.guard(p.updateRecord)).Name("admin.update")

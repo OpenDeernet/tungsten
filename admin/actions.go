@@ -174,6 +174,57 @@ func (p *Panel) runAction(r *web.Request) *web.Response {
 	return web.JSON(map[string]any{"message": result.Message, "count": len(ids), "redirect": sitePath(result.Redirect)})
 }
 
+// actionValues answers GET {path}/api/r/{resource}/actions/{action}/values/{id}:
+// the record's values for the Form of an action made with FromRecord. Who
+// may not run the action on the record, or not view it, gets nothing.
+func (p *Panel) actionValues(r *web.Request) *web.Response {
+	res, ok := p.bySlug[r.PathValue("resource")]
+	if !ok {
+		return web.Abort(http.StatusNotFound)
+	}
+	var found *action.Action
+	for _, a := range actionsOf(res) {
+		if a.Spec().Name == r.PathValue("action") {
+			found = &a
+			break
+		}
+	}
+	if found == nil || !found.Spec().FromRecord || found.Spec().Header {
+		return web.Abort(http.StatusNotFound)
+	}
+	key := r.PathValue("id")
+	if err := res.authorize(r, res, OpAction, key); err != nil {
+		return failRecord(err)
+	}
+	var cols []string
+	specs := map[string]field.Spec{}
+	for _, f := range visibleFields(r, found.Fields()) {
+		s := f.Spec()
+		if f.IsInput() && s.Type != "password" && s.Type != manyType && s.Type != mediaType && lg.HasColumn(res.modelType(), s.Name) {
+			cols = append(cols, s.Name)
+			specs[s.Name] = s
+		}
+	}
+	values, err := res.find(r, res, key, cols)
+	if err != nil {
+		return failRecord(err)
+	}
+	// As the edit form has them: a translatable value as its languages,
+	// rich text cleaned.
+	out := map[string]any{}
+	for _, c := range cols {
+		v := values[c]
+		if specs[c].Translatable && v != nil {
+			v = translationsOf(v, p.defaultLocale())
+		}
+		if specs[c].Type == "rich_text" && v != nil {
+			v = cleanRichText(v)
+		}
+		out[c] = v
+	}
+	return web.JSON(map[string]any{"values": out})
+}
+
 // runHeaderAction runs an action on the resource as a whole: no records,
 // so the resource-wide Can (OpAction, no record) decides, and the activity
 // log gets one entry for the resource.

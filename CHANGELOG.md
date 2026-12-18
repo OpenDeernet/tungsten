@@ -6,6 +6,7 @@ Newest first, one part for each release: `admin/v…` is the panel, `plugins/<na
 
 ## Unreleased
 
+- `FromRecord()` opens an action's form on one record with that record's values: "Answer" can show the review it answers and the answer given before, "Move to category" starts on the current one ([docs](https://tungstengo.com/docs/actions/#starting-from-the-record)). A read-only field shows a value and is never taken back. A read-only field, in any form, no longer says "Optional".
 - A chart can compare: `widget.Chart{Labels, Series: []widget.Series{{Name: "2026", Values: ...}, {Name: "2025", Values: ...}}}` draws a line for each, or columns side by side, up to six, with a legend and every value on hover ([docs](https://tungstengo.com/docs/dashboard/#several-series)). The colours keep apart for colour-blind readers, in light and dark.
 - Fixed: an action's form taller than the window could not be scrolled, so its last fields and its button were out of reach. It scrolls now, its buttons stay in sight, and a refused form goes to its first error.
 - On a phone, or wherever a table is wider than its page, a row's menu stays at the right edge. It was out of sight, and scrolling to it took the record's name away.

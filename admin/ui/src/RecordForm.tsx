@@ -583,8 +583,9 @@ export function FieldRow({ field, error, editing, children }: {
         <div className="flex flex-col gap-1.5">
             <label htmlFor={id} className="flex items-baseline gap-2 text-sm font-medium">
                 {field.label}
-                {/* Most fields are required, so the exception is what gets a mark. */}
-                {!field.rules.required && field.type !== 'toggle' && field.type !== 'slug' && (
+                {/* Most fields are required, so the exception is what gets a mark.
+                    A read-only field asks nothing, so it gets none. */}
+                {!field.rules.required && !field.read_only && field.type !== 'toggle' && field.type !== 'slug' && (
                     <span className="text-xs font-normal text-ink-faint">{t.optional}</span>
                 )}
             </label>

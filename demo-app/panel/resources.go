@@ -33,7 +33,8 @@ func (Companies) Actions() []action.Action {
 		action.Bulk("publish", "Publish").AlsoRow().Handle(setPublished(true)),
 		action.Bulk("unpublish", "Unpublish").AlsoRow().Handle(setPublished(false)),
 		action.Row("duplicate", "Duplicate").Handle(duplicateCompany),
-		action.Bulk("move", "Move to category").AlsoRow().
+		// From one company's row it opens on that company's category.
+		action.Bulk("move", "Move to category").AlsoRow().FromRecord().
 			Form(
 				field.BelongsTo("category_id", "categories").Label("New category").Required(),
 				field.Toggle("publish").Label("Publish them too"),

@@ -16,13 +16,15 @@ import { FieldRow, initialValues, isMarker, ShownWhen, type Values } from './Rec
 // one piece of text. A password is never taken from an address.
 const givable = new Set(['text', 'textarea', 'email', 'number', 'select', 'radio', 'toggle', 'date', 'datetime', 'time', 'belongs_to', 'color', 'money']);
 
-export function ActionFormDialog({ path, resource, action, count, given, busy, onCancel, onSubmit }: {
+export function ActionFormDialog({ path, resource, action, count, given, filled, busy, onCancel, onSubmit }: {
     path: string;
     resource: ResourceSchema;
     action: ActionSpec;
     count: number;
     // given are values from the address (?action.arrival=2027-01-02).
     given?: Record<string, string>;
+    // filled are the record's own values, for an action FromRecord.
+    filled?: Record<string, unknown>;
     busy: boolean;
     onCancel: () => void;
     // onSubmit runs the action; it rejects with the server's ApiError.
@@ -34,6 +36,7 @@ export function ActionFormDialog({ path, resource, action, count, given, busy, o
     for (const f of form) {
         const v = given?.[f.name];
         if (v !== undefined && givable.has(f.type)) defaults[f.name] = f.type === 'toggle' ? v === 'true' : f.type === 'number' && v !== '' && !Number.isNaN(Number(v)) ? Number(v) : v;
+        else if (filled && f.name in filled && filled[f.name] !== null) defaults[f.name] = filled[f.name];
         else if (f.default !== undefined) defaults[f.name] = f.default;
     }
     const { control, handleSubmit, setError } = useForm<Values>({ defaultValues: initialValues(form, defaults) });
