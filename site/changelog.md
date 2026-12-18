@@ -3,6 +3,18 @@ heading is its date, then "security" if it fixes a weakness and "action" if
 some apps must do something when they upgrade. Keep each to what a user would
 notice; the release on GitHub has the rest. This paragraph is not shown.
 
+## admin/v0.1.0-alpha.24
+2026-12-18
+
+Fixes for phones and long forms, and new ways for actions and charts. Nothing to do when you upgrade.
+
+- Fixed: an [action's](/docs/actions/) form taller than the window could not be scrolled, so its button was out of reach.
+- Fixed: on a phone there was no way to change the [tenant](/docs/tenancy/), and a row's menu was off the screen. Both are in reach now.
+- A [chart](/docs/dashboard/#several-series) can compare several series: this year and last, or one shop beside another.
+- An action's form can [start from the record](/docs/actions/#starting-from-the-record) it runs on, and [a link](/docs/actions/#a-link-that-opens-the-form) can open one filled in.
+- A handler can refuse one field of its form, with the words under that field.
+- The menu's [icons](/docs/resources/#icons) are listed, with ten new ones, and `admin:doctor` warns of a name that is not there.
+
 ## admin/v0.1.0-alpha.23
 2026-12-17
 
