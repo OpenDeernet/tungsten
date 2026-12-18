@@ -3,6 +3,14 @@ heading is its date, then "security" if it fixes a weakness and "action" if
 some apps must do something when they upgrade. Keep each to what a user would
 notice; the release on GitHub has the rest. This paragraph is not shown.
 
+## admin/v0.1.0-alpha.26
+2026-12-18
+
+The docs come with the panel, and a page form can pick a record. Nothing to do when you upgrade.
+
+- The panel's module carries its docs in `docs/`, one Markdown file a page, for the installed version, so you and your AI agent can read them offline. The [agent skill](/docs/ai-agents/) sends agents there first.
+- A [page form](/docs/pages-and-settings/) can pick a record with `field.BelongsTo`: "add stock to a product". The picker offers what the user may see.
+
 ## admin/v0.1.0-alpha.25
 2026-12-18
 

@@ -6,6 +6,8 @@ Newest first, one part for each release: `admin/v…` is the panel, `plugins/<na
 
 ## Unreleased
 
+## admin/v0.1.0-alpha.26 (2026-12-18)
+
 - A page form can pick a record: `field.BelongsTo("product_id", "products")` on a `page.Form`, which stopped the app at startup. The picker offers the records the resource's list shows the user, only if they may view it ([docs](https://tungstengo.com/docs/pages-and-settings/)). The demo's Reports page publishes a company picked there. An AI agent asked for a "restock a product" page found the gap.
 - The panel's module carries its docs: `docs/`, one Markdown file a page of tungstengo.com/docs, for the installed version. The agent skill tells agents to read them first. In a test, agents given only the skill read the panel's source code to find what the docs explain.
 
