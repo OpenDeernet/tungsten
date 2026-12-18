@@ -36,6 +36,17 @@ Pages live at `/admin/p/{slug}`, in the menu after the resources.
 
 `.Half()` puts two blocks side by side, `.Description` writes a line under a block's title, `.EmptyText` replaces a table's "nothing here". `page.Can(fn)` hides the page and refuses its forms for users it denies; with [roles](roles.md) on, a page without `Can` is for the super role only.
 
+A form can pick a record with `field.BelongsTo`, as "restock a product" needs:
+
+```go
+page.Form("restock", "Add stock", restock).With(
+    field.BelongsTo("product_id", "products").Display("name").Required(),
+    field.Number("amount").Min(1).Required(),
+)
+```
+
+The picker offers the records the named resource's list shows the user, with its `Query` and tenant, and only to a user who may view that resource; the record sent must be one of them, or the form refuses it. The handler gets its id as text, `in.Values.String("product_id")`. A page form takes no file, media, `BelongsToMany`, tab or step field: those need a resource's record.
+
 ## Settings
 
 App-wide values that admins edit on a Settings page, such as a shop's name or a feature switch:

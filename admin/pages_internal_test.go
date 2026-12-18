@@ -38,6 +38,7 @@ func TestCheckPages(t *testing.T) {
 		"tab field":     {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run).With(field.Tab("T"), field.Text("a")))}, "tab field"},
 		"same field":    {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run).With(field.Text("a"), field.Text("a")))}, "own name"},
 		"empty block":   {[]page.Page{page.New("r", "R").Blocks(page.Block{})}, "no type"},
+		"unknown picker": {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run).With(field.BelongsTo("cat_id", "cats")))}, `picks from "cats", which is not a registered resource`},
 	}
 	for name, c := range cases {
 		p := &Panel{cfg: Config{Pages: c.pages}}

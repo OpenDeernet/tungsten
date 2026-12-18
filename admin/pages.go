@@ -25,10 +25,11 @@ var pageSlug = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 type pageModel struct{}
 
 // Column and field types a page cannot show or take: they need a
-// resource's table, storage disk or options endpoint.
+// resource's table or storage disk. A BelongsTo field picks a record of the
+// resource it names, through the form's own options endpoint.
 var (
 	pageColumnRefused = []string{"relation", "belongs_to_many", "image", "section"}
-	pageFieldRefused  = []string{"belongs_to", manyType, "file", "tab", "step"}
+	pageFieldRefused  = []string{manyType, "file", "tab", "step"}
 )
 
 // checkPages finds broken pages at startup: a bad or repeated slug, an
@@ -51,6 +52,11 @@ func (p *Panel) checkPages() error {
 		for i, b := range pg.Content() {
 			if err := checkBlock(slug, i, b, forms); err != nil {
 				return err
+			}
+			for _, f := range b.FieldList() {
+				if fs := f.Spec(); fs.Type == "belongs_to" && p.bySlug[fs.Resource] == nil {
+					return fmt.Errorf("admin: page %q, form %q: field %s picks from %q, which is not a registered resource", slug, b.Spec().Name, fs.Name, fs.Resource)
+				}
 			}
 		}
 	}
@@ -298,4 +304,37 @@ func widgetValue(r *web.Request, i int, w widget.Widget) (any, error) {
 		tenant = fmt.Sprint(t.ID)
 	}
 	return rememberedFor(r, ttl, false, "widget", w.Spec().Label, fmt.Sprint(i), []any{auth.ID(r), tenant}, func() (any, error) { return w.Data(r) })
+}
+
+// pageFieldOptions answers GET {path}/api/pages/{page}/forms/{form}/options/{field}:
+// the records a page form's BelongsTo field offers, from the resource it
+// names. Who may open the page and view that resource gets them, as its
+// list shows them: its Query and tenant apply.
+func (p *Panel) pageFieldOptions(r *web.Request) *web.Response {
+	pg, resp := p.pageOf(r)
+	if resp != nil {
+		return resp
+	}
+	var spec *field.Spec
+	for _, b := range pg.Content() {
+		if b.Spec().Type != "form" || b.Spec().Name != r.PathValue("form") {
+			continue
+		}
+		for _, f := range visibleFields(r, b.FieldList()) {
+			if s := f.Spec(); s.Name == r.PathValue("field") && s.Type == "belongs_to" {
+				spec = &s
+			}
+		}
+	}
+	if spec == nil {
+		return web.Abort(http.StatusNotFound)
+	}
+	// The page has no resource of its own whose view right would cover
+	// the records it offers: the user must be allowed to see them.
+	if related := p.bySlug[spec.Resource]; related != nil {
+		if err := related.permits(r, related, OpView); err != nil {
+			return web.Fail(err)
+		}
+	}
+	return p.optionsOf(r, spec.Resource, spec.Display)
 }

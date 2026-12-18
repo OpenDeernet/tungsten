@@ -224,6 +224,20 @@ test('a wide widget stays in its card on a phone', async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 });
 
+test('a page form picks a record', async ({ page }) => {
+    const name = unique('Picked');
+    await newCompany(page, name);
+    await page.goto('p/reports');
+    const form = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Publish a company' }) });
+    await form.getByRole('button', { name: 'Company' }).click();
+    await form.getByRole('textbox', { name: 'Search' }).fill(name);
+    await form.getByRole('option', { name }).getByRole('button').click();
+    await form.getByRole('button', { name: 'Publish', exact: true }).click();
+    await toast(page, `Published ${name}.`);
+    await page.goto(`r/companies?search=${encodeURIComponent(name)}`);
+    await expect(rows(page).getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+});
+
 test('an address that leads nowhere says so', async ({ page }) => {
     await page.goto('r/nothing-here');
     await expect(page.getByText('This page does not exist.')).toBeVisible();

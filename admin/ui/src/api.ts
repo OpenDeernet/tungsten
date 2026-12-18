@@ -576,12 +576,17 @@ export function fetchActionValues(path: string, slug: string, action: string, id
     return get(`${recordURL(path, slug)}/actions/${encodeURIComponent(action)}/values/${encodeURIComponent(String(id))}`);
 }
 
-export function fetchOptions(path: string, slug: string, field: string, params: { q?: string; ids?: string[] }): Promise<{ data: Option[] }> {
+// fetchOptions is a picker's records: a resource's field's, or from the
+// address from gives, such as a page form's.
+export function fetchOptions(path: string, slug: string, field: string, params: { q?: string; ids?: string[] }, from?: string): Promise<{ data: Option[] }> {
     const q = new URLSearchParams();
     if (params.q) q.set('q', params.q);
     if (params.ids?.length) q.set('ids', params.ids.join(','));
-    return get(`${recordURL(path, slug)}/options/${encodeURIComponent(field)}?${q}`);
+    return get(`${from ?? recordURL(path, slug)}/options/${encodeURIComponent(field)}?${q}`);
 }
+
+// pageFormURL is where a page form's pickers ask for their records.
+export const pageFormURL = (path: string, page: string, form: string) => `${path}/api/pages/${encodeURIComponent(page)}/forms/${encodeURIComponent(form)}`;
 
 export interface Counts {
     all: number;

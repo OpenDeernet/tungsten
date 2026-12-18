@@ -75,6 +75,7 @@ func (p *Panel) routes(route *routing.Router, _ *config.Config) {
 	route.Get(base+"/api/widgets", p.guard(throttled("dashboard", dashboardRate, p.widgets))).Name("admin.widgets")
 	route.Get(base+"/api/pages/{page}", p.guard(throttled("dashboard", dashboardRate, p.showPage))).Name("admin.page")
 	route.Post(base+"/api/pages/{page}/forms/{form}", p.guard(p.runPageForm)).Name("admin.page.form")
+	route.Get(base+"/api/pages/{page}/forms/{form}/options/{field}", p.guard(searching(p.pageFieldOptions))).Name("admin.page.options")
 	route.Get(base+"/api/activity", p.guard(p.activity)).Name("admin.activity")
 	route.Get(base+"/api/r/{resource}/export", p.guard(throttled("export", exportRate, p.export))).Name("admin.export")
 	route.Get(base+"/api/r/{resource}/counts", p.guard(p.counts)).Name("admin.counts")
@@ -669,9 +670,15 @@ func (p *Panel) fieldOptions(r *web.Request) *web.Response {
 	if target == "" {
 		return web.Abort(http.StatusNotFound)
 	}
+	return p.optionsOf(r, target, display)
+}
+
+// optionsOf answers a picker with the records of the resource target, as
+// display labels them: those matching ?q=, or the ?ids= it already holds.
+func (p *Panel) optionsOf(r *web.Request, target, display string) *web.Response {
 	related, ok := p.bySlug[target]
 	if !ok {
-		return web.Fail(fmt.Errorf("admin: %s belongs to unknown resource %q", name, target))
+		return web.Fail(fmt.Errorf("admin: a picker names unknown resource %q", target))
 	}
 
 	var ids []string

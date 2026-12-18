@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
 import { Centered, ErrorState } from './App';
-import { ApiError, fetchPage, runPageForm, type BlockData } from './api';
+import { ApiError, fetchPage, pageFormURL, runPageForm, type BlockData } from './api';
 import { Cell } from './cells';
 import { ConfirmDialog } from './ConfirmDialog';
 import { FieldInput } from './fields';
@@ -197,6 +197,7 @@ function FormBlock({ path, slug, block, notify }: { path: string; slug: string; 
                                                         invalid={!!fieldState.error}
                                                         path={path}
                                                         slug={`page-${slug}`}
+                                                        optionsFrom={pageFormURL(path, slug, block.name ?? '')}
                                                     />
                                                 )}
                                             </FieldRow>
