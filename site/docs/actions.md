@@ -36,7 +36,21 @@ func publish(r *web.Request, in action.Input) (action.Result, error) {
 | `.Destructive()` | Shows the action in red and its confirmation as a warning |
 | `.Form(fields...)` | Asks for input first; see below |
 | `.FromRecord()` | Opens the form on one record with its values; see [Starting from the record](#starting-from-the-record) |
+| `.When("status", "draft")` | Offers the action only on records whose column holds one of the values; see [Only where it applies](#only-where-it-applies) |
 | `.InTrash()` | Offers the action in the trash instead of the list |
+
+## Only where it applies
+
+`When` offers an action on a record only while one of its columns holds one of the values: "Check in" for a stay still to come, "Publish" for a draft.
+
+```go
+action.Row("check_in", "Check in").When("status", "confirmed").Handle(checkIn)
+action.Bulk("publish", "Publish").AlsoRow().When("published", false).Handle(publish)
+```
+
+A row's menu and the record's page leave the action out where it does not hold. The server checks the same and refuses it there, whatever the browser sends; for a bulk action, one selected record it does not hold for refuses the whole run, and nothing changes. Call `When` again to add a condition that must hold too. The column need not be in the table: the panel reads it itself and sends the browser only which actions apply, never the column. A `When` on a column the model lacks, or on a header action, stops the app at startup.
+
+`When` decides what is offered. A rule that needs more than a column's value, such as "only the manager, and only before noon", belongs in [`Can`](#who-may-run-it).
 
 ## Asking for input
 

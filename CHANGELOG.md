@@ -6,6 +6,10 @@ Newest first, one part for each release: `admin/v…` is the panel, `plugins/<na
 
 ## Unreleased
 
+- `When("status", "confirmed")` offers an action only on records whose column holds one of the values: a row's menu and the record's page leave it out elsewhere, and the server refuses it there ([docs](https://tungstengo.com/docs/actions/#only-where-it-applies)). The demo's Publish and Unpublish use it.
+- Fixed: on a phone, a dashboard widget wider than the screen, such as an app's own component, pushed the page past its edge. It scrolls inside its card.
+- The hourly clean-up of unused uploads runs at seventeen past, apart from an app's own hourly tasks at the top of the hour. In a test, tasks of one minute share the test's transaction and could collide.
+
 ## admin/v0.1.0-alpha.24 (2026-12-18)
 
 - `FromRecord()` opens an action's form on one record with that record's values: "Answer" can show the review it answers and the answer given before, "Move to category" starts on the current one ([docs](https://tungstengo.com/docs/actions/#starting-from-the-record)). A read-only field shows a value and is never taken back. A read-only field, in any form, no longer says "Optional".

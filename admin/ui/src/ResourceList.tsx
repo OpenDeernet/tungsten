@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, LoaderCircle, Plus, Search } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 
-import { RowMenu, SelectionBar, useActionRunner } from './Actions';
+import { available, RowMenu, SelectionBar, useActionRunner } from './Actions';
 import { ErrorState } from './App';
 import { ImportButton } from './Import';
 import { InlineEdit, inlineTypes } from './InlineEdit';
@@ -338,7 +338,7 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
                                             {hasMenu && (
                                                 <td className={`w-12 pr-2 text-right ${pinned} ${selected.has(row.id) ? 'bg-[color-mix(in_oklab,var(--color-accent-soft)_60%,var(--color-surface))]' : 'bg-surface group-hover:bg-[color-mix(in_oklab,var(--color-surface-sunken)_50%,var(--color-surface))]'}`}>
                                                     <RowMenu
-                                                        actions={allowed}
+                                                        actions={available(allowed, row)}
                                                         editHref={editable && !trashed ? `${listURL}/${row.id}/edit` : undefined}
                                                         onEdit={inDialog({ id: String(row.id) }, `${listURL}/${row.id}/edit`)}
                                                         onRun={(a) => actions.start(a, [row.id])}

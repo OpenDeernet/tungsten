@@ -68,3 +68,10 @@ func TestMediaSavesClaimTheirUploads(t *testing.T) {
 		}
 	}
 }
+
+// The clean-up runs at seventeen past, off the top of the hour where an
+// app's own hourly work runs.
+func TestPruneRunsOffTheHour(t *testing.T) {
+	client := newApp(t, allow)
+	client.Command("schedule:list").AssertSuccessful().AssertOutputContains("admin-prune-uploads  17 * * * *")
+}

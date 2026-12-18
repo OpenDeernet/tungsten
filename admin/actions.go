@@ -141,6 +141,10 @@ func (p *Panel) runAction(r *web.Request) *web.Response {
 			return failRecord(err)
 		}
 	}
+	// And meet the action's When rules.
+	if err := checkActionWhen(r, res, *found, keys); err != nil {
+		return failRecord(err)
+	}
 
 	// And the action's input must pass its rules, like a form's.
 	values := action.Values{}
@@ -194,6 +198,9 @@ func (p *Panel) actionValues(r *web.Request) *web.Response {
 	}
 	key := r.PathValue("id")
 	if err := res.authorize(r, res, OpAction, key); err != nil {
+		return failRecord(err)
+	}
+	if err := checkActionWhen(r, res, *found, []string{key}); err != nil {
 		return failRecord(err)
 	}
 	var cols []string
@@ -329,6 +336,9 @@ func (p *Panel) checkActions() error {
 		for _, a := range actionsOf(res) {
 			if a.Handler() == nil && builtinAction(res, a.Spec().Name) == nil {
 				return fmt.Errorf("admin: action %q of %s has no Handle function", a.Spec().Name, res.Meta().Slug)
+			}
+			if err := checkConditionColumns(res, a); err != nil {
+				return err
 			}
 			// Uploads belong to a resource's form: the upload endpoint
 			// knows only those fields, so a file in an action's form could

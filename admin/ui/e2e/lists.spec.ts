@@ -133,6 +133,15 @@ test('bulk actions run on the selected rows only', async ({ page }) => {
     await expect(live(2)).toHaveAttribute('aria-checked', 'true');
     await expect(live(3)).toHaveAttribute('aria-checked', 'false');
 
+    // A row's menu offers only what changes it: a live company can be taken
+    // down, a draft published.
+    for (const [n, offered, left] of [[1, 'Unpublish', 'Publish'], [3, 'Publish', 'Unpublish']] as const) {
+        await row(n).getByRole('button', { name: 'Row actions' }).click();
+        await expect(page.getByRole('menuitem', { name: offered, exact: true })).toBeVisible();
+        await expect(page.getByRole('menuitem', { name: left, exact: true })).toHaveCount(0);
+        await page.keyboard.press('Escape');
+    }
+
     // The selection is gone with the action, and Clear drops a new one.
     await expect(page.getByRole('toolbar')).toHaveCount(0);
     await page.getByLabel('Select all on this page').check();

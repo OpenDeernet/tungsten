@@ -156,10 +156,11 @@ func (p *Panel) view(r *web.Request) *web.Response {
 		return web.Abort(http.StatusNotFound)
 	}
 	cols := detailFor(r, res)
-	values, err := res.find(r, res, r.PathValue("id"), columnNames(cols))
+	values, err := res.find(r, res, r.PathValue("id"), withConditions(res, columnNames(cols)))
 	if err != nil {
 		return failRecord(err)
 	}
+	markUnavailable(res, []map[string]any{values}, append(columnNames(cols), "id"))
 
 	rows := []map[string]any{values}
 	labels, err := p.relationLabels(r, res, cols, rows)

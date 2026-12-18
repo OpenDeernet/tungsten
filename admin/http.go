@@ -307,10 +307,12 @@ func (p *Panel) listPage(r *web.Request, res Resource, params url.Values) *web.R
 	}
 
 	table, meta := tableFor(r, res), metaFor(r, res)
+	q.Also = conditionColumns(res)
 	page, err := res.list(r, res, q, table, meta)
 	if err != nil {
 		return web.Fail(errors.Join(errors.New("admin"), err))
 	}
+	markUnavailable(res, page.Data, columnNames(table))
 	if page.Summary, err = res.summarize(r, res, q, table, meta, page.matched); err != nil {
 		return web.Fail(err)
 	}

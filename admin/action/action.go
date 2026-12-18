@@ -11,6 +11,7 @@ package action
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	"go.laravel.com/web"
@@ -112,6 +113,7 @@ type Action struct {
 	spec    Spec
 	handler Handler
 	fields  []field.Field
+	when    []field.Condition
 }
 
 // Spec is the action as the panel's frontend receives it in the schema.
@@ -206,6 +208,41 @@ func (a Action) Form(fields ...field.Field) Action {
 // The values are read only for a user who may run the action on that
 // record and view it. Run on several records, the Form opens empty.
 func (a Action) FromRecord() Action { a.spec.FromRecord = true; return a }
+
+// When offers the action on a record only while the record's column holds
+// one of values: "Check in" for a stay still to come, "Publish" for a
+// draft.
+//
+//	action.Row("check_in", "Check in").When("status", "confirmed")
+//
+// A row's menu and the record's page leave the action out where it does
+// not hold, and the server refuses to run it there, whatever the browser
+// sends; for a bulk action, one selected record it does not hold for
+// refuses the whole run. Called more than once, every condition must hold.
+// The column need not be in the table: the panel reads it on its own and
+// sends only which actions apply.
+func (a Action) When(column string, values ...any) Action {
+	a.when = append(slices.Clone(a.when), field.Condition{Field: column, Values: values})
+	return a
+}
+
+// Conditions returns the action's When rules.
+func (a Action) Conditions() []field.Condition { return a.when }
+
+// Holds tells whether a record, by its column values, meets the action's
+// When rules. A value matches as text, so 1 matches "1" and true "true".
+func (a Action) Holds(record map[string]any) bool {
+	for _, c := range a.when {
+		v := record[c.Field]
+		if v == nil {
+			v = ""
+		}
+		if !slices.ContainsFunc(c.Values, func(want any) bool { return fmt.Sprint(want) == fmt.Sprint(v) }) {
+			return false
+		}
+	}
+	return true
+}
 
 // Fields returns the action's Form fields.
 func (a Action) Fields() []field.Field { return a.fields }

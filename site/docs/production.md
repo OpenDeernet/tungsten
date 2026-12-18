@@ -51,7 +51,7 @@ Never set `Config.DemoAccounts` in a real app: it prints the passwords on the si
 
 ## The scheduler
 
-A file is uploaded when it is picked, before its form is saved, and a form may never be saved. The panel notes each upload, marks it when a save puts it in a record, and deletes those no save used for 24 hours, every hour through Laravel's scheduler. Run the scheduler as Laravel for Go's [scheduling guide](https://laravel.com/go/docs/scheduling#running-the-scheduler) says: one cron entry, every minute.
+A file is uploaded when it is picked, before its form is saved, and a form may never be saved. The panel notes each upload, marks it when a save puts it in a record, and deletes those no save used for 24 hours, every hour at seventeen past through Laravel's scheduler. Run the scheduler as Laravel for Go's [scheduling guide](https://laravel.com/go/docs/scheduling#running-the-scheduler) says: one cron entry, every minute.
 
 ```cron
 * * * * * cd /path/to/app && ./app schedule:run >> /dev/null 2>&1

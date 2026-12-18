@@ -143,6 +143,13 @@ export function SelectionBar({ actions, count, onRun, onClear }: { actions: Acti
     );
 }
 
+// available leaves out the actions a record does not meet the When rules
+// of; the server names them in the record's _unavailable.
+export function available(actions: ActionSpec[], record: Record<string, unknown> | undefined): ActionSpec[] {
+    const off = record?._unavailable;
+    return Array.isArray(off) && off.length > 0 ? actions.filter((a) => !off.includes(a.name)) : actions;
+}
+
 export function RowMenu({ actions, editHref, onEdit, onRun }: { actions: ActionSpec[]; editHref?: string; onEdit?: (e: React.MouseEvent) => void; onRun: (a: ActionSpec) => void }) {
     const [open, setOpen] = useState(false);
     const [pos, setPos] = useState<{ top: number; right: number; up: boolean }>();

@@ -331,10 +331,13 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 	}
 	if p.usesUploads() {
 		app.Schedule(func(_ context.Context, s *schedule.Schedule) {
+			// At seventeen past: apps put their own hourly work at the
+			// top of the hour, and in a test the tasks of one minute share
+			// the test's transaction.
 			s.Call("admin-prune-uploads", func(ctx context.Context) error {
 				_, err := p.pruneUploads(ctx)
 				return err
-			}).Hourly()
+			}).HourlyAt(17)
 		})
 	}
 	app.Web(p.routes)

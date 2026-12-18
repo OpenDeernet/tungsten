@@ -207,6 +207,23 @@ test('a chart of several series names them, and reads each out', async ({ page }
     await expect(tip).toContainText('€3.00');
 });
 
+test('a wide widget stays in its card on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.goto('');
+    const card = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Publishing status' }) });
+    await expect(card).toBeVisible();
+    // An app's own component as wide as a room chart.
+    await card.locator('.mt-4').evaluate((el) => {
+        const wide = document.createElement('div');
+        wide.style.width = '2000px';
+        wide.style.height = '10px';
+        el.firstElementChild!.append(wide);
+    });
+    const box = (await card.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+});
+
 test('an address that leads nowhere says so', async ({ page }) => {
     await page.goto('r/nothing-here');
     await expect(page.getByText('This page does not exist.')).toBeVisible();

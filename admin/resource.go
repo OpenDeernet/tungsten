@@ -101,6 +101,9 @@ type listQuery struct {
 	// Order is a sort the server picked (not the user), applied even if the
 	// column is not Sortable, e.g. the dashboard's "-created_at".
 	Order string
+	// Also are columns to read besides the table's, such as those the
+	// actions' When rules need.
+	Also []string
 }
 
 // condition is one validated filter or tab rule: column op value, where op
@@ -137,6 +140,11 @@ func (b Base[T]) list(r *web.Request, self Resource, q listQuery, table []column
 	}
 	var zero T
 	names := columnNames(table)
+	for _, c := range q.Also {
+		if !slices.Contains(names, c) {
+			names = append(names, c)
+		}
+	}
 	if !lg.HasColumn(reflect.TypeOf(zero), "id") {
 		page, err := query.Paginate(r, pagination.Page{Number: q.Page, Size: q.PerPage})
 		if err != nil {
