@@ -6,6 +6,8 @@ Newest first, one part for each release: `admin/v…` is the panel, `plugins/<na
 
 ## Unreleased
 
+- The history marks the reader's own changes: "Maud Keeper (you) created". Changes made while someone was signed in as them are not marked. A tester signed in to a demo read "Maud Keeper created" as a stranger's change.
+
 ## admin/v0.1.0-alpha.26 (2026-12-18)
 
 - A page form can pick a record: `field.BelongsTo("product_id", "products")` on a `page.Form`, which stopped the app at startup. The picker offers the records the resource's list shows the user, only if they may view it ([docs](https://tungstengo.com/docs/pages-and-settings/)). The demo's Reports page publishes a company picked there. An AI agent asked for a "restock a product" page found the gap.

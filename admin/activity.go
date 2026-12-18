@@ -247,6 +247,7 @@ type activityRow struct {
 	RecordID  string    `json:"record_id" db:"record_id"`
 	Title     *string   `json:"title"`
 	Action    string    `json:"action"`
+	UserID    *string   `json:"-" db:"user_id"`
 	UserName  *string   `json:"user_name" db:"user_name"`
 	Changes   *string   `json:"-"`
 	CreatedAt time.Time `json:"created_at" db:"created_at"`
@@ -255,6 +256,10 @@ type activityRow struct {
 type activityItem struct {
 	activityRow
 	Changes json.RawMessage `json:"changes,omitempty"`
+	// Yours marks what the signed-in user did, so the feed can say so. An
+	// entry written while someone was signed in as them is not theirs, and
+	// neither is anything while the reader is someone else signed in as them.
+	Yours bool `json:"yours"`
 }
 
 // The log's entries about the panel itself, next to "roles". No resource's
@@ -358,6 +363,7 @@ func (p *Panel) activity(r *web.Request) *web.Response {
 		q = q.WhereLt("id", before)
 	}
 
+	me, behind := auth.ID(r), p.behind(r) != ""
 	rows, err := q.OrderByDesc("id").Limit(activityScan + 1).Get[activityRow](r)
 	if err != nil {
 		return web.Fail(err)
@@ -372,7 +378,7 @@ func (p *Panel) activity(r *web.Request) *web.Response {
 		if !p.entryVisible(r, row) {
 			continue
 		}
-		item := activityItem{activityRow: row}
+		item := activityItem{activityRow: row, Yours: yours(row, me, behind)}
 		if res, ok := p.bySlug[row.Resource]; ok {
 			if titleHidden(r, res) {
 				item.Title = nil
@@ -384,6 +390,15 @@ func (p *Panel) activity(r *web.Request) *web.Response {
 		items = append(items, item)
 	}
 	return web.JSON(map[string]any{"data": items, "next": next})
+}
+
+// yours tells whether the signed-in user made the entry themselves.
+func yours(row activityRow, me string, behind bool) bool {
+	if behind || me == "" || row.UserID == nil || *row.UserID != me {
+		return false
+	}
+	// "admin → Ayşe": done by someone signed in as this user.
+	return row.UserName == nil || !strings.Contains(*row.UserName, " → ")
 }
 
 // entryVisible decides, entry by entry, what the resource's own rules let

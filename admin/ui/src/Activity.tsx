@@ -136,7 +136,8 @@ function Entry({ entry, resources, path, go, showRecord }: {
             <span aria-hidden="true" className="relative z-10 mt-1 size-2.5 shrink-0 rounded-full border-2 border-surface bg-line-strong ring-1 ring-line-strong" />
             <div className="min-w-0 flex-1">
                 <p className="text-sm">
-                    <span className="font-medium">{entry.user_name ?? t.activitySomeone}</span>{' '}
+                    <span className="font-medium">{entry.user_name ?? t.activitySomeone}</span>
+                    {entry.yours && <span className="text-ink-faint"> ({t.activityYou})</span>}{' '}
                     <span className="text-ink-muted">{verb(entry, resource)}</span>
                     {showRecord && !account && (
                         <>

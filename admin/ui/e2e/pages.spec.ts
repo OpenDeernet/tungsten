@@ -153,7 +153,7 @@ test('the activity page names who changed what', async ({ page }) => {
     await toast(page, 'Saved.');
 
     const history = page.locator('section').filter({ has: page.getByRole('heading', { name: 'History' }) });
-    await expect(history).toContainText(/Alice Admin[\s\S]*updated/);
+    await expect(history).toContainText(/Alice Admin \(you\)[\s\S]*updated/);
     await expect(history).toContainText(/London[\s\S]*Prague/);
 
     await menu(page).getByRole('link', { name: 'Activity' }).click();

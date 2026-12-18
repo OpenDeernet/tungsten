@@ -63,4 +63,4 @@ The links live only in the pivot table; the model needs no field for them. Savin
 
 ## History
 
-With `Config.ActivityLog = true`, the record page shows who changed what and when: each save with the fields it changed (before and after), deletes, restores and actions. A user sees only entries about records they may open and fields they may see. Run `go run . migrate` after switching it on.
+With `Config.ActivityLog = true`, the record page shows who changed what and when: each save with the fields it changed (before and after), deletes, restores and actions. The reader's own changes say so: "Maud Keeper (you) created". A user sees only entries about records they may open and fields they may see. Run `go run . migrate` after switching it on.

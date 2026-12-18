@@ -262,6 +262,7 @@ export interface ActivityEntry {
     title: string | null;
     action: string;
     user_name: string | null;
+    yours: boolean;
     changes?: Record<string, unknown>;
     created_at: string;
 }
