@@ -1,0 +1,81 @@
+{{template "layout" .}}
+{{define "title"}}Your stay · Selvane{{end}}
+{{define "body"}}dusk over-photo{{end}}
+{{define "content"}}
+<section class="stay">
+    <div class="stay-text">
+        {{if .Cancelled}}
+        <h1>Your stay is cancelled.</h1>
+        <p class="say">Nothing is owed. If plans change again, the lamp will be on.</p>
+        {{else if .Invoice}}
+        <h1>Thank you, {{.Guest.Name}}.</h1>
+        <p class="say">You left {{.House.Name}} on {{.Stay.Departure.Format "2 January"}}. The lamp stays on.</p>
+        {{else}}
+        <h1>The room is yours, {{.Guest.Name}}.</h1>
+        <p class="say">Keep this page: its address opens your stay. At the desk, your name is enough.</p>
+        {{end}}
+        {{with error "stay"}}<p class="problem" role="alert">{{.}}</p>{{end}}
+        <dl class="specs">
+            <div><dt>Reference</dt><dd class="ref">{{.Stay.Reference}}</dd></div>
+            <div><dt>House</dt><dd><a href="/houses/{{.House.Slug}}">{{.House.Name}}</a>, {{.House.Address}}</dd></div>
+            <div><dt>Room</dt><dd>{{.Room.Name}}, {{.Stay.Guests}} {{plural .Stay.Guests "guest" "guests"}}</dd></div>
+            <div><dt>Arrival</dt><dd>{{.Stay.Arrival.Format "Monday, 2 January 2006"}}, from {{.House.CheckIn}}</dd></div>
+            <div><dt>Departure</dt><dd>{{.Stay.Departure.Format "Monday, 2 January 2006"}}, by {{.House.CheckOut}}</dd></div>
+            {{if not .Cancelled}}
+            <div><dt>{{.Stay.Nights}} {{plural .Stay.Nights "night" "nights"}}, {{.Plan.Name}}</dt><dd>{{euros .Stay.RoomTotal}}{{if .Stay.Discount}}, less {{euros .Stay.Discount}} with your code{{end}}</dd></div>
+            {{range .Extras}}<div><dt>{{.Name}}{{if gt .Quantity 1}} × {{.Quantity}}{{end}}</dt><dd>{{euros .Total}}</dd></div>{{end}}
+            <div><dt>Total</dt><dd>{{euros .Stay.Total}}{{if not .Stay.Paid}}, paid at the hotel{{end}}</dd></div>
+            {{if .Stay.Paid}}<div><dt>Paid</dt><dd>{{euros .Stay.Paid}}</dd></div>{{end}}
+            {{with .Invoice}}<div><dt>Invoice</dt><dd>Number {{.Number}}, {{.Day.Format "2 January 2006"}}</dd></div>{{end}}
+            {{end}}
+        </dl>
+        {{if .MayCancel}}
+        <details>
+            <summary>Cancel this stay</summary>
+            <form method="post" action="/stay/{{.Stay.Token}}/cancel">
+                {{csrfField}}
+                <p>The room goes back on sale at once, and we may not be able to give it back to you.</p>
+                <button class="quiet" type="submit">Yes, cancel my stay</button>
+            </form>
+        </details>
+        {{else if and .Coming (not .Plan.Refundable)}}<p class="facts">This rate cannot be cancelled. If something has happened, call us all the same.</p>{{end}}
+        {{if .Review}}{{with .Review}}
+        <div class="written" id="review">
+            <p class="stars-read" aria-label="{{.Rating}} of 5">{{stars .Rating}}</p>
+            <h2>{{.Title}}</h2>
+            {{paragraphs .Text}}
+            <p class="facts">{{if eq .State "published"}}On <a href="/houses/{{$.House.Slug}}#said">the house's page</a>, signed {{.Signed}}.{{else}}Thank you. The house reads every review before it goes on its page.{{end}}</p>
+            {{with .Reply}}<div class="reply"><p class="reply-who">{{$.House.Name}} answered</p>{{paragraphs .}}</div>{{end}}
+        </div>
+        {{end}}{{else if .MayReview}}
+        <form class="booking words" id="review" method="post" action="/stay/{{.Stay.Token}}/review">
+            {{csrfField}}
+            <h2>How was it?</h2>
+            <p class="small">Other guests will read it on {{.House.Name}}'s page, once the house has.</p>
+            {{with error "review"}}<p class="problem" role="alert">{{.}}</p>{{end}}
+            <fieldset class="stars" aria-describedby="stars-hint">
+                <legend>Your mark</legend>
+                <span class="stars-row">
+                {{$old := old "rating"}}
+                <input type="radio" id="mark-5" name="rating" value="5" required{{if eq $old "5"}} checked{{end}}><label for="mark-5"><span class="hidden">5 of 5</span></label>
+                <input type="radio" id="mark-4" name="rating" value="4" required{{if eq $old "4"}} checked{{end}}><label for="mark-4"><span class="hidden">4 of 5</span></label>
+                <input type="radio" id="mark-3" name="rating" value="3" required{{if eq $old "3"}} checked{{end}}><label for="mark-3"><span class="hidden">3 of 5</span></label>
+                <input type="radio" id="mark-2" name="rating" value="2" required{{if eq $old "2"}} checked{{end}}><label for="mark-2"><span class="hidden">2 of 5</span></label>
+                <input type="radio" id="mark-1" name="rating" value="1" required{{if eq $old "1"}} checked{{end}}><label for="mark-1"><span class="hidden">1 of 5</span></label>
+                </span>
+                <span class="small" id="stars-hint">Five is the best.</span>
+            </fieldset>
+            {{with error "rating"}}<p class="error">{{.}}</p>{{end}}
+            <label>A title <input name="title" value="{{old "title"}}" required maxlength="90"></label>
+            {{with error "title"}}<p class="error">{{.}}</p>{{end}}
+            <label>What you would tell a friend <textarea name="text" rows="6" required minlength="20" maxlength="2000">{{old "text"}}</textarea></label>
+            {{with error "text"}}<p class="error">{{.}}</p>{{end}}
+            <label>Signed <small>(as other guests will see it)</small> <input name="signed" value="{{old "signed" .FirstName}}" required maxlength="60" autocomplete="given-name"></label>
+            {{with error "signed"}}<p class="error">{{.}}</p>{{end}}
+            <button type="submit">Send it to the house</button>
+        </form>
+        {{end}}
+    </div>
+    {{with .Room.Cover}}<img src="{{.URL}}" alt="{{.Alt}}" width="{{.Width}}" height="{{.Height}}">{{end}}
+</section>
+{{end}}

@@ -1,0 +1,49 @@
+/* The chart is a grid that scrolls both ways: the rows' names stay at the
+   left, the days at the top. --w is the width of a day, set by the script. */
+/* Its own width asks for nothing: a wide chart scrolls in its card instead
+   of stretching the card past the page. */
+.tl { --head: 7.5rem; contain: inline-size; font-size: 13px; color: var(--color-ink); user-select: none; -webkit-user-select: none; }
+.tl-bar-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.tl-bar-top h2 { font-size: 15px; font-weight: 600; margin: 0 auto 0 4px; }
+.tl button.tl-b { height: 34px; padding: 0 12px; border: 1px solid var(--color-line); border-radius: 6px; background: var(--color-surface); color: var(--color-ink); font: inherit; font-weight: 500; cursor: pointer; }
+.tl button.tl-b:hover { background: var(--color-surface-sunken); }
+.tl button.tl-b[aria-pressed=true] { background: var(--color-ink); color: var(--color-canvas); border-color: var(--color-ink); }
+.tl button.tl-sq { width: 34px; padding: 0; }
+.tl-scroll { position: relative; overflow: auto; max-height: min(74vh, 60rem); border: 1px solid var(--color-line); border-radius: 8px; overscroll-behavior-x: contain; }
+.tl-grid { position: relative; width: max-content; min-width: 100%; }
+.tl-days, .tl-row { display: flex; }
+.tl-days { position: sticky; top: 0; z-index: 4; background: var(--color-surface); border-bottom: 1px solid var(--color-line-strong); }
+.tl-name { position: sticky; left: 0; z-index: 3; flex: none; width: var(--head); padding: 0 10px; background: var(--color-surface); border-right: 1px solid var(--color-line-strong); display: flex; align-items: center; gap: 6px; }
+.tl-days .tl-name { z-index: 5; }
+.tl-day { flex: none; width: var(--w); padding: 6px 0 5px; text-align: center; color: var(--color-ink-muted); font-size: 11px; line-height: 1.35; border-left: 1px solid transparent; }
+.tl-day b { display: block; font-size: 13px; font-weight: 600; color: var(--color-ink); font-variant-numeric: tabular-nums; }
+.tl-day.we { background: var(--color-surface-sunken); }
+.tl-day.now b { display: grid; place-items: center; width: 24px; height: 19px; margin: 0 auto -1px; border-radius: 10px; background: var(--color-accent); color: var(--color-surface); }
+.tl-group { position: sticky; left: 0; width: max-content; padding: 12px 10px 5px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--color-ink-faint); }
+.tl-row { height: 34px; border-top: 1px solid var(--color-line); }
+.tl-row .tl-name b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tl-note { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--color-ink-muted); }
+.tl-note.warning { color: var(--color-warning); }
+.tl-note.danger { color: var(--color-danger); }
+.tl-lane { position: relative; flex: none; background-image: linear-gradient(to right, var(--color-line) 1px, transparent 1px); background-size: var(--w) 100%; }
+.tl-lane.can { cursor: cell; touch-action: pan-x pan-y; }
+.tl-lane.shut { background-color: var(--color-surface-sunken); }
+.tl-lane i.we { position: absolute; inset-block: 0; width: var(--w); background: color-mix(in oklab, var(--color-surface-sunken), transparent 35%); pointer-events: none; }
+.tl-lane i.now { position: absolute; inset-block: 0; width: 2px; background: var(--color-accent); opacity: .55; pointer-events: none; z-index: 1; }
+.tl-b1 { --t: var(--color-ink-faint); position: absolute; z-index: 2; inset-block: 4px; display: flex; align-items: center; padding: 0 8px; border-radius: 5px; overflow: hidden; white-space: nowrap; text-decoration: none; color: var(--color-ink); font-size: 12px; font-weight: 500; background: color-mix(in oklab, var(--t), var(--color-surface) 78%); border: 1px solid color-mix(in oklab, var(--t), var(--color-surface) 45%); user-select: none; -webkit-user-drag: none; }
+.tl-b1:hover { background: color-mix(in oklab, var(--t), var(--color-surface) 66%); }
+.tl-b1:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+.tl-b1.accent { --t: var(--color-accent); }
+.tl-b1.positive { --t: var(--color-positive); }
+.tl-b1.warning { --t: var(--color-warning); }
+.tl-b1.danger { --t: var(--color-danger); }
+.tl-b1.cut-l { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-style: dashed; }
+.tl-b1.cut-r { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right-style: dashed; }
+.tl-b1.held { z-index: 6; cursor: grabbing; box-shadow: 0 8px 22px rgb(0 0 0 / 22%); opacity: .94; }
+.tl-b1.busy { opacity: .5; }
+.tl-row.onto .tl-lane, .tl-row.onto .tl-name { background-color: color-mix(in oklab, var(--color-accent), var(--color-surface) 86%); }
+.tl-pick { position: absolute; z-index: 2; inset-block: 4px; border-radius: 5px; border: 1px dashed var(--color-accent); background: color-mix(in oklab, var(--color-accent), transparent 82%); }
+.tl-pick a { position: absolute; left: 0; top: calc(100% + 5px); z-index: 7; padding: 7px 12px; border-radius: 6px; background: var(--color-ink); color: var(--color-canvas); font-weight: 500; text-decoration: none; white-space: nowrap; box-shadow: 0 6px 18px rgb(0 0 0 / 22%); }
+.tl-say { min-height: 1.5em; margin-top: 10px; color: var(--color-ink-muted); }
+.tl-say.bad { color: var(--color-danger); font-weight: 500; }
+@media (max-width: 640px) { .tl { --head: 5.5rem; } .tl-note { display: none; } .tl-bar-top h2 { flex-basis: 100%; order: -1; } }

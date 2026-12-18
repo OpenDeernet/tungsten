@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{block "title" .}}Selvane, four hotels with a light on{{end}}</title>
+<meta name="description" content="{{block "description" .}}Four small hotels in places where somebody used to keep a light on all night: a pilot station, a printing works, an observatory and a vineyard barn.{{end}}">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23190c05'/%3E%3Cpath d='M11 8h10l3 10H8z' fill='%23f0b24a'/%3E%3Cpath d='M15 18h2v5h4v2H11v-2h4z' fill='%23ece5d9'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="{{asset "site.css"}}">
+<script src="{{asset "site.js"}}" defer></script>
+</head>
+<body class="t-{{.Theme}} {{block "body" .}}{{end}}">
+<a class="skip" href="#main">Skip to the page</a>
+{{if demo}}<div class="demo-strip" role="note">A public demo of <a href="https://tungstengo.com">Tungsten</a>: visitors share this site and its <a href="/admin">back office</a>, and everything resets every hour. Please don't enter real names or email addresses.</div>{{end}}
+<header class="top">
+    <a class="name" href="/">Selvane</a>
+    {{with .House}}<nav aria-label="{{.Name}}">
+        <a class="here" href="/houses/{{.Slug}}">{{.Name}}</a>
+        <a href="/houses/{{.Slug}}/rooms">Rooms</a>
+        <a class="extra" href="/houses/{{.Slug}}#dinner">Dinner</a>
+        <a class="extra" href="/houses/{{.Slug}}#getting-here">Getting here</a>
+    </nav>{{else}}<nav aria-label="Main">
+        <a href="/#houses">The houses</a>
+        <a href="/rooms">All rooms</a>
+    </nav>{{end}}
+</header>
+<main id="main">
+{{block "content" .}}{{end}}
+</main>
+<footer class="foot">
+    <div>
+        <p class="foot-name">Selvane</p>
+        <ul>{{range .Houses}}<li><a href="/houses/{{.Slug}}">{{.Name}}</a></li>{{end}}</ul>
+    </div>
+    {{with .House}}<address>
+        {{.Name}}<br>{{.Address}}<br>
+        <a href="tel:{{.Phone}}">{{.Phone}}</a><br>
+        <a href="mailto:{{.Email}}">{{.Email}}</a>
+    </address>{{else}}<p>Four houses, one number for all of them when you do not know which: <a href="tel:+00 555 0100">+00 555 0100</a></p>{{end}}
+    <p class="foot-note">Selvane is invented: a demo of <a href="https://tungstengo.com">Tungsten</a>, where the site and its back office are one Go program. No booking here is real. <a href="/admin">Staff entrance</a></p>
+</footer>
+</body>
+</html>

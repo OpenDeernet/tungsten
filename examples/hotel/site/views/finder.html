@@ -1,0 +1,10 @@
+<form class="finder" action="{{.Action}}" method="get" data-dates>
+    <label>Arrival <input type="date" name="arrival" value="{{.Arrival}}" min="{{.First}}" max="{{.Last}}" required></label>
+    <label>Departure <input type="date" name="departure" value="{{.Departure}}" min="{{.First.AddDays 1}}" required></label>
+    <label>Guests
+        <select name="guests">
+            {{$n := .Guests}}{{range $g := .GuestChoices}}<option value="{{$g}}"{{if eq $g $n}} selected{{end}}>{{$g}}</option>{{end}}
+        </select>
+    </label>
+    <button type="submit">See what is free</button>
+</form>

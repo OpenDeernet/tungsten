@@ -16,12 +16,13 @@ Tungsten, the admin panel for Laravel for Go, as Go modules joined by `go.work` 
 
 ## Commands
 
-- Test everything: `go test ./admin/... ./demo-app/... ./examples/shop/... ./examples/gallery/... ./examples/plugin-starter/... ./plugins/backup/... ./plugins/health/... ./plugins/impersonate/... ./plugins/logs/... ./plugins/queue/...`
+- Test everything: `go test ./admin/... ./demo-app/... ./examples/shop/... ./examples/gallery/... ./examples/hotel/... ./examples/plugin-starter/... ./plugins/backup/... ./plugins/health/... ./plugins/impersonate/... ./plugins/logs/... ./plugins/queue/...`
 - Admin UI unit tests (Node's own runner): `cd admin/ui; npm ci; npm test` (`npm ci` once per clone: one module imports React); CI runs them before the build
 - Admin UI browser tests: start the demo with `TRUST_PROXY=true` (else a fast run meets the rate limits), then `cd admin/ui; npx playwright test` (`E2E_CHANNEL=msedge` uses the installed Edge). With `E2E_COVERAGE=1`, `node e2e/coverage.mjs --lines` then lists the UI lines no test ran; CI fails below 80%. They write to the demo's database: `scripts/admin-demo.ps1 -Fresh` brings it back
 - The site (its own `go.work`): `cd site; go test ./...`
 - Admin tests on PostgreSQL or MySQL (CI's `admin-databases` job): set `ADMIN_TEST_DATABASE_URL` and `DATABASE_URL` to the server, e.g. `postgres://postgres:secret@127.0.0.1:5432/admin?sslmode=disable`, then `go test -p 1 ./admin/... ./demo-app/...`
 - Car dealership example (a public site and its panel): `scripts/gallery-demo.ps1`, http://127.0.0.1:8020 and /admin, dealer@example.com / password
+- Hotel example (four houses, their site and back office; the largest example): `cd examples/hotel; cp .env.example .env; go run . key:generate; go run . migrate:fresh --seed; go run .`, http://127.0.0.1:8030 and /admin, director@ or manager@example.com / password. `HOTEL_SEED=large` seeds ten years (use PostgreSQL)
 - Shop example (Go only, no Node): `scripts/shop-demo.ps1` (`-Fresh` reseeds), http://127.0.0.1:8010/admin, manager@ or clerk@example.com / password
 - Run the demo app: `scripts/admin-demo.ps1` (`-Fresh` reseeds; SQLite by default, see `demo-app/.env`), or `cd demo-app; laravel dev`
 - README GIF: `node scripts/admin-gif.mjs` while the demo runs (headless local Edge/Chrome, ffmpeg) rewrites `admin/docs/demo.gif`
