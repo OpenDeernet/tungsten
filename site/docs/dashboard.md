@@ -44,11 +44,27 @@ func ordersByStatus(r *web.Request) (widget.Chart, error) {
 | Constructor | Your function returns |
 | --- | --- |
 | `widget.NewStat(label, fn)` | `widget.Stat{Value, Delta, Hint, Trend}`: a number, a change in percent, a line under it and a sparkline |
-| `widget.Line(label, fn)` | `widget.Chart{Labels, Values}`, drawn as a line |
-| `widget.Bar(label, fn)` | `widget.Chart{Labels, Values}`, drawn as bars |
+| `widget.Line(label, fn)` | `widget.Chart{Labels, Values}`, drawn as a line, or `{Labels, Series}` as several |
+| `widget.Bar(label, fn)` | `widget.Chart{Labels, Values}`, drawn as bars, or `{Labels, Series}` as bars side by side |
 | `widget.Custom(label, component, fn)` | Anything; drawn by your own React component, see [Custom components](../custom-components/) |
 
-Charts have one series each, the clearest kind to read at a glance.
+### Several series
+
+To compare, give a chart `Series` instead of `Values`: this year and last, or one shop beside another. A line chart draws a line for each, a bar chart a column for each, side by side under every label.
+
+```go
+func nightsByYear(r *web.Request) (widget.Chart, error) {
+    return widget.Chart{
+        Labels: []string{"Jan", "Feb", "Mar"},
+        Series: []widget.Series{
+            {Name: "2026", Values: []float64{410, 380, 520}},
+            {Name: "2025", Values: []float64{350, 390, 470}},
+        },
+    }, nil
+}
+```
+
+A chart takes up to six series (`widget.MaxSeries`), and each has a value for every label. A legend names them, hovering a label reads out every series' value, and screen readers get them as a table. The colours go in a fixed order chosen to stay apart for colour-blind readers, so keep the series in the same order from one chart to the next and each keeps its colour. A chart with more than six series, a series without a name or with values missing, or both `Values` and `Series` fails like any widget: it is logged and left out.
 
 ## Options
 

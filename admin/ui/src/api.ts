@@ -434,7 +434,9 @@ export interface StatData {
 
 export interface ChartData {
     labels: string[];
-    values: number[];
+    // values is one series; series, when given, are several, named.
+    values: number[] | null;
+    series?: { name: string; values: number[] }[];
 }
 
 export interface WidgetData {

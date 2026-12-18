@@ -12,6 +12,7 @@ package widget
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -34,10 +35,49 @@ type Stat struct {
 	Trend []float64 `json:"trend,omitempty"`
 }
 
-// Chart is one series: a value per label, in the order drawn.
+// Chart is a value per label, in the order drawn. Values is one series;
+// Series draws several instead, side by side as bars or as lines, each in
+// its own colour with its name in a legend: this year and last, or one
+// house beside another. A chart has one of the two.
 type Chart struct {
 	Labels []string  `json:"labels"`
 	Values []float64 `json:"values"`
+	Series []Series  `json:"series,omitempty"`
+}
+
+// Series is one named run of values, a value for each of the chart's
+// labels. Its colour follows its place in Chart.Series: keep the same
+// order from one chart to the next and a series keeps its colour.
+type Series struct {
+	Name   string    `json:"name"`
+	Values []float64 `json:"values"`
+}
+
+// MaxSeries is how many series a chart draws. Its colours stay apart for
+// colour-blind readers up to that many; past it, fold the rest into one
+// ("Other") or draw a chart for each.
+const MaxSeries = 6
+
+// check tells what is wrong with the chart, or nil.
+func (c Chart) check() error {
+	if len(c.Series) == 0 {
+		return nil
+	}
+	if len(c.Values) > 0 {
+		return errors.New("widget: a chart has Values or Series, not both")
+	}
+	if len(c.Series) > MaxSeries {
+		return fmt.Errorf("widget: %d series, more than the %d a chart draws", len(c.Series), MaxSeries)
+	}
+	for _, s := range c.Series {
+		if s.Name == "" {
+			return errors.New("widget: a series has no name")
+		}
+		if len(s.Values) != len(c.Labels) {
+			return fmt.Errorf("widget: series %q has %d values for %d labels", s.Name, len(s.Values), len(c.Labels))
+		}
+	}
+	return nil
 }
 
 // Widget is one dashboard tile. Build it with NewStat, Line, Bar or the
@@ -136,7 +176,11 @@ func (w Widget) Data(r *web.Request) (any, error) {
 		return w.stat(r)
 	}
 	if w.chart != nil {
-		return w.chart(r)
+		c, err := w.chart(r)
+		if err == nil {
+			err = c.check()
+		}
+		return c, err
 	}
 	if w.custom != nil {
 		return w.custom(r)

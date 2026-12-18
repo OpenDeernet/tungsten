@@ -175,6 +175,38 @@ test('numbers that do not load say so, and load again', async ({ page }) => {
     await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
+test('a chart of several series names them, and reads each out', async ({ page }) => {
+    const series = [{ name: 'This year', values: [120, 340, 260] }, { name: 'Last year', values: [90, 300, 310] }];
+    const chart = (type: string, label: string) => ({ type, label, data: { labels: ['Jan', 'Feb', 'Mar'], values: [], series }, currency: 'EUR' });
+    await page.route('**/api/widgets', (route) => route.fulfill({ json: { widgets: [chart('line', 'Nights sold, by year'), chart('bar', 'Nights sold, side by side')] } }));
+    await page.goto('');
+    for (const name of ['Nights sold, by year', 'Nights sold, side by side']) {
+        const card = page.locator('section').filter({ has: page.getByRole('heading', { name }) });
+        await expect(card.getByRole('listitem')).toHaveText(['This year', 'Last year']);
+        // Each series in its own colour, in the fixed order: the colours are
+        // in the built CSS, not only named.
+        const painted = await card.locator('svg path[stroke^="var(--color-series"], svg path[fill^="var(--color-series"]').evaluateAll((paths) =>
+            [...new Set(paths.map((p) => { const s = getComputedStyle(p); return p.getAttribute('stroke') ? s.stroke : s.fill; }))]);
+        expect(painted).toHaveLength(2);
+        for (const colour of painted) expect(colour).toMatch(/^rgb/);
+        const swatches = await card.getByRole('listitem').locator('span').evaluateAll((s) => s.map((e) => getComputedStyle(e).backgroundColor));
+        expect(swatches).toEqual(painted);
+        const table = card.locator('table');
+        await expect(table.locator('thead th')).toHaveText(['This year', 'Last year']);
+        await expect(table.locator('tbody tr').nth(1)).toContainText('€3.40');
+        await expect(table.locator('tbody tr').nth(1)).toContainText('€3.00');
+    }
+    // Hovering February reads out both years.
+    const bars = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Nights sold, side by side' }) });
+    const box = (await bars.locator('svg').boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2 + 10, box.y + box.height / 2);
+    const tip = bars.locator('dl');
+    await expect(tip).toContainText('This year');
+    await expect(tip).toContainText('€3.40');
+    await expect(tip).toContainText('Last year');
+    await expect(tip).toContainText('€3.00');
+});
+
 test('an address that leads nowhere says so', async ({ page }) => {
     await page.goto('r/nothing-here');
     await expect(page.getByText('This page does not exist.')).toBeVisible();
