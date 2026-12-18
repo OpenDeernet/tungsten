@@ -3,6 +3,15 @@ heading is its date, then "security" if it fixes a weakness and "action" if
 some apps must do something when they upgrade. Keep each to what a user would
 notice; the release on GitHub has the rest. This paragraph is not shown.
 
+## admin/v0.1.0-alpha.25
+2026-12-18
+
+A small release. Nothing to do when you upgrade.
+
+- An action can be offered [only where it applies](/docs/actions/#only-where-it-applies): "Check in" for a stay still to come, "Publish" for a draft. The server refuses it elsewhere too.
+- Fixed: on a phone, a dashboard widget wider than the screen pushed the page past its edge. It scrolls inside its card.
+- The hourly clean-up of unused uploads runs at seventeen past the hour, apart from an app's own hourly tasks.
+
 ## admin/v0.1.0-alpha.24
 2026-12-18
 

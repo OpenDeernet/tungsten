@@ -6,6 +6,8 @@ Newest first, one part for each release: `admin/v…` is the panel, `plugins/<na
 
 ## Unreleased
 
+## admin/v0.1.0-alpha.25 (2026-12-18)
+
 - `When("status", "confirmed")` offers an action only on records whose column holds one of the values: a row's menu and the record's page leave it out elsewhere, and the server refuses it there ([docs](https://tungstengo.com/docs/actions/#only-where-it-applies)). The demo's Publish and Unpublish use it.
 - Fixed: on a phone, a dashboard widget wider than the screen, such as an app's own component, pushed the page past its edge. It scrolls inside its card.
 - The hourly clean-up of unused uploads runs at seventeen past, apart from an app's own hourly tasks at the top of the hour. In a test, tasks of one minute share the test's transaction and could collide.
