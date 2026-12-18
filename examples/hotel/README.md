@@ -1,5 +1,7 @@
 # Selvane: four hotels, their site and their back office in one binary
 
+Try it at [hotel.tungstengo.com](https://hotel.tungstengo.com), and its back office at [/admin](https://hotel.tungstengo.com/admin) with the accounts on the sign-in page; it resets every hour.
+
 A small hotel group built with the [admin panel](../../admin) and Go. Guests look at the houses, see what is free on their dates and book at `/`; staff run the stays at `/admin`. Both sell rooms through one package, `booking`, which never sells a room twice for a night, whoever asks at the same moment. Selvane and its four houses are invented.
 
 | Where | What it shows |
@@ -70,3 +72,7 @@ They seed a month instead of a year (`HOTEL_SEED=small`). Among them: forty peop
 | `timeline/` | The room chart, as a plugin |
 | `database/` | Migrations, the four houses and the seeder |
 | `PHOTOS.md` | Where each photograph comes from, and its licence |
+
+## Hosted demo
+
+`Dockerfile` and `demo.sh` run the public demo at [hotel.tungstengo.com](https://hotel.tungstengo.com). Each start makes a new key and a freshly seeded SQLite database (about five seconds), serves for an hour (`DEMO_RESET_SECONDS`) and exits; the platform starts it again, so visitors' changes are gone within the hour. `DEMO=true` puts a note above every page, and each visitor may upload 25 MB a day. Build from the repository root: `docker build -f examples/hotel/Dockerfile .`. Set `APP_URL` to the demo's address; `TRUST_PROXY=true` trusts the platform's load balancer.
