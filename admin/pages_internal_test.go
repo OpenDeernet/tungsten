@@ -35,6 +35,7 @@ func TestCheckPages(t *testing.T) {
 		"form no func":   {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", nil))}, "no function"},
 		"two forms":      {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run), page.Form("f", "G", run))}, "two forms"},
 		"file field":     {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run).With(field.File("doc")))}, "file field"},
+		"media field":    {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run).With(field.Media("photos")))}, "media field"},
 		"tab field":      {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run).With(field.Tab("T"), field.Text("a")))}, "tab field"},
 		"same field":     {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run).With(field.Text("a"), field.Text("a")))}, "own name"},
 		"empty block":    {[]page.Page{page.New("r", "R").Blocks(page.Block{})}, "no type"},

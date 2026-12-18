@@ -29,7 +29,7 @@ type pageModel struct{}
 // resource it names, through the form's own options endpoint.
 var (
 	pageColumnRefused = []string{"relation", "belongs_to_many", "image", "section"}
-	pageFieldRefused  = []string{manyType, "file", "tab", "step"}
+	pageFieldRefused  = []string{manyType, "file", "media", "tab", "step"}
 )
 
 // checkPages finds broken pages at startup: a bad or repeated slug, an
