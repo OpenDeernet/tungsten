@@ -7,7 +7,13 @@ description: Adds and changes admin panel screens (resources) in a Laravel for G
 
 The panel lives at `/admin` (`ADMIN_PATH`). Each model it manages is a **resource**: a small Go type in the app's `panel/` package that embeds `admin.Base[T]` and describes the screens. The package does the database work (list, search, sort, paginate, create, update, delete) through `model.Query[T]`.
 
-This skill is the short version. The whole documentation, as one text file, is at https://tungstengo.com/llms-full.txt; the Go API is at https://pkg.go.dev/github.com/tungstengo/tungsten/admin. Read them for anything not covered here rather than guessing: never invent a method, check it exists.
+This skill is the short version. **The whole documentation comes with the installed version of the panel**, one Markdown file a topic, offline:
+
+```sh
+go list -m -f '{{.Dir}}' github.com/tungstengo/tungsten/admin   # then read docs/README.md there
+```
+
+`docs/README.md` lists the pages with a line on each (resources, tables, forms, filters-and-tabs, actions, detail-and-relations, dashboard, roles, tenancy, plugins and more); read the page on what you are building before writing it, and prefer it to the package's source code, which it explains. The same pages are at https://tungstengo.com/docs/ (all in one file: https://tungstengo.com/llms-full.txt), and the Go API at https://pkg.go.dev/github.com/tungstengo/tungsten/admin. Never invent a method: check it exists.
 
 ## Add a model to the panel
 

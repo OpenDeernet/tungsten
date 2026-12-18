@@ -6,6 +6,8 @@ Newest first, one part for each release: `admin/v…` is the panel, `plugins/<na
 
 ## Unreleased
 
+- The panel's module carries its docs: `docs/`, one Markdown file a page of tungstengo.com/docs, for the installed version. The agent skill tells agents to read them first. In a test, agents given only the skill read the panel's source code to find what the docs explain.
+
 ## admin/v0.1.0-alpha.25 (2026-12-18)
 
 - `When("status", "confirmed")` offers an action only on records whose column holds one of the values: a row's menu and the record's page leave it out elsewhere, and the server refuses it there ([docs](https://tungstengo.com/docs/actions/#only-where-it-applies)). The demo's Publish and Unpublish use it.

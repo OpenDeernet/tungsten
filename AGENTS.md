@@ -8,7 +8,7 @@ Tungsten, the admin panel for Laravel for Go, as Go modules joined by `go.work` 
 
 ## Rules
 
-- Read the docs (`site/docs/`, `admin/README.md`) before changing behaviour, and keep them true: a change that departs from them updates them in the same commit.
+- Read the docs (`site/docs/`, `admin/README.md`) before changing behaviour, and keep them true: a change that departs from them updates them in the same commit. The panel's module carries a copy in `admin/docs/*.md`: after changing `site/docs/`, run `go run . module-docs` in `site/` (a site test fails until you do).
 - Never guess Laravel for Go APIs from Laravel PHP. Read the docs bundled with the installed version: `go list -m -f '{{.Dir}}' go.laravel.com` (run in `demo-app/`), then open `docs/<topic>.md`.
 - Work one vertical slice at a time (e.g. "admin: a Money column formats minor units by currency, with a test"). Finish a slice before starting the next.
 - Each slice ends with `go test ./...`, `go vet ./...` and `golangci-lint run ./...` (v2.15.0, config in `.golangci.yml`) passing in every module; CI (`.github/workflows/ci.yml`) runs the same plus the admin `dist` check, the UI unit tests, the PostgreSQL/MySQL matrix and the Playwright run. The commit message says what it closes.

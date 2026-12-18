@@ -1,0 +1,118 @@
+# Forms
+
+`Form()` describes the create and edit form. It is also the panel's write list: **only the columns named here are ever written**, whatever a request sends.
+
+```go
+func (Companies) Form() []field.Field {
+    return []field.Field{
+        field.Section("Company"),
+        field.Text("name").Required().Max(160),
+        field.BelongsTo("category_id", "categories").Required(),
+        field.Select("city").Options(cities).Required().Half(),
+        field.Email("email").Half(),
+        field.Section("Shop"),
+        field.Money("min_order").Currency("EUR").Min(0),
+        field.Time("opens_at"),
+        field.Toggle("published"),
+    }
+}
+```
+
+## Field types
+
+| Field | Input | Stored as |
+| --- | --- | --- |
+| `field.Text(name)` | One line | text |
+| `field.Textarea(name)` | Several lines | text |
+| `field.Email(name)` | One line with the email rule | text |
+| `field.Password(name)` | Masked; empty on edit keeps the old one | a hash (`hash.Make`), never sent back |
+| `field.Number(name)` | A number | number |
+| `field.Money(name)` | An amount: "12,50" or "12.50" | integer minor units (cents) |
+| `field.Select(name)` | A list of options | the option's value |
+| `field.Radio(name)` | Options as radio buttons | the option's value |
+| `field.CheckboxList(name)` | Several options | a JSON array in a text column |
+| `field.Toggle(name)` | A switch | boolean |
+| `field.Date(name)`, `field.DateTime(name)` | A date picker | date, timestamp |
+| `field.Time(name)` | "09:30" | text |
+| `field.Color(name)` | A colour picker | "#rrggbb" |
+| `field.Slug(name, from)` | Filled from another field while typing on the create page; a request to the API must send it | text |
+| `field.Tags(name)` | Chips | "a, b" text; `.Shared()` keeps them in the panel's tables |
+| `field.BelongsTo(name, resource)` | A searchable picker of another resource's records | the related id |
+| `field.BelongsToMany(name, resource)` | A multi-picker, saved in a pivot table | rows of the pivot |
+| `field.File(name)` | An upload; `.Image()` for pictures, `.Multiple(n)` for a gallery | the stored path |
+| `field.Media(name)` | Files in the panel's media library, with alt text and thumbnails | the panel's own table |
+| `field.Markdown(name)` | Markdown with a preview | text |
+| `field.RichText(name)` | A formatting editor | cleaned HTML |
+| `field.KeyValue(name)` | Ordered pairs: `.Keys("Monday", ...)` | JSON text |
+| `field.Repeater(name)` | A list of small forms: `.Schema(fields...)` | JSON text |
+| `field.Hidden(name)` | Nothing; carries a value | as given |
+
+Money is stored as an integer: the model's field must be `int64` (or another integer type), and the app refuses to start on a float. Through the JSON API, a number is minor units and a string is an amount.
+
+## Rules
+
+Rules run on the server on every save; errors come back next to each field, in the user's language.
+
+| Rule | Checks |
+| --- | --- |
+| `.Required()` | A value is given |
+| `.Min(n)`, `.Max(n)` | Characters for text, the value for numbers, whole amounts for money |
+| `.Regex(pattern)` | The text matches |
+| `.Unique(table, column)` | No other row has the value |
+| none needed | A `Number` over an integer column takes whole numbers only |
+| `.MinItems(n)`, `.MaxItems(n)` | Items in a list field |
+| `.MaxKB(n)` | The size of an upload: 5 MB for `File` and 10 MB for `Media` unless set. The request is refused before it is read when it is larger. |
+
+`Email` fields check the address, `Select` and `Radio` values must be one of the options, and `BelongsTo` ids must exist in the related resource, within that resource's `Query`. A form saved over a record someone else changed since it was opened answers with a conflict, and the form asks what to keep.
+
+## Options
+
+```go
+cities := []string{"Ankara", "Istanbul", "Izmir"}
+field.Select("city").Options(cities)
+
+statuses := []field.Option{{Value: "live", Label: "Live"}, {Value: "draft", Label: "Draft"}}
+field.Radio("status").Options(statuses)
+```
+
+`Options` takes strings, `field.Option` values, or a `map[string]string` of value to label.
+
+A status is often a Go type of its own, `type ProductStatus string` with constants. An option's value is a string, so convert it; a badge's `Map` and `Tones` take the constants as they are:
+
+```go
+field.Select("status").Options([]field.Option{{Value: string(models.ProductDraft), Label: "Draft"}})
+column.Badge("status").Map(map[any]string{models.ProductDraft: "Draft"})
+```
+
+`laravel admin:resource` writes both for you when the constants are in `models/`.
+
+## Layout
+
+- `field.Section("Contact")` starts a card; every field after it, up to the next section, belongs to it. `.Columns(1–4)` sets its grid and `.Span(n)` widens a field in it.
+- `.Half()` puts two fields side by side.
+- `field.Tab("Details")` splits the form into tabs, and `field.Step("Address")` into a wizard: Next checks the step's required fields, and every rule is checked again on save.
+- `.Help("...")` writes a hint under a field and `.Placeholder("...")` inside it.
+
+## Behaviour
+
+| Option | What it does |
+| --- | --- |
+| `.Default(v)` | The value on the create form |
+| `.ReadOnly()` | Shown, never written |
+| `.VisibleWhen("delivery", true)` | Shown only while another field holds one of the values; a hidden field is neither checked nor written, and neither is one that depends on it |
+| `.OnlyOnCreate()`, `.OnlyOnEdit()` | Shown on one form only |
+| `.Translatable()` | One value per content language (Text, Textarea, Markdown, RichText) |
+| `.VisibleTo(fn)` | Only for users `fn` allows; others neither see nor write it |
+| `.Component("stars")` | Draw it with a component of your own, keeping the type's server rules |
+
+## Uploads
+
+```go
+field.File("logo").Image().MaxKB(2048)
+field.File("photos").Image().Multiple(8)
+field.Media("gallery").Image().Multiple(12)
+```
+
+Every upload's type is read from its bytes, not its name or the browser's claim: HTML, SVG, scripts and unknown binaries are refused. Files are stored under random names signed to the user and the field, and a save takes only the record's own files and uploads the same user made for that field: a request cannot point a record at another file on the disk. A file is 5 MB at most by default for `File`, 10 MB for `Media` (`MaxKB` changes it, up to 64 MB), and a user may upload 60 files a minute and 500 MB a day (`ADMIN_UPLOAD_QUOTA_MB`). A file is uploaded when it is picked; one that no save puts in a record is deleted a day later, by the scheduler ([Production](production.md#the-scheduler)). `File` keeps paths in a column of the model; `Media` keeps files in the panel's own table, with alt text, order and thumbnails, so any resource can have one without a schema change. Run `go run . migrate` after adding the first field of either kind.
+
+Both store on the `public` disk unless `.Disk(name)` says otherwise. A seeder may put a file on that disk and its path in the column; the panel shows it like an upload. Deleting a record deletes its `Media` files, but leaves a `File` field's on the disk, as your app may use the path elsewhere: delete it in your own code if nothing else needs it.

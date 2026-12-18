@@ -7,6 +7,7 @@
 //	go run . -dev               # read files from disk on each request
 //	go run . export             # write static files to ./dist
 //	go run . export -out public # or elsewhere
+//	go run . module-docs        # the docs as Markdown in ../admin/docs
 //
 // The docs are docs/*.md, in the order docs.go lists them, at /docs/.
 package main
@@ -47,6 +48,19 @@ func main() {
 			log.Fatal(err)
 		}
 		log.Printf("wrote %s", *out)
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "module-docs" {
+		// The docs as Markdown files in the panel's module (moduledocs.go).
+		files = os.DirFS(".")
+		s, err := load()
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := writeModuleDocs(s.docs, moduleDocsDir); err != nil {
+			log.Fatal(err)
+		}
+		log.Printf("wrote %s", moduleDocsDir)
 		return
 	}
 	addr := flag.String("addr", "127.0.0.1:8090", "address to serve on")

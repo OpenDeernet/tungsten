@@ -6,6 +6,8 @@ A ready-made admin panel for [Laravel for Go](https://laravel.com/go) apps: desc
 
 **Try it:** [demo.tungstengo.com](https://demo.tungstengo.com/admin), a car dealership's site and panel (sign in as dealer@example.com / password). [full.tungstengo.com](https://full.tungstengo.com/admin) is the repository's demo app with all five official plugins and three roles (admin@, editor@ or viewer@example.com / password). Both reset every hour.
 
+**Docs:** [tungstengo.com/docs](https://tungstengo.com/docs/), and the same pages for this version in [`docs/`](docs/README.md), one Markdown file a topic, so you and your AI agent can read them offline.
+
 ## Install
 
 In your app's root:

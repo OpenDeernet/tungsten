@@ -1,0 +1,79 @@
+# Upgrading
+
+How to move an app to a newer panel, and what an app made with an alpha has to look at on the way to 0.1.
+
+0.1 is [planned for late January 2027](versions.md#the-road-to-0-1). This page holds everything up to the current alpha, so an app that has done it all has nothing left but what the releases until then add here.
+
+## Every upgrade
+
+Commit your work and take a [backup](backups.md) of the database first. Then, in your app's root:
+
+```sh
+go get github.com/tungstengo/tungsten/admin@latest
+go mod tidy
+go run . migrate
+go run . admin:doctor
+```
+
+`migrate` adds the tables a release brought; a migration of the panel never changes or drops one you have. `admin:doctor` then compares the panel with your database and names what is missing, with what to do.
+
+Official plugins have releases of their own. Update the ones you use the same way, such as `go get github.com/tungstengo/tungsten/plugins/queue@latest`; [Versions](versions.md#compatibility) lists the current ones.
+
+If AI agents work on your app, refresh the panel's skill too, so that they know what is new: `laravel admin:skills --force`.
+
+Start the app and open the panel. A name the panel cannot place, such as a column the model lacks, stops the app with a message that says which one and how to fix it.
+
+## From an alpha to 0.1
+
+What you wrote for the panel should compile as it is: no release since the first alpha has removed or changed one of its public names. What did change is below. Look up the release you are on in `go.mod`, and read the parts for the releases after it.
+
+### Your app moves to Laravel for Go v0.4.0
+
+*Coming from alpha.19 or before.*
+
+The panel needs Laravel for Go v0.4.0 since alpha.20, so updating the panel updates your app as well. It renames some relationship methods, such as `WhereHas` to `HasWhere`, and moves the relationship's name to the end of others. The compiler finds most of them. Search for `model.Attach` and `model.Detach` with string ids yourself: those compile, and fail when they run. Laravel's [upgrade guide](https://github.com/laravel/go-framework/blob/v0.4.0/docs/upgrade.md#v0-4-0) lists every change.
+
+### Mistakes that now stop the app
+
+*Coming from alpha.16 or before.*
+
+Each of these used to start and then fail, or do nothing, when someone opened the screen. The app now refuses to start and names the place:
+
+| What | Since | What to do |
+| --- | --- | --- |
+| A form that writes `id`, `created_at`, `updated_at` or `deleted_at` | alpha.2 | Make the field `ReadOnly`, or take it out |
+| A Profile field for an id, a timestamp, `deleted_at`, a File or Media; a File or Media field in an action's form | alpha.3 | Take it out |
+| A `BelongsTo`, an action's field, a setting or a relation that names a resource the panel does not have | alpha.11 | Register the resource, or fix the slug |
+| A filter on a column the model lacks | alpha.11 | Fix the name, or add the field to the model |
+| A table column, detail column or form field the model lacks | alpha.13 | The same |
+| A typo in `DefaultSort`, `Search`, a Slug's source, a Repeater's `ItemLabel`, or the column of a `Count` or `CountPerDay` widget | alpha.14 | Fix the name |
+| Fields that are `VisibleWhen` each other, in a circle | alpha.22 | Take one of the conditions out; none of them was ever shown |
+| A Media, password or shared tags field in `Config.Settings` | alpha.17 | Take it out; keep secrets in `.env` |
+
+### Things only you can check
+
+These do not stop the app, so nothing tells you about them:
+
+- **Roles and widgets** (alpha.1). With `Config.Roles` on, a dashboard widget without `VisibleTo` is shown to the super role only. Give each widget the roles that should see it, such as `.VisibleTo(admin.CanView("orders"))` ([Dashboard](dashboard.md)).
+- **The scheduler** (alpha.4 or before). The panel deletes uploads no save used, a day later, in a scheduled task. Run Laravel's scheduler on the server, or run `admin:prune-uploads` by hand ([Production](production.md#the-scheduler)).
+- **Fields behind hidden fields** (alpha.21 or before). When a `VisibleWhen` field looks at another `VisibleWhen` field that is itself hidden, it is hidden too, in the form and on the server. It used to go by whatever the hidden field last held.
+- **Indexes on PostgreSQL** (alpha.18 or before). Our earlier advice, an index that starts with `deleted_at`, suits SQLite and MySQL. PostgreSQL needs one that starts with the column the list sorts by; without it, a large table is sorted whole for every page. Add it in a migration of your own ([Performance](performance.md#postgresql)).
+- **Limits** (alpha.16 or before). Exports, imports, dashboards and searches are limited per user and address. Behind a load balancer, tell the app to [trust the proxy](production.md#behind-a-load-balancer), or every visitor has the balancer's address and they use up each other's share.
+- **Listeners for sign-ins** (alpha.19 or before). Laravel for Go v0.4.0 announces each sign-in as `auth.LoggedIn`, and starting or ending an impersonation counts as one. If your app sends mail on it, skip those with [`impersonate.Switching(ctx)`](impersonation.md#sign-in-listeners).
+
+### Plugins to update for security
+
+Older releases of these have a weakness that the named one fixes:
+
+| Plugin | At least | What it fixes |
+| --- | --- | --- |
+| Queue monitor | `v0.1.0-alpha.3` | With roles on, every role could open its page |
+| System health | `v0.1.0-alpha.3` | With roles on, every role could open its page |
+| Backups | `v0.1.0-alpha.3` | The PostgreSQL password was visible to other users of the server while a backup ran |
+| Impersonation | `v0.1.0-alpha.2` | An impersonation outlived a change of the password of the one who started it |
+
+If you wrote down how to restore a backup before `plugins/backup/v0.1.0-alpha.4`, replace it with [the current steps](backups.md#restoring): two of the old ones were wrong. The backups themselves are fine.
+
+## If something goes wrong
+
+[Troubleshooting](troubleshooting.md) has the messages people meet most. The [changelog](/changelog/) says what each release brought, and [CHANGELOG.md](https://github.com/tungstengo/tungsten/blob/main/CHANGELOG.md) every detail. If an upgrade broke your app and this page did not warn you, that is a mistake of ours: please [open an issue](https://github.com/tungstengo/tungsten/issues/new/choose).
