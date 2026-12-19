@@ -210,16 +210,28 @@ func (p *Panel) widgetData(r *web.Request, w DashboardWidget) (any, error) {
 	if w.Interval != "" && days == 0 {
 		days = map[string]int{"day": 30, "week": 84, "month": 365}[w.Interval]
 	}
-	since := func(from, to time.Time) string {
+	// since narrows the rows to a stretch of days; window gives the bounds
+	// it asks for, as arguments: no value goes into the SQL as text.
+	since := func(to time.Time) string {
 		if w.Date == "" || days == 0 {
 			return ""
 		}
 		col := lg.Quote(r, "src."+w.Date)
-		cond := " WHERE " + col + " >= '" + from.UTC().Format("2006-01-02 15:04:05") + "'"
+		cond := " WHERE " + col + " >= ?"
 		if !to.IsZero() {
-			cond += " AND " + col + " < '" + to.UTC().Format("2006-01-02 15:04:05") + "'"
+			cond += " AND " + col + " < ?"
 		}
 		return cond
+	}
+	window := func(from, to time.Time) []any {
+		if w.Date == "" || days == 0 {
+			return nil
+		}
+		bounds := []any{from.UTC().Format(time.DateTime)}
+		if !to.IsZero() {
+			bounds = append(bounds, to.UTC().Format(time.DateTime))
+		}
+		return bounds
 	}
 	start := today.AddDate(0, 0, 1-days)
 	// Rows dated after today (planned, mistyped) count nowhere, as the charts
@@ -230,15 +242,16 @@ func (p *Panel) widgetData(r *web.Request, w DashboardWidget) (any, error) {
 		V *float64 `db:"v"`
 		N *float64 `db:"n"`
 	}
-	run := func(sql string) ([]aggRow, error) {
-		return rememberedFor(r, dashboardCacheTT, true, res.Meta().Slug, "dashboard", sql, args, func() ([]aggRow, error) {
-			return db.Select[aggRow](r, sql, args...)
+	run := func(sql string, bounds []any) ([]aggRow, error) {
+		all := slices.Concat(args, bounds)
+		return rememberedFor(r, dashboardCacheTT, true, res.Meta().Slug, "dashboard", sql, all, func() ([]aggRow, error) {
+			return db.Select[aggRow](r, sql, all...)
 		})
 	}
 
 	switch {
 	case w.Type == "stat":
-		rows, err := run("SELECT " + agg + " AS " + lg.Quote(r, "v") + from + since(start, tomorrow))
+		rows, err := run("SELECT "+agg+" AS "+lg.Quote(r, "v")+from+since(tomorrow), window(start, tomorrow))
 		if err != nil {
 			return nil, err
 		}
@@ -247,7 +260,7 @@ func (p *Panel) widgetData(r *web.Request, w DashboardWidget) (any, error) {
 			stat.Value = *rows[0].V
 		}
 		if w.Date != "" && days > 0 {
-			before, err := run("SELECT " + agg + " AS " + lg.Quote(r, "v") + from + since(start.AddDate(0, 0, -days), start))
+			before, err := run("SELECT "+agg+" AS "+lg.Quote(r, "v")+from+since(start), window(start.AddDate(0, 0, -days), start))
 			if err != nil {
 				// The number itself is right: it is shown without its change.
 				slog.WarnContext(r, "admin: a dashboard's number could not be compared with the days before", "resource", w.Resource, "error", err)
@@ -275,8 +288,8 @@ func (p *Panel) widgetData(r *web.Request, w DashboardWidget) (any, error) {
 		seen := map[string]bool{}
 		for _, span := range offsetSpans(start, tomorrow) {
 			key := lg.TimeBucket(r, "src."+w.Date, w.Interval, span.offset/60)
-			rows, err := run("SELECT " + key + " AS " + lg.Quote(r, "k") + ", " + value + " AS " + lg.Quote(r, "v") + ", " + count + " AS " + lg.Quote(r, "n") +
-				from + since(span.from, span.to) + " GROUP BY 1 ORDER BY 1")
+			rows, err := run("SELECT "+key+" AS "+lg.Quote(r, "k")+", "+value+" AS "+lg.Quote(r, "v")+", "+count+" AS "+lg.Quote(r, "n")+
+				from+since(span.to)+" GROUP BY 1 ORDER BY 1", window(span.from, span.to))
 			if err != nil {
 				return nil, err
 			}
@@ -321,8 +334,8 @@ func (p *Panel) widgetData(r *web.Request, w DashboardWidget) (any, error) {
 
 	default: // grouped by a column's values
 		key := lg.Quote(r, "src."+w.Group)
-		rows, err := run("SELECT " + key + " AS " + lg.Quote(r, "k") + ", " + agg + " AS " + lg.Quote(r, "v") + from + since(start, tomorrow) +
-			" GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT " + strconv.Itoa(maxGroups))
+		rows, err := run("SELECT "+key+" AS "+lg.Quote(r, "k")+", "+agg+" AS "+lg.Quote(r, "v")+from+since(tomorrow)+
+			" GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT "+strconv.Itoa(maxGroups), window(start, tomorrow))
 		if err != nil {
 			return nil, err
 		}
