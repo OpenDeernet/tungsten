@@ -6,6 +6,8 @@ A ready-made admin panel for [Laravel for Go](https://laravel.com/go) apps: desc
 
 **Try it:** [demo.tungstengo.com](https://demo.tungstengo.com/admin), a car dealership's site and panel (sign in as dealer@example.com / password). [full.tungstengo.com](https://full.tungstengo.com/admin) is the repository's demo app with all five official plugins and three roles (admin@, editor@ or viewer@example.com / password). Both reset every hour.
 
+**Docs:** [tungstengo.com/docs](https://tungstengo.com/docs/), and the same pages for this version in [`docs/`](docs/README.md), one Markdown file a topic, so you and your AI agent can read them offline.
+
 ## Install
 
 In your app's root:
@@ -124,7 +126,7 @@ Optional `Query(r, q)` narrows every query for a user (records outside it answer
 `field.Media("photos").Image().Multiple(8)` attaches files to any record without a column for them: the panel keeps them in its own table (`admin_media`, added by `migrate` once a form has a Media field), in a collection named after the field, with each file's name, size, order and, for pictures, alt text, size in pixels and two smaller copies (a 320 px thumbnail and a 1280 px preview, made with Go's own image packages). `column.Media("photos")` shows the first picture in the list and every file on the detail page.
 
 - A save may attach only files the same user uploaded for that field (the stored name is signed with the app key over the user, resource and field, so nothing is kept in the session and parallel uploads never clash), each once, and keep only files that belong to that record: a request cannot point a record at someone else's file.
-- Uploads are capped at 10 MB unless the field says `MaxKB(n)`. Thumbnails are made before the save's transaction, never while it holds the database; a picture too large to decode within 320 MB (about 40 megapixels, 27 for a 16-bit PNG) is kept without them.
+- Uploads are capped at 10 MB unless the field says `MaxKB(n)`. Thumbnails are made before the save's transaction, never while it holds the database; pictures share 192 MB while they are decoded, and one too large for that (about 50 megapixels, 25 for a 16-bit PNG or a progressive JPEG) is kept without them.
 - Files left out of a save are removed, their rows with the save and their files after it commits; a record deleted for good takes its files along.
 - In your own code: `admin.MediaOf(ctx, "products", id, "photos")` reads a collection (with `URL`, `Thumb`, `Preview`, `Alt`), and `admin.AddMedia(ctx, admin.NewMedia{...})` attaches a file already on a disk, from a seeder or an import.
 
@@ -172,7 +174,7 @@ A plugin can bring themes of its own, with their fonts, through `Registry.Themes
 
 ## Large tables
 
-The list reads only the page it shows: ids first (`LIMIT`/`OFFSET` on an index), then those rows; counts, sums and dashboard widgets are cached for a few seconds. That is fast only if the database can walk an index in the list's order, so index what your lists sort and filter by. On a table with `SoftDeletes`, **start each of those indexes with `deleted_at`**: every list asks for `deleted_at is null`, and a `deleted_at` index of its own (which rules out almost nothing) tempts SQLite into sorting the whole table.
+The list reads only the page it shows: ids first (`LIMIT`/`OFFSET` on an index), then those rows; counts, sums and dashboard widgets are cached for a few seconds. That is fast only if the database can walk an index in the list's order, so index what your lists sort and filter by. On a table with `SoftDeletes` on SQLite or MySQL, **start each of those indexes with `deleted_at`**: every list asks for `deleted_at is null`, and a `deleted_at` index of its own (which rules out almost nothing) tempts SQLite into sorting the whole table.
 
 ```go
 schema.Alter(ctx, "companies", func(table *schema.Blueprint) {
@@ -181,6 +183,8 @@ schema.Alter(ctx, "companies", func(table *schema.Blueprint) {
 	table.Index("deleted_at", "city")       // a filter
 })
 ```
+
+PostgreSQL cannot walk those pairs in the list's order. There, put the sort column first and keep `deleted_at` first only for filters: `table.Index("created_at", "id", "deleted_at")`. For searches, add a `pg_trgm` index over every searched column. The [performance docs](https://tungstengo.com/docs/performance/) have both.
 
 On the demo's 100,000 companies this took page 1 from 140 ms to 0.2 ms of database time ([bench/README.md](../bench/README.md)).
 

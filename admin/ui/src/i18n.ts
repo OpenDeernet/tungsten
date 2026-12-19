@@ -100,6 +100,7 @@ const en = {
     activityEmpty: 'Nothing has changed yet.',
     history: 'History',
     activitySomeone: 'Someone',
+    activityYou: 'you',
     activityCreated: 'created',
     activityUpdated: 'updated',
     activityDeleted: 'deleted',
@@ -108,6 +109,11 @@ const en = {
     activityForceDeleted: 'deleted for good',
     activityRan: (action: string) => `ran “${action}”`,
     activityRoles: 'changed the role permissions',
+    activitySettings: 'changed the settings',
+    activityProfile: 'changed their profile',
+    activityTwoFactorOn: 'turned two-factor sign-in on',
+    activityTwoFactorOff: 'turned two-factor sign-in off',
+    activityRecoveryCodes: 'made new recovery codes',
     activityChangedSecret: 'changed',
     theme: 'Theme',
     themeSystem: 'System',
@@ -134,6 +140,7 @@ const en = {
     moveDown: 'Move down',
     deleteDashboard: 'Delete dashboard',
     deleteDashboardQ: 'Delete this dashboard? Its widgets go with it.',
+    widgetHidden: 'Widget',
     widgetNotVisible: 'You may not see the records this widget is built from.',
     noSources: 'There is no list you may see to build a widget from.',
     widgetSource: 'Records',
@@ -249,7 +256,7 @@ const en = {
     noRoles: 'No roles are set up.',
     resource: 'Resource',
     allFor: (what: string) => `All: ${what}`,
-    opLabel: (op: string) => ({ view: 'View', create: 'Create', update: 'Edit', delete: 'Delete', action: 'Actions' })[op] ?? op,
+    opLabel: (op: string) => ({ view: 'View', create: 'Create', update: 'Edit', delete: 'Delete', restore: 'Restore', force_delete: 'Delete forever', export: 'Export', import: 'Import', action: 'Actions' })[op] ?? op,
     settingsIntro: 'Values that apply to the whole app.',
     currentPassword: 'Current password',
     currentPasswordHelp: 'Needed to set a new password.',
@@ -265,6 +272,7 @@ const en = {
     conflictReload: 'Load their version',
     conflictOverwrite: 'Save mine anyway',
     sessionExpired: 'Your session has expired. Reload the page and try again; copy anything you typed first.',
+    badAnswer: 'The server sent an answer the panel cannot read. Nothing was confirmed; try again.',
     justNow: 'just now',
     actionFor: (n: number) => (n === 1 ? 'For the selected record.' : `For the ${n} selected records.`),
     imageCount: (n: number) => (n === 1 ? '1 image' : `${n} images`),
@@ -349,8 +357,10 @@ const en = {
     removeFile: 'Remove',
     uploading: 'Uploading…',
     maxSize: (kb: number) => (kb >= 1024 ? `Up to ${Math.round(kb / 1024)} MB` : `Up to ${kb} KB`),
-    rule: (rule: string, value?: number): string => {
+    rule: (rule: string, value?: number | string): string => {
         switch (rule) {
+            // The app's own words, from action.Invalid.
+            case 'message': return String(value);
             case 'required': return 'This field is required.';
             case 'max_length': return `Use at most ${value} characters.`;
             case 'key_value': return 'Every row needs a name, and names must differ.';
@@ -381,6 +391,7 @@ const en = {
             case 'throttled': return `Too many attempts. Try again in ${value} seconds.`;
             case 'image': return 'Choose an image file.';
             case 'max_size': return `The file must be at most ${value} KB.`;
+            case 'max_views': return `You have ${value} saved views here, the most allowed. Delete one first.`;
             case 'upload_quota': return `You have uploaded ${value} MB today, the most allowed. Try again tomorrow.`;
             case 'file_path': return 'This file path is not allowed.';
             default: return 'This value is not valid.';
@@ -487,6 +498,7 @@ const tr: typeof en = {
     activityEmpty: 'Henüz bir değişiklik yok.',
     history: 'Geçmiş',
     activitySomeone: 'Biri',
+    activityYou: 'siz',
     activityCreated: 'oluşturdu',
     activityUpdated: 'güncelledi',
     activityDeleted: 'sildi',
@@ -495,6 +507,11 @@ const tr: typeof en = {
     activityForceDeleted: 'kalıcı olarak sildi',
     activityRan: (action) => `“${action}” işlemini uyguladı`,
     activityRoles: 'rol izinlerini değiştirdi',
+    activitySettings: 'ayarları değiştirdi',
+    activityProfile: 'profilini değiştirdi',
+    activityTwoFactorOn: 'iki adımlı girişi açtı',
+    activityTwoFactorOff: 'iki adımlı girişi kapattı',
+    activityRecoveryCodes: 'yeni kurtarma kodları oluşturdu',
     activityChangedSecret: 'değiştirildi',
     theme: 'Tema',
     themeSystem: 'Sistem',
@@ -521,6 +538,7 @@ const tr: typeof en = {
     moveDown: 'Aşağı taşı',
     deleteDashboard: 'Panoyu sil',
     deleteDashboardQ: 'Bu pano silinsin mi? Widget\'ları da gider.',
+    widgetHidden: 'Widget',
     widgetNotVisible: 'Bu widget\'ın dayandığı kayıtları görme izniniz yok.',
     noSources: 'Widget kurmak için görebildiğiniz bir liste yok.',
     widgetSource: 'Kayıtlar',
@@ -636,7 +654,7 @@ const tr: typeof en = {
     noRoles: 'Tanımlı rol yok.',
     resource: 'Kaynak',
     allFor: (what: string) => `Tümü: ${what}`,
-    opLabel: (op: string) => ({ view: 'Görüntüle', create: 'Oluştur', update: 'Düzenle', delete: 'Sil', action: 'Aksiyon' })[op] ?? op,
+    opLabel: (op: string) => ({ view: 'Görüntüle', create: 'Oluştur', update: 'Düzenle', delete: 'Sil', restore: 'Geri al', force_delete: 'Kalıcı sil', export: 'Dışa aktar', import: 'İçe aktar', action: 'Aksiyon' })[op] ?? op,
     settingsIntro: 'Uygulamanın tamamında geçerli değerler.',
     currentPassword: 'Mevcut şifre',
     currentPasswordHelp: 'Yeni şifre için gerekli.',
@@ -652,6 +670,7 @@ const tr: typeof en = {
     conflictReload: 'Onun hâlini yükle',
     conflictOverwrite: 'Yine de benimkini kaydet',
     sessionExpired: 'Oturumunuzun süresi doldu. Sayfayı yenileyip tekrar deneyin; yazdıklarınızı önce kopyalayın.',
+    badAnswer: 'Sunucudan panelin okuyamadığı bir yanıt geldi. İşlem onaylanmadı, tekrar deneyin.',
     justNow: 'az önce',
     actionFor: (n: number) => (n === 1 ? 'Seçili kayıt için.' : `Seçili ${n} kayıt için.`),
     imageCount: (n: number) => `${n} görsel`,
@@ -738,6 +757,7 @@ const tr: typeof en = {
     maxSize: (kb) => (kb >= 1024 ? `En fazla ${Math.round(kb / 1024)} MB` : `En fazla ${kb} KB`),
     rule: (rule, value) => {
         switch (rule) {
+            case 'message': return String(value);
             case 'required': return 'Bu alan zorunlu.';
             case 'max_length': return `En fazla ${value} karakter olabilir.`;
             case 'key_value': return 'Her satırın bir adı olmalı ve adlar farklı olmalı.';
@@ -768,6 +788,7 @@ const tr: typeof en = {
             case 'throttled': return `Çok fazla deneme. ${value} saniye sonra tekrar deneyin.`;
             case 'image': return 'Bir görsel dosyası seçin.';
             case 'max_size': return `Dosya en fazla ${value} KB olabilir.`;
+            case 'max_views': return `Burada ${value} kayıtlı görünümünüz var, izin verilen en fazla bu. Önce birini silin.`;
             case 'upload_quota': return `Bugün ${value} MB yüklediniz, izin verilen en fazla bu. Yarın tekrar deneyin.`;
             case 'file_path': return 'Bu dosya yoluna izin verilmiyor.';
             default: return 'Bu değer geçerli değil.';

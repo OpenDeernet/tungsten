@@ -34,4 +34,4 @@ The operations are `view`, `create`, `update`, `delete`, `restore`, `force_delet
 
 ## Roles and the menu
 
-A resource a role may not view leaves the menu, its counts and Ctrl+K search. Buttons for what a user may not do (New, Edit, Delete, an action) are not shown; the server refuses them anyway.
+A resource a role may not view leaves the menu, its counts and Ctrl+K search. Buttons for what a role may not do (New, Edit, Delete, an action) are not shown; the server refuses them anyway.

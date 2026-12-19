@@ -2,10 +2,12 @@ package admin
 
 import (
 	"context"
+	"log/slog"
 	"slices"
 	"time"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/cache"
 	"go.laravel.com/console"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -29,9 +31,13 @@ const uploadsTable = "admin_uploads"
 // the panel kept this note are never touched.
 const unclaimedFor = 24 * time.Hour
 
-// pruneBatch is how many unclaimed uploads one run looks at, so a run stays
-// short however many piled up.
-const pruneBatch = 500
+// A run takes unclaimed uploads pruneBatch at a time until none is left, or
+// until pruneTime has passed: the next run goes on where it stopped. One
+// batch an hour would be fewer than a single user may upload in it.
+const (
+	pruneBatch = 500
+	pruneTime  = 10 * time.Minute
+)
 
 func createUploadsTable(ctx context.Context) error {
 	return schema.Create(ctx, uploadsTable, func(table *schema.Blueprint) {
@@ -83,7 +89,34 @@ func (p *Panel) overQuota(r *web.Request, size int64) (bool, int, error) {
 	return used+size > int64(quota)<<20, quota, nil
 }
 
-// noteUpload records a file the upload endpoint has just stored.
+// takeQuota notes the upload of a file about to be stored at path, unless
+// it takes the user past their quota. Looking and noting are one step, or
+// files sent at the same moment would all find the same room.
+func (p *Panel) takeQuota(r *web.Request, disk, path string, size int64) (over bool, quota int, err error) {
+	lock := cache.Lock("admin-upload-quota:"+uploader(r), 10*time.Second)
+	if err := lock.Block(r, 15*time.Second); err != nil {
+		return false, 0, err
+	}
+	defer func() {
+		if _, err := lock.Release(r); err != nil {
+			slog.WarnContext(r, "admin: the upload lock frees itself in a few seconds", "error", err)
+		}
+	}()
+	if over, quota, err = p.overQuota(r, size); err != nil || over {
+		return over, quota, err
+	}
+	return false, quota, noteUpload(r, disk, path, size)
+}
+
+// dropUpload forgets the note of a file that was not stored after all. One
+// that stays behind counts for a day and is then pruned.
+func dropUpload(r *web.Request, path string) {
+	if _, err := db.Table(uploadsTable).WhereEq("path", path).Delete(r); err != nil {
+		slog.ErrorContext(r, "admin: an upload that failed is still noted", "path", path, "error", err)
+	}
+}
+
+// noteUpload records a file of the upload endpoint.
 func noteUpload(r *web.Request, disk, path string, size int64) error {
 	var d any
 	if disk != "" {
@@ -140,21 +173,34 @@ func claimUploads(r *web.Request, fields []field.Field, values map[string]any, m
 // have missed its claim, the file is kept and claimed instead. It returns
 // how many files it deleted.
 func (p *Panel) pruneUploads(ctx context.Context) (int, error) {
+	deleted := 0
+	for start := time.Now(); time.Since(start) < pruneTime; {
+		looked, gone, err := p.pruneSome(ctx)
+		deleted += gone
+		if err != nil || looked < pruneBatch {
+			return deleted, err
+		}
+	}
+	return deleted, nil
+}
+
+// pruneSome is one batch of pruneUploads. Each upload it looks at is deleted
+// or claimed, so the next batch holds others.
+func (p *Panel) pruneSome(ctx context.Context) (looked, deleted int, err error) {
 	rows, err := db.Table(uploadsTable).WhereNull("claimed_at").
 		WhereLt("created_at", date.Now(ctx).UTC().Add(-unclaimedFor)).
 		OrderBy("id").Limit(pruneBatch).Get[uploadRow](ctx)
 	if err != nil {
-		return 0, err
+		return 0, 0, err
 	}
-	deleted := 0
 	for _, row := range rows {
 		used, err := p.fileInUse(ctx, row.Path)
 		if err != nil {
-			return deleted, err
+			return len(rows), deleted, err
 		}
 		if used {
 			if _, err := db.Table(uploadsTable).WhereEq("id", row.ID).Update(ctx, db.Values{"claimed_at": date.Now(ctx).UTC()}); err != nil {
-				return deleted, err
+				return len(rows), deleted, err
 			}
 			continue
 		}
@@ -164,14 +210,14 @@ func (p *Panel) pruneUploads(ctx context.Context) (int, error) {
 		}
 		// A file already gone is no error: Delete succeeds without one.
 		if err := lg.Disk(ctx, disk).Delete(ctx, row.Path); err != nil {
-			return deleted, err
+			return len(rows), deleted, err
 		}
 		if _, err := db.Table(uploadsTable).WhereEq("id", row.ID).Delete(ctx); err != nil {
-			return deleted, err
+			return len(rows), deleted, err
 		}
 		deleted++
 	}
-	return deleted, nil
+	return len(rows), deleted, nil
 }
 
 // fileInUse reports whether any record holds path: a File field's column
@@ -194,7 +240,8 @@ func (p *Panel) fileInUse(ctx context.Context, path string) (bool, error) {
 			if f.Spec().Type != "file" {
 				continue
 			}
-			n, err := db.Table(table).WhereRaw(lg.Contains(ctx, f.Spec().Name, path)).Count(ctx)
+			sql, args := lg.Contains(ctx, f.Spec().Name, path)
+			n, err := db.Table(table).WhereRaw(sql, args...).Count(ctx)
 			if err != nil || n > 0 {
 				return n > 0, err
 			}

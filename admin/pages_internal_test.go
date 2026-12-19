@@ -24,20 +24,22 @@ func TestCheckPages(t *testing.T) {
 		pages []page.Page
 		want  string
 	}{
-		"fine":          {[]page.Page{ok}, ""},
-		"bad slug":      {[]page.Page{page.New("Reports", "R")}, "lowercase"},
-		"repeated slug": {[]page.Page{ok, ok}, "two pages"},
-		"no label":      {[]page.Page{page.New("r", "")}, "no label"},
-		"no columns":    {[]page.Page{page.New("r", "R").Blocks(page.Table("t", rows))}, "no Columns"},
-		"relation col":  {[]page.Page{page.New("r", "R").Blocks(page.Table("t", rows).With(column.BelongsTo("c", "cats")))}, "needs a resource"},
-		"no widgets":    {[]page.Page{page.New("r", "R").Blocks(page.Widgets())}, "no widgets"},
-		"form no name":  {[]page.Page{page.New("r", "R").Blocks(page.Form("", "F", run))}, "no name"},
-		"form no func":  {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", nil))}, "no function"},
-		"two forms":     {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run), page.Form("f", "G", run))}, "two forms"},
-		"file field":    {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run).With(field.File("doc")))}, "file field"},
-		"tab field":     {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run).With(field.Tab("T"), field.Text("a")))}, "tab field"},
-		"same field":    {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run).With(field.Text("a"), field.Text("a")))}, "own name"},
-		"empty block":   {[]page.Page{page.New("r", "R").Blocks(page.Block{})}, "no type"},
+		"fine":           {[]page.Page{ok}, ""},
+		"bad slug":       {[]page.Page{page.New("Reports", "R")}, "lowercase"},
+		"repeated slug":  {[]page.Page{ok, ok}, "two pages"},
+		"no label":       {[]page.Page{page.New("r", "")}, "no label"},
+		"no columns":     {[]page.Page{page.New("r", "R").Blocks(page.Table("t", rows))}, "no Columns"},
+		"relation col":   {[]page.Page{page.New("r", "R").Blocks(page.Table("t", rows).With(column.BelongsTo("c", "cats")))}, "needs a resource"},
+		"no widgets":     {[]page.Page{page.New("r", "R").Blocks(page.Widgets())}, "no widgets"},
+		"form no name":   {[]page.Page{page.New("r", "R").Blocks(page.Form("", "F", run))}, "no name"},
+		"form no func":   {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", nil))}, "no function"},
+		"two forms":      {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run), page.Form("f", "G", run))}, "two forms"},
+		"file field":     {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run).With(field.File("doc")))}, "file field"},
+		"media field":    {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run).With(field.Media("photos")))}, "media field"},
+		"tab field":      {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run).With(field.Tab("T"), field.Text("a")))}, "tab field"},
+		"same field":     {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run).With(field.Text("a"), field.Text("a")))}, "own name"},
+		"empty block":    {[]page.Page{page.New("r", "R").Blocks(page.Block{})}, "no type"},
+		"unknown picker": {[]page.Page{page.New("r", "R").Blocks(page.Form("f", "F", run).With(field.BelongsTo("cat_id", "cats")))}, `picks from "cats", which is not a registered resource`},
 	}
 	for name, c := range cases {
 		p := &Panel{cfg: Config{Pages: c.pages}}

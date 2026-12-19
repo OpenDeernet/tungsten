@@ -1,8 +1,8 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, ChevronsUpDown, LoaderCircle, Plus, Search } from 'lucide-react';
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 
-import { RowMenu, SelectionBar, useActionRunner } from './Actions';
+import { available, RowMenu, SelectionBar, useActionRunner } from './Actions';
 import { ErrorState } from './App';
 import { ImportButton } from './Import';
 import { InlineEdit, inlineTypes } from './InlineEdit';
@@ -50,13 +50,25 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
     const setParams = state.set;
     const setFilters = state.setFilters;
 
+    // The box takes a search that came from elsewhere (Back, a saved view).
+    // Its own search coming back is left alone: by then the user may have
+    // typed on, and the trimmed text would take a letter or a space away.
     const [draft, setDraft] = useState(search);
-    useEffect(() => setDraft(search), [search]);
-
-    // Debounce typing into the search box...
+    const sent = useRef(search);
     useEffect(() => {
-        if (draft === search) return;
-        const id = setTimeout(() => setParams({ search: draft.trim(), page: 1 }, true), 250);
+        if (search === sent.current) return;
+        sent.current = search;
+        setDraft(search);
+    }, [search]);
+
+    // Debounce typing into the search box.
+    useEffect(() => {
+        const term = draft.trim();
+        if (term === search) return;
+        const id = setTimeout(() => {
+            sent.current = term;
+            setParams({ search: term, page: 1 }, true);
+        }, 250);
         return () => clearTimeout(id);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [draft]);
@@ -80,14 +92,14 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
     const editable = resource.form.length > 0 && resource.can.update;
     const creatable = resource.form.length > 0 && resource.can.create;
     const allowed = resource.actions.filter((a) =>
-        a.name === 'delete' ? resource.can.delete : a.name === 'restore' ? resource.can.restore : a.name === 'force_delete' ? resource.can.force_delete : true)
+        a.name === 'delete' ? resource.can.delete : a.name === 'restore' ? resource.can.restore : a.name === 'force_delete' ? resource.can.force_delete : !a.denied)
         .filter((a) => !!a.trash === trashed);
     const counts = useQuery({
         queryKey: ['list', resource.slug, 'counts'],
         queryFn: () => fetchCounts(path, resource.slug),
         enabled: (!!resource.soft_deletes || tabs.length > 0) && !parent,
     });
-    // A saved view that matches the URL is the active tab, not the tab under it...
+    // A saved view that matches the URL is the active tab, not the tab under it.
     const saved = useQuery({ queryKey: ['views', resource.slug], queryFn: () => fetchViews(path, resource.slug), enabled: !!savedViews && !parent });
     const viewOn = !!saved.data?.data.some((v) => sameQuery(v.query, viewQuery(url.searchParams)));
     // The tab bar: All, each Tab, then the trash; each with its count.
@@ -102,14 +114,14 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
         e.stopPropagation();
         navigate(to);
     };
-    // A click anywhere on a row opens it, unless the user is selecting text...
+    // A click anywhere on a row opens it, unless the user is selecting text.
     const openRow = (id: Row['id']) => () => {
         if (trashed || window.getSelection()?.toString()) return;
         navigate(`${listURL}/${id}`);
     };
 
     // On a parent's page, New and Edit open the form over the page (a
-    // relation manager); a modified click still opens the full page...
+    // relation manager); a modified click still opens the full page.
     const [related, setRelated] = useState<{ id?: string } | null>(null);
     const inDialog = (target: { id?: string }, href: string) => (e: React.MouseEvent) => {
         if (!parent) return go(href)(e);
@@ -121,14 +133,14 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
 
     const data = list.data;
     // From a parent's detail page, "New" starts with the parent picked and
-    // returns there after saving...
+    // returns there after saving.
     const newURL = parent
         ? `${listURL}/new?${encodeURIComponent(parent.foreignKey)}=${encodeURIComponent(parent.id)}&back=${encodeURIComponent(window.location.pathname)}`
         : `${listURL}/new`;
-    // The row link sits on the first column that names the record, not on a thumbnail...
+    // The row link sits on the first column that names the record, not on a thumbnail.
     const linkColumn = Math.max(0, columns.findIndex((c) => c.type !== 'image'));
 
-    // Selection covers rows on the current page and clears when the list changes...
+    // Selection covers rows on the current page and clears when the list changes.
     const [selected, setSelected] = useState<Set<Row['id']>>(new Set());
     useEffect(() => setSelected(new Set()), [resource.slug, page, sort, search, filterKey, trashed, tab]);
     const pageIds = data?.data.map((r) => r.id) ?? [];
@@ -141,6 +153,25 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
     const selectable = allowed.some((a) => a.bulk);
     const hasMenu = (editable && !trashed) || allowed.some((a) => a.row || a.name === 'delete');
     const actions = useActionRunner(path, resource, notify, () => setSelected(new Set()));
+
+    // A link such as ?action=book&action.arrival=2027-01-02 opens a header
+    // action's form with those values in it. It never runs one: an action
+    // without a form is left alone, and the form waits for its button. The
+    // address is cleaned at once, so that a reload does not ask again.
+    const linked = parent ? null : url.searchParams.get('action');
+    useEffect(() => {
+        if (!linked) return;
+        const given: Record<string, string> = {};
+        const clean = new URL(url);
+        for (const [name, value] of url.searchParams) {
+            if (name.startsWith('action.')) given[name.slice(7)] = value;
+            if (name === 'action' || name.startsWith('action.')) clean.searchParams.delete(name);
+        }
+        const action = resource.actions.find((a) => a.name === linked && a.header && !a.denied && !a.trash && a.form?.length);
+        navigate(clean.pathname + clean.search, true);
+        if (action) actions.start(action, [], given);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [linked]);
 
     // A Toggle column is a switch only when the form can write that field.
     const inlineField = (c: ColumnSpec) =>
@@ -177,7 +208,7 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
                         />
                     </label>
                 )}
-                {!trashed && !parent && resource.actions.filter((a) => a.header).map((a) => (
+                {!trashed && !parent && resource.actions.filter((a) => a.header && !a.denied).map((a) => (
                     <button
                         key={a.name}
                         type="button"
@@ -273,7 +304,7 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
                                                 )}
                                             </th>
                                         ))}
-                                        {hasMenu && <th scope="col" className="w-12"><span className="sr-only">{t.rowActions}</span></th>}
+                                        {hasMenu && <th scope="col" className={`w-12 ${pinned} bg-[color-mix(in_oklab,var(--color-surface-sunken)_60%,var(--color-surface))]`}><span className="sr-only">{t.rowActions}</span></th>}
                                     </tr>
                                 </thead>
                                 <tbody className={list.isFetching && list.isPlaceholderData ? 'opacity-60 transition-opacity' : ''}>
@@ -282,7 +313,7 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
                                             key={String(row.id)}
                                             onClick={openRow(row.id)}
                                             aria-selected={selectable ? selected.has(row.id) : undefined}
-                                            className={`cursor-pointer border-b border-line transition-colors last:border-0 ${selected.has(row.id) ? 'bg-accent-soft/60' : 'hover:bg-surface-sunken/50'}`}
+                                            className={`group cursor-pointer border-b border-line transition-colors last:border-0 ${selected.has(row.id) ? 'bg-accent-soft/60' : 'hover:bg-surface-sunken/50'}`}
                                         >
                                             {selectable && (
                                                 <td className="w-10 pl-4" onClick={(e) => e.stopPropagation()}>
@@ -305,9 +336,9 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
                                                 </td>
                                             ))}
                                             {hasMenu && (
-                                                <td className="w-12 pr-2 text-right">
+                                                <td className={`w-12 pr-2 text-right ${pinned} ${selected.has(row.id) ? 'bg-[color-mix(in_oklab,var(--color-accent-soft)_60%,var(--color-surface))]' : 'bg-surface group-hover:bg-[color-mix(in_oklab,var(--color-surface-sunken)_50%,var(--color-surface))]'}`}>
                                                     <RowMenu
-                                                        actions={allowed}
+                                                        actions={available(allowed, row)}
                                                         editHref={editable && !trashed ? `${listURL}/${row.id}/edit` : undefined}
                                                         onEdit={inDialog({ id: String(row.id) }, `${listURL}/${row.id}/edit`)}
                                                         onRun={(a) => actions.start(a, [row.id])}
@@ -337,7 +368,7 @@ export function ResourceList({ path, resource, url, navigate, notify, parent, sa
                                                     ) : null}
                                                 </td>
                                             ))}
-                                            {hasMenu && <td />}
+                                            {hasMenu && <td className={`${pinned} bg-surface-sunken`} />}
                                         </tr>
                                     </tfoot>
                                 )}
@@ -428,6 +459,13 @@ function PageButton({ label, disabled, onClick, children }: { label: string; dis
 }
 
 // cellPad keeps image columns narrow and snug against the next column.
+// pinned keeps a row's menu at the right edge while a wide table scrolls
+// under it: on a phone the menu was out of sight, and scrolling to it took
+// the record's name away. The fade before it has the cell's own colour. A
+// pinned cell is a layer of its own, so the one whose menu is open goes
+// above the cells of the rows below it.
+const pinned = "sticky right-0 before:pointer-events-none before:absolute before:inset-y-0 before:-left-3 before:w-3 before:bg-inherit before:[mask-image:linear-gradient(to_left,#000,transparent)] before:content-[''] has-aria-expanded:z-20";
+
 function cellPad(c: ColumnSpec): string {
     return c.type === 'image' ? 'w-12 pr-0 pl-4' : 'px-4';
 }

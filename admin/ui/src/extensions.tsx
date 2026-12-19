@@ -51,7 +51,7 @@ export class Boundary extends Component<{ name: string; fallback: ReactNode; chi
         return { failed: true };
     }
     componentDidCatch(error: unknown) {
-        // Once per component, not once per row of a list...
+        // Once per component, not once per row of a list.
         if (reported.has(this.props.name)) return;
         reported.add(this.props.name);
         console.error(`admin: component "${this.props.name}" failed; showing the built-in one instead`, error);

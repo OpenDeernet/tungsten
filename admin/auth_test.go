@@ -90,7 +90,7 @@ func newAuthApp(t *testing.T, extra ...func(*admin.Config)) *laraveltest.Client 
 				change(c)
 			}
 		})},
-	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL(), "SESSION_DRIVER": "memory", "BCRYPT_ROUNDS": "4"}),
+	}, laraveltest.Env(map[string]string{"DATABASE_URL": testDatabaseURL(), "SESSION_DRIVER": "memory", "BCRYPT_ROUNDS": "4"}), laraveltest.FakeDisk("public"),
 		resetIDs, laraveltest.RefreshDatabase)
 
 	for _, u := range []User{
@@ -151,7 +151,7 @@ func TestLoginThrottle(t *testing.T) {
 	}
 	client.PostJSON("/admin/api/login", wrong).AssertUnprocessable().AssertJSONPath("errors.email.0.rule", "throttled")
 
-	// Even the right password waits until the minute is over...
+	// Even the right password waits until the minute is over.
 	client.PostJSON("/admin/api/login", map[string]any{"email": "admin@example.com", "password": "password"}).
 		AssertJSONPath("errors.email.0.rule", "throttled")
 }
@@ -239,7 +239,7 @@ func TestLoginWithoutPanelAccess(t *testing.T) {
 
 	client.PostJSON("/admin/api/login", map[string]any{"email": "user@example.com", "password": "password"}).
 		AssertForbidden()
-	// …and the session is signed out again, not left half-logged-in...
+	// And the session is signed out again, not left half-logged-in.
 	client.GetJSON("/admin/api/schema").AssertUnauthorized()
 }
 
@@ -249,6 +249,9 @@ func TestLoginRedirectStaysInPanel(t *testing.T) {
 		"//evil.example/admin":       "/admin",
 		"/elsewhere":                 "/admin",
 		"/admin-not-really":          "/admin",
+		"/admin/../elsewhere":        "/admin",
+		"/admin/%2e%2e//evil":        "/admin",
+		"/admin/.%2E/elsewhere":      "/admin",
 		"/admin/r/companies?page=2":  "/admin/r/companies?page=2",
 		"":                           "/admin",
 	} {

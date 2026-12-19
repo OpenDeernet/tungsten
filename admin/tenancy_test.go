@@ -19,6 +19,7 @@ func withCityTenants(c *admin.Config) {
 	c.CanAccess = func(r *web.Request) error { return auth.Allow(auth.User[User](r) != nil) }
 	c.Widgets = []widget.Widget{widget.CountStat("Companies", "companies"), widget.CountStat("Users", "users")}
 	c.Tenancy = &admin.Tenancy{
+		Label:  "City",
 		Column: "city",
 		Of: func(r *web.Request) []admin.Tenant {
 			if auth.User[User](r).IsAdmin {
@@ -43,7 +44,7 @@ func TestTenancy(t *testing.T) {
 	seed(t, client, 6) // two companies in each of Ankara, İzmir, Bursa
 
 	signIn(t, client, "admin@example.com")
-	client.GetJSON("/admin/api/schema").AssertJSONPath("tenant.name", "Ankara").AssertJSONPath("tenants.1.name", "İzmir")
+	client.GetJSON("/admin/api/schema").AssertJSONPath("tenant_label", "City").AssertJSONPath("tenant.name", "Ankara").AssertJSONPath("tenants.1.name", "İzmir")
 	if n := totalOf(t, client.GetJSON("/admin/api/r/companies").AssertOK().Body); n != 2 {
 		t.Fatalf("Ankara lists %v companies, want 2", n)
 	}
@@ -112,5 +113,5 @@ func TestActivityStaysInItsTenant(t *testing.T) {
 		t.Fatalf("Bursa sees Ankara's activity: %s", body)
 	}
 	client.PostJSON("/admin/api/r/companies", map[string]any{"name": "Bursa Note"}).AssertCreated()
-	client.GetJSON("/admin/api/activity").AssertJSONPath("data.0.title", "Bursa Note").AssertJSONPath("total", 1.0)
+	client.GetJSON("/admin/api/activity").AssertJSONPath("data.0.title", "Bursa Note").AssertJSONCount("data", 1)
 }

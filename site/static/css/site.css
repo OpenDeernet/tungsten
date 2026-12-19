@@ -316,6 +316,9 @@ tbody th { font-weight: 500; }
 .section-parity .code { border-color: var(--color-band-line); background: var(--color-term); color: var(--color-code-ink); }
 
 /* start */
+.start-video { max-width: 60rem; margin: 0 0 var(--space-2xl); }
+.start-video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-code); }
+.start-video figcaption { margin-top: var(--space-s); font-size: var(--text-sm); color: var(--color-muted); }
 .steps { list-style: none; counter-reset: step; display: grid; gap: var(--space-2xl); max-width: 52rem; }
 .step { counter-increment: step; display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: var(--space-m); row-gap: var(--space-m); }
 .step::before { content: counter(step); grid-row: 1 / span 3; font-family: var(--font-display); font-size: var(--text-xl); font-weight: 640; color: var(--color-accent-text); line-height: 1.1; }
@@ -328,14 +331,21 @@ tbody th { font-weight: 500; }
 .footer-brand .logo { height: 36px; width: auto; }
 .footer-brand p { margin-top: var(--space-m); color: var(--color-muted); max-width: 48ch; font-size: 0.9375rem; }
 .footer-links { list-style: none; display: grid; grid-template-columns: repeat(2, auto); gap: var(--space-s) var(--space-xl); font-size: 0.9375rem; }
+.social { list-style: none; display: flex; flex-wrap: wrap; gap: var(--space-s) var(--space-m); margin-top: var(--space-m); font-size: 0.9375rem; }
+.social a { display: inline-flex; align-items: center; gap: 7px; }
+.social svg { width: 18px; height: 18px; fill: currentColor; }
 
 /* ---------- responsive ---------- */
+@media (max-width: 78rem) {
+  .nav-row { gap: var(--space-m); }
+  .nav-links { gap: 16px; }
+}
 @media (max-width: 68rem) {
   .nav-links { display: none; }
   .trust-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 48rem) {
-  .nav-demo { display: none; }
+  .nav-demo, .nav-extra { display: none; }
 }
 @media (max-width: 60rem) {
   :root { --gutter: 24px; --section-gap: 88px; }
@@ -372,6 +382,35 @@ tbody th { font-weight: 500; }
   *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 .not-found { padding-block: var(--space-xl); min-height: 60vh; } .not-found h1 { margin-bottom: var(--space-s); } .not-found p { margin-bottom: var(--space-m); }
+
+/* examples: each public site with its panel laid over a corner, the way
+   the hero lays the code over the screen it draws */
+.examples { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xl); }
+.example h3 { margin-top: var(--space-l); font-size: var(--text-lg); }
+.example p { margin-top: var(--space-s); color: var(--color-muted); }
+.example-shots { position: relative; padding: 0 var(--space-l) var(--space-xl) 0; }
+.example-site { width: 100%; border-radius: var(--radius-m); border: 1px solid var(--color-line); aspect-ratio: 16 / 10; object-fit: cover; object-position: top; }
+.example-panel { position: absolute; right: 0; bottom: 0; width: 62%; box-shadow: 0 1px 3px var(--color-shadow), 0 18px 40px -16px var(--color-shadow-strong); }
+.example-shots-one { padding: 0 0 var(--space-xl); }
+.example-shots-one .shot img { aspect-ratio: 16 / 10; object-fit: cover; object-position: top left; }
+.example-links { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-m); font-size: var(--text-sm); }
+.example-links a { color: var(--color-accent-text); font-weight: 560; }
+.example .example-links { color: inherit; }
+
+/* agents */
+.agents-grid { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 6fr); gap: var(--space-xl); align-items: start; }
+.agents-grid .ticks strong { display: block; color: var(--color-ink); font-weight: 600; }
+.agents-grid .ticks li { color: var(--color-muted); }
+.code-wrap pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 68rem) {
+  .examples { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 60rem) {
+  .agents-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 40rem) {
+  .examples { grid-template-columns: minmax(0, 1fr); gap: var(--space-2xl); }
+}
 
 /* ---------- motion ----------
    Three moments, all off for people who ask for less motion, and none

@@ -1,0 +1,76 @@
+{{template "layout" .}}
+{{define "title"}}{{.Room.Name}}, {{.House.Name}} · Selvane{{end}}
+{{define "description"}}{{.Room.Summary}}{{end}}
+{{define "body"}}dusk{{end}}
+{{define "content"}}
+<article class="room">
+    <header class="room-head">
+        <h1>{{.Room.Name}}</h1>
+        <p>{{.Room.Summary}}</p>
+    </header>
+    <div class="room-photos{{if gt (len .Room.Photos) 1}} two{{end}}">
+        {{range $i, $p := .Room.Photos}}{{if lt $i 2}}<img src="{{$p.URL}}" alt="{{$p.Alt}}" width="{{$p.Width}}" height="{{$p.Height}}">{{end}}{{end}}
+    </div>
+    <div class="room-body">
+        <div class="room-text">
+            {{paragraphs .Room.Description}}
+            <dl class="specs">
+                <div><dt>Bed</dt><dd>{{.Room.Bed}}</dd></div>
+                <div><dt>View</dt><dd>{{.Room.View}}</dd></div>
+                <div><dt>Size</dt><dd>{{.Room.Size}} m²</dd></div>
+                <div><dt>Sleeps</dt><dd>{{.Room.Sleeps}}</dd></div>
+                {{with .Room.Has}}<div><dt>In the room</dt><dd>{{range $i, $n := .}}{{if $i}}, {{end}}{{$n}}{{end}}</dd></div>{{end}}
+            </dl>
+        </div>
+        {{$q := .Quote}}{{$s := .Search}}
+        <div class="booking" id="book">
+            <h2>Book this room</h2>
+            {{with error "stay"}}<p class="problem" role="alert">{{.}}</p>{{end}}
+            <form id="choose" method="get" action="{{.Room.URL}}#book" data-dates data-live>
+                <div class="pair">
+                    <label>Arrival <input type="date" name="arrival" value="{{$s.Arrival}}" min="{{$s.First}}" max="{{$s.Last}}" required></label>
+                    <label>Departure <input type="date" name="departure" value="{{$s.Departure}}" min="{{$s.First.AddDays 1}}" required></label>
+                </div>
+                <label>Guests <input type="number" name="guests" min="1" max="{{.Room.Sleeps}}" value="{{.Room.Cap $s.Guests}}" required></label>
+                <fieldset data-swap="plans">
+                    <legend>Rate</legend>
+                    {{range $q.Plans}}<label class="pick"><input type="radio" name="plan" value="{{.ID}}"{{if .Picked}} checked{{end}}><span><b>{{.Name}}</b> {{.Summary}}</span>{{if .Cost}}<span class="cost">{{euros .Cost}}</span>{{end}}</label>{{end}}
+                </fieldset>
+                {{with $q.Extras}}<fieldset>
+                    <legend>With it, if you like</legend>
+                    {{range .}}<label class="pick"><input type="checkbox" name="extras" value="{{.ID}}"{{if .Picked}} checked{{end}}><span><b>{{.Name}}</b> {{.Summary}}</span><span class="cost">{{euros .Cost}}<small>{{.Per}}</small></span></label>{{end}}
+                </fieldset>{{end}}
+                <label>Offer code <input name="code" value="{{$s.Code}}" maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+                <noscript><button class="quiet-ink" type="submit">Work out the price</button></noscript>
+            </form>
+            <div data-swap="sum" aria-live="polite">
+                {{with $q.CodeProblem}}<p class="error">{{.}}</p>{{end}}
+                {{with $q.Problem}}<p class="problem">{{.}} <a href="{{$s.Action}}{{$s.Query}}">See what else is free</a></p>{{else}}
+                <dl class="bill">
+                    <div><dt>{{$s.Nights}} {{plural $s.Nights "night" "nights"}}</dt><dd>{{euros $q.Price.Room}}</dd></div>
+                    {{if $q.Price.Discount}}<div><dt>{{$q.Price.Offer.Code}}, {{$q.Price.Offer.Percent}}% off</dt><dd>−{{euros $q.Price.Discount}}</dd></div>{{end}}
+                    {{range $q.Price.Lines}}<div><dt>{{.Extra.Name}}{{if gt .Quantity 1}} × {{.Quantity}}{{end}}</dt><dd>{{euros .Total}}</dd></div>{{end}}
+                    <div class="all"><dt>Total</dt><dd>{{euros $q.Price.Total}}</dd></div>
+                </dl>{{end}}
+            </div>
+            <form method="post" action="{{.Room.URL}}/book">
+                {{csrfField}}
+                <div data-swap="carry">
+                    <input type="hidden" name="arrival" value="{{$s.Arrival}}"><input type="hidden" name="departure" value="{{$s.Departure}}"><input type="hidden" name="guests" value="{{.Room.Cap $s.Guests}}">
+                    <input type="hidden" name="plan" value="{{$q.Price.Plan.ID}}">{{range $q.Price.Lines}}<input type="hidden" name="extras[]" value="{{.Extra.ID}}">{{end}}
+                    {{with $q.Price.Offer}}<input type="hidden" name="code" value="{{.Code}}">{{end}}<input type="hidden" name="seen" value="{{$q.Price.Total}}">
+                </div>
+                <label>Your name <input name="name" value="{{old "name"}}" autocomplete="name" required maxlength="80"></label>
+                {{with error "name"}}<p class="error">{{.}}</p>{{end}}
+                <label>Email <input type="email" name="email" value="{{old "email"}}" autocomplete="email" required maxlength="120"></label>
+                {{with error "email"}}<p class="error">{{.}}</p>{{end}}
+                <label>Phone <small>(if we may call you)</small> <input type="tel" name="phone" value="{{old "phone"}}" autocomplete="tel" maxlength="40"></label>
+                {{with error "phone"}}<p class="error">{{.}}</p>{{end}}
+                <label>Anything we should know? <textarea name="note" rows="3" maxlength="600">{{old "note"}}</textarea></label>
+                {{with error "note"}}<p class="error">{{.}}</p>{{end}}
+                <div data-swap="go"><button type="submit"{{if $q.Problem}} disabled{{end}}>{{if $q.Problem}}Not on these dates{{else}}Book for {{euros $q.Price.Total}}{{end}}</button></div>
+            </form>
+        </div>
+    </div>
+</article>
+{{end}}

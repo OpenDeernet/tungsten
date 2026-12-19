@@ -32,12 +32,12 @@ func TestUploadImage(t *testing.T) {
 func TestUploadRejects(t *testing.T) {
 	client := newApp(t, allow)
 
-	// A PDF renamed .png is still a PDF: the type comes from the bytes...
+	// A PDF renamed .png is still a PDF: the type comes from the bytes.
 	pdf := webtest.File{Field: "file", Name: "logo.png", Content: []byte("%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n")}
 	client.Upload("/admin/api/upload?resource=companies&field=logo", nil, pdf).
 		AssertUnprocessable().AssertJSONPath("errors.file.0.rule", "image")
 
-	// ...and bytes of no known kind are refused anywhere: the list of file
+	// And bytes of no known kind are refused anywhere: the list of file
 	// types is a list of what is allowed, not of what is not.
 	client.Upload("/admin/api/upload?resource=companies&field=brochure", nil, webtest.FakeFile("file", "notes.pdf", 1)).
 		AssertUnprocessable().AssertJSONPath("errors.file.0.rule", "file_type")
@@ -82,7 +82,7 @@ func TestFilePathsInForms(t *testing.T) {
 		AssertJSONPath("data.logo", path).
 		AssertJSONPath("urls.logo", "http://example.com/storage/"+path)
 
-	// The path holds dots, so read the label map directly rather than by dot path...
+	// The path holds dots, so read the label map directly rather than by dot path.
 	list := client.GetJSON("/admin/api/r/companies").AssertOK()
 	var page struct {
 		Labels map[string]map[string]string `json:"labels"`

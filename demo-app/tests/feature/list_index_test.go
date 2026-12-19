@@ -1,0 +1,103 @@
+package feature_test
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"go.laravel.com/db"
+
+	"app/tests"
+)
+
+// TestTheListWalksAnIndex asks each database how it would read a page of
+// the companies list: from an index in the list's order, never by sorting
+// the table. CI runs it on SQLite, PostgreSQL and MySQL, which need
+// different indexes for it.
+func TestTheListWalksAnIndex(t *testing.T) {
+	client := tests.New(t)
+	ctx := client.Context()
+	if _, err := db.Exec(ctx, "insert into categories (id, name) values (1, 'Cafe')"); err != nil {
+		t.Fatal(err)
+	}
+	type company struct {
+		CategoryID int
+		Name       string
+		City       string
+		Phone      string
+		Published  bool
+		MinOrder   int
+		CreatedAt  time.Time
+	}
+	start := time.Date(2026, 1, 1, 9, 0, 0, 0, time.UTC)
+	for batch := range 10 {
+		rows := make([]company, 0, 500)
+		for i := range 500 {
+			n := (batch*500 + i) * 7919 % 5000 // every number once, out of order
+			rows = append(rows, company{1, fmt.Sprintf("Company %05d", n), "London", "1", true, n, start.Add(time.Duration(n) * time.Minute)})
+		}
+		if _, err := db.Exec(ctx, "insert into companies (category_id, name, city, phone, published, min_order, created_at) values ?",
+			db.Rows(rows, "category_id", "name", "city", "phone", "published", "min_order", "created_at")); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	dialect := db.From(ctx).Dialect()
+	analyze, explain := "analyze", "explain query plan "
+	switch dialect {
+	case db.Postgres:
+		explain = "explain "
+	case db.MySQL, db.MariaDB:
+		analyze, explain = "analyze table companies", "explain "
+	}
+	if _, err := db.Exec(ctx, analyze); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, order := range []string{"created_at desc, id desc", "name asc, id asc", "min_order desc, id desc"} {
+		got := plan(t, ctx, explain+"select id from companies where deleted_at is null order by "+order+" limit 25")
+		for _, sorts := range []string{"temp b-tree", "filesort", "sort key"} {
+			if strings.Contains(strings.ToLower(got), sorts) {
+				t.Errorf("%s sorts the table for order by %s:\n%s", dialect, order, got)
+			}
+		}
+	}
+}
+
+// plan is the database's answer to an EXPLAIN, as text: each database has
+// columns of its own.
+func plan(t *testing.T, ctx context.Context, sql string) string {
+	t.Helper()
+	rows, err := db.From(ctx).QueryContext(ctx, sql)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	names, err := rows.Columns()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	for rows.Next() {
+		cells, into := make([]any, len(names)), make([]any, len(names))
+		for i := range cells {
+			into[i] = &cells[i]
+		}
+		if err := rows.Scan(into...); err != nil {
+			t.Fatal(err)
+		}
+		for _, c := range cells {
+			if b, ok := c.([]byte); ok {
+				c = string(b)
+			}
+			fmt.Fprintf(&out, "%v ", c)
+		}
+		out.WriteString("\n")
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return out.String()
+}

@@ -59,7 +59,7 @@ func directory(ctx context.Context) error {
 	}
 
 	// DEMO_COMPANIES raises the count, e.g. to measure the panel with
-	// thousands of rows; a demo seeder may read the environment directly...
+	// thousands of rows; a demo seeder may read the environment directly.
 	count := 320
 	if n, err := strconv.Atoi(os.Getenv("DEMO_COMPANIES")); err == nil && n > 0 {
 		count = n
@@ -79,7 +79,7 @@ func directory(ctx context.Context) error {
 			CreatedAt:  now.Add(-age - time.Duration(rng.IntN(60))*time.Minute),
 		}
 		company.Phone = fakePhone(company.City, rng.IntN(10000))
-		// A few start in the trash, so the demo shows one...
+		// A few start in the trash, so the demo shows one.
 		if i%64 == 63 {
 			at := company.CreatedAt.Add(24 * time.Hour)
 			company.DeletedAt = &at
@@ -115,7 +115,7 @@ func directory(ctx context.Context) error {
 			company.Hours = &hours
 		}
 		orderDetails(i, &company)
-		// Its own source, so the rest of the data stays as it was...
+		// Its own source, so the rest of the data stays as it was.
 		if b := branchesFor(i, company.Name); b != "" {
 			company.Branches = &b
 		}
@@ -127,7 +127,7 @@ func directory(ctx context.Context) error {
 			d := fmt.Sprintf("## About us\n\n**%s** has served %s for %d years.\n\n- Weekdays 09:00–20:00\n- Saturdays 10:00–18:00", company.Name, company.City, 2+rng.IntN(25))
 			company.Description = &d
 		}
-		// Two in three companies get a generated initials logo...
+		// Two in three companies get a generated initials logo.
 		if rng.IntN(3) != 0 {
 			path := fmt.Sprintf("logos/%04d.svg", i+1)
 			if err := storage.Use("public").Put(ctx, path, initialsLogo(company.Name, rng.IntN(len(logoColors)))); err != nil {

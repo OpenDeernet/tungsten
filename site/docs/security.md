@@ -7,7 +7,7 @@ The panel aims to be safe without configuration: each protection below is on by 
 | Threat | What the panel does |
 | --- | --- |
 | Anyone opening `/admin` | Closed until `CanAccess` allows; without it every request is denied |
-| Password guessing | Failed sign-ins limited per email and address (5 a minute), per address (20 a minute) and per account (30 an hour; anyone can fill it, so a browser that signed in as the account before may still try, and filling it is logged); optional two-factor codes, limited too |
+| Password guessing | Sign-ins limited per email and address (5 a minute), per address (20 wrong passwords a minute, 60 tries of any kind) and per account (30 an hour; anyone can fill it, so a browser that signed in as the account before may still try, and filling it is logged); optional two-factor codes, limited too. A try is counted before it is checked, so requests sent together get no more than one after another |
 | Signing in around two-factor | A user with two-factor on gives a code in every session before the panel opens, however the session started: the panel's sign-in, your app's own login, a remember-me cookie |
 | A session left open | Turning two-factor off, new recovery codes, and changing the profile's email or password ask for the password |
 | Password reset abuse | The same answer whether or not an account exists, rate limits on requests and on wrong links, signed single-use links valid for an hour, every session ended after a reset |
@@ -18,7 +18,7 @@ The panel aims to be safe without configuration: each protection below is on by 
 | Reaching records one may not | `Query` narrows every read (lists, counts, exports, search, pickers, dashboards); `Can` decides every operation and sees the record when one is named; on an update it sees it before and after the change |
 | Writing hidden columns | Only form fields are written; a form that would write `id`, timestamps or `deleted_at` stops the app at startup; only declared filters filter, only sortable columns sort |
 | Malicious uploads | Type read from the bytes against a list of allowed kinds; HTML, SVG, XML, scripts and unknown binaries refused; names signed to their user and field, so a save takes only the record's own files and its user's uploads; 60 uploads a user a minute and 500 MB a day; uploads no save used are deleted after a day ([Production](../production/#the-scheduler)) |
-| Keeping the server busy | Exports and imports (10 a minute each), dashboards and pages (60 a minute) and uploads (60 a minute) are limited per user and address |
+| Keeping the server busy | Exports and imports (10 a minute each), dashboards and pages (60 a minute), searches and filters (120 a minute over every list and picker) and uploads (60 a minute) are limited per user and address; a search is cut at 200 characters; pictures decode within a shared 192 MB |
 | Spreadsheet formulas | Exported CSV cells starting with `=`, `+`, `-` or `@` are escaped |
 | Links in notifications | Only a path on the site or an http(s) address |
 
@@ -28,7 +28,7 @@ The panel aims to be safe without configuration: each protection below is on by 
 c.TwoFactor = admin.TwoFactor[models.User]()
 ```
 
-Users turn it on from their Security page with any authenticator app and get recovery codes. Secrets are stored encrypted with your app's key; recovery codes only as HMACs keyed with it and bound to their user, so a leaked table cannot be searched offline. Wrong codes are limited to 5 a minute and 30 a day at sign-in, and 5 a minute while turning it on; each code and recovery code works once.
+Users turn it on from their Security page with any authenticator app and get recovery codes. Secrets are stored encrypted with your app's key; recovery codes only as HMACs keyed with it and bound to their user, so a leaked table cannot be searched offline. Wrong codes are limited to 5 a minute and 30 in a row at sign-in, then one every 48 minutes, and 5 a minute while turning it on; each code and recovery code works once.
 
 ## Password reset
 
@@ -36,7 +36,7 @@ Users turn it on from their Security page with any authenticator app and get rec
 c.PasswordReset = admin.PasswordReset[models.User]()
 ```
 
-Adds "Forgot password?" to the sign-in page. The user model needs a `MailAddress()` method besides `auth.Authenticatable` (which a Laravel for Go v0.3 app's `User` has), and your app's mailer sends the link.
+Adds "Forgot password?" to the sign-in page. The user model needs a `MailAddress()` method besides `auth.Authenticatable` (which a Laravel for Go v0.4 app's `User` has), and your app's mailer sends the link.
 
 ## Writing safe rules
 

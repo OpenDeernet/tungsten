@@ -57,6 +57,10 @@ func Reports() page.Page {
 				).
 				Submit("Rename").
 				Confirm("This changes every company in this city. Continue?"),
+			page.Form("publish_one", "Publish a company", publishOne).
+				Description("Pick a draft and put it live.").
+				With(field.BelongsTo("company_id", "companies").Label("Company").Display("name").Required()).
+				Submit("Publish"),
 			page.Markdown("**Note:** This page is defined in Go with the `admin/page` package; its tables and numbers come fresh from the database on every visit. "+
 				"To add a page of your own, put a `page.New(...)` in `c.Pages`."),
 		)
@@ -127,4 +131,19 @@ func renameCity(r *web.Request, in action.Input) (action.Result, error) {
 		return action.Result{}, err
 	}
 	return action.Message("Renamed %q to %q on %s.", from, to, countOf(n, "company", "companies")), nil
+}
+
+// publishOne puts the company picked on the page live. The picker offers
+// the companies the user's list shows, and the panel has checked the one
+// sent is among them; the handler keeps to the workspace all the same.
+func publishOne(r *web.Request, in action.Input) (action.Result, error) {
+	id := in.Values.String("company_id")
+	c, err := liveCompanies(r).WhereEq("id", id).First(r)
+	if err != nil {
+		return action.Result{}, action.Invalid("company_id", "Pick a company.")
+	}
+	if _, err := model.Query[models.Company]().WhereEq("id", c.ID).Update(r, db.Values{"published": true}); err != nil {
+		return action.Result{}, err
+	}
+	return action.Message("Published %s.", c.Name), nil
 }

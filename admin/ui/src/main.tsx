@@ -8,6 +8,7 @@ import { ApiError, primeList } from './api';
 import { App } from './App';
 import { locale } from './i18n';
 import { installAdmin } from './extensions';
+import { hasUnsaved } from './router';
 import { applyAppearance, storedAppearance } from './theme';
 
 // The page applied the user's picks before the first paint; this keeps the
@@ -23,9 +24,11 @@ const root = document.getElementById('admin')!;
 const path = root.dataset.path ?? '/admin';
 
 // A 401 means the session ended (signed out elsewhere, expired): go to the
-// login page and come back to this page afterwards...
+// login page and come back to this page afterwards. A page with unsaved work
+// stays, and its save says what happened (sessionExpired): going would lose
+// what was typed.
 const toLogin = (error: Error) => {
-    if (error instanceof ApiError && error.status === 401 && !window.location.pathname.endsWith('/login')) {
+    if (error instanceof ApiError && error.status === 401 && !hasUnsaved() && !window.location.pathname.endsWith('/login')) {
         const here = window.location.pathname + window.location.search;
         const code = (error.data as { two_factor?: boolean } | undefined)?.two_factor ? 'two_factor=1&' : '';
         window.location.assign(`${path}/login?${code}next=${encodeURIComponent(here)}`);

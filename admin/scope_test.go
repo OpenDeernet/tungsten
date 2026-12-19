@@ -73,7 +73,7 @@ func TestQueryScopesEverything(t *testing.T) {
 	client.GetJSON("/admin/api/r/companies").AssertOK().AssertJSONPath("total", 2)
 	client.GetJSON("/admin/api/dashboard").AssertOK().AssertJSONPath("resources.0.total", 2)
 
-	// Cem is in Ankara: to this user it does not exist...
+	// Cem is in Ankara: to this user it does not exist.
 	client.GetJSON("/admin/api/r/companies/3").AssertNotFound()
 	client.PatchJSON("/admin/api/r/companies/3", map[string]any{"name": "x"}).AssertNotFound()
 	client.DeleteJSON("/admin/api/r/companies/3").AssertNotFound()

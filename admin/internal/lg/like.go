@@ -21,35 +21,57 @@ func EscapeLike(s string) string {
 	return strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(s)
 }
 
-// ILike returns a raw condition and its one argument, for WhereRaw or
-// OrWhereRaw, that column matches pattern ignoring case on every dialect.
+// ILike returns a raw condition and its bound arguments, for WhereRaw or
+// OrWhereRaw, that column matches pattern ignoring case. SQLite uses native LIKE for
+// ASCII terms and Unicode simple folding for terms with non-ASCII case pairs.
 // Text in pattern goes through EscapeLike; only the % and _ meant as
 // wildcards are left bare. column is a name the caller has checked against
 // the model ("name" or "companies.name").
-func ILike(ctx context.Context, column, pattern string) (string, any) {
+func ILike(ctx context.Context, column, pattern string) (string, []any) {
 	return iLikeExpr(ctx, quote(db.From(ctx).Dialect(), column), pattern)
 }
 
 // iLikeExpr is ILike for a SQL expression already quoted or built by the
 // caller (a column name or json_extract(...)).
-func iLikeExpr(ctx context.Context, expr, pattern string) (string, any) {
+func iLikeExpr(ctx context.Context, expr, pattern string) (string, []any) {
 	dialect := db.From(ctx).Dialect()
 	tail := " escape '" + likeEscape + "'"
 	switch dialect {
 	case db.Postgres:
-		return "(" + expr + ")::text ilike ?" + tail, pattern
+		return "(" + expr + ")::text ilike ?" + tail, []any{pattern}
 	case db.MySQL, db.MariaDB:
-		return "lower(" + expr + ") like lower(?)" + tail, pattern
+		return "lower(" + expr + ") like lower(?)" + tail, []any{pattern}
+	case db.SQLite:
+		if prefilter, glob, ok := sqliteFoldPatterns(pattern); ok {
+			return "(" + expr + " like ?" + tail + " and " + expr + " glob ?)", []any{prefilter, glob}
+		}
+		fallthrough
 	default:
-		// SQLite's LIKE and lower() only fold ASCII A–Z. admin_fold uses
-		// Go's Unicode ToLower (registered in fold_sqlite.go).
-		return "admin_fold(" + expr + ") like admin_fold(?)" + tail, pattern
+		return expr + " like ?" + tail, []any{pattern}
 	}
 }
 
 // Contains is ILike for "column holds term somewhere".
-func Contains(ctx context.Context, column, term string) (string, any) {
-	return ILike(ctx, column, "%"+EscapeLike(CleanText(term))+"%")
+func Contains(ctx context.Context, column, term string) (string, []any) {
+	return ILike(ctx, column, "%"+EscapeLike(searchText(term))+"%")
+}
+
+// maxSearch is how many characters of a search are looked for: more than
+// anyone types, and far below the 50,000 bytes at which SQLite refuses a
+// pattern. A longer one is cut, so it finds what starts the same.
+const maxSearch = 200
+
+// searchText is term, safe to bind and no longer than maxSearch.
+func searchText(term string) string {
+	term = CleanText(term)
+	n := 0
+	for i := range term {
+		if n == maxSearch {
+			return term[:i]
+		}
+		n++
+	}
+	return term
 }
 
 // ContainsTranslated is Contains for a Translatable column: it matches the
@@ -58,10 +80,9 @@ func Contains(ctx context.Context, column, term string) (string, any) {
 // still matches as a whole. locales are Config.Locales; with none, this is
 // Contains.
 func ContainsTranslated(ctx context.Context, column, term string, locales []string) (string, []any) {
-	pattern := "%" + EscapeLike(CleanText(term)) + "%"
+	pattern := "%" + EscapeLike(searchText(term)) + "%"
 	if len(locales) == 0 {
-		sql, arg := ILike(ctx, column, pattern)
-		return sql, []any{arg}
+		return ILike(ctx, column, pattern)
 	}
 	dialect := db.From(ctx).Dialect()
 	left := quote(dialect, column)
@@ -70,13 +91,13 @@ func ContainsTranslated(ctx context.Context, column, term string, locales []stri
 	for _, locale := range locales {
 		sql, arg := iLikeExpr(ctx, jsonString(dialect, left, locale), pattern)
 		parts = append(parts, sql)
-		args = append(args, arg)
+		args = append(args, arg...)
 	}
 	// Plain text kept before the field was Translatable: search the column
 	// as a whole when it is not a JSON object.
 	plain, arg := iLikeExpr(ctx, left, pattern)
 	parts = append(parts, "(not ("+isJSONObject(dialect, left)+") and "+plain+")")
-	args = append(args, arg)
+	args = append(args, arg...)
 	return "(" + strings.Join(parts, " or ") + ")", args
 }
 

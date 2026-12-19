@@ -91,3 +91,19 @@ func TestProfilePasswordSignsOtherBrowsersOut(t *testing.T) {
 	remembered.GetJSON("/admin/api/me").AssertUnauthorized()
 	other.PostJSON("/admin/api/login", map[string]any{"email": "admin@example.com", "password": "new-password"}).AssertOK()
 }
+
+// A password that cannot be stored takes the rest of the save with it: an
+// error means nothing changed. (The trigger is SQLite's.)
+func TestProfileSavesAllOrNothing(t *testing.T) {
+	client := newAuthApp(t, func(c *admin.Config) { c.Profile = admin.Profile[User]() })
+	if db.From(client.Context()).Dialect() != db.SQLite {
+		t.Skip("needs SQLite's triggers")
+	}
+	signIn(t, client, "admin@example.com")
+	if _, err := db.Exec(client.Context(), `CREATE TRIGGER no_password BEFORE UPDATE OF password ON users WHEN NEW.password <> OLD.password BEGIN SELECT RAISE(ABORT, 'disk full'); END`); err != nil {
+		t.Fatal(err)
+	}
+	client.PatchJSON("/admin/api/profile", map[string]any{"name": "Changed", "password": "new-password", "current_password": "password"}).AssertServerError()
+	client.AssertDatabaseHas("users", db.Values{"id": 1, "name": "Ayşe Admin"})
+	client.GetJSON("/admin/api/me").AssertOK()
+}

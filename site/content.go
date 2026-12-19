@@ -14,6 +14,8 @@ const (
 	SiteURL       = "https://tungstengo.com"
 	RepoURL       = "https://github.com/tungstengo/tungsten"
 	ParityRepoURL = "https://github.com/tungstengo/parity"
+	YouTubeURL    = "https://www.youtube.com/@tungsten-admin"
+	XURL          = "https://x.com/dadmodecoding"
 )
 
 // modulePath is RepoURL without the scheme: Tungsten's Go import path.

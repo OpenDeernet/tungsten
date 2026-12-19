@@ -11,6 +11,8 @@ package action
 
 import (
 	"fmt"
+	"slices"
+	"time"
 
 	"go.laravel.com/web"
 
@@ -32,8 +34,9 @@ type Input struct {
 }
 
 // Values are a Form's checked values, by field name: a Text as string, a
-// Number as float64, a Toggle as bool, a BelongsTo's id as string, Tags as
-// a comma-separated string. A field left empty is missing.
+// Number as float64, a Money as int64 minor units, a Toggle as bool, a Date or DateTime as time.Time (a
+// Date's midnight, in UTC), a BelongsTo's id as string, Tags as a
+// comma-separated string. A field left empty is missing.
 type Values map[string]any
 
 // String is a value as text; "" when it is missing.
@@ -54,6 +57,33 @@ func (v Values) Float(name string) (n float64, ok bool) {
 func (v Values) Bool(name string) bool {
 	b, _ := v[name].(bool)
 	return b
+}
+
+// Time is a Date's or DateTime's value; ok is false when it is missing. A
+// Date is midnight UTC of its day: date.Of(t) gives the day itself.
+func (v Values) Time(name string) (t time.Time, ok bool) {
+	t, ok = v[name].(time.Time)
+	return t, ok
+}
+
+// InvalidError is a handler's refusal of one of the Form's fields; make it
+// with Invalid.
+type InvalidError struct {
+	Field   string
+	Message string
+}
+
+func (e *InvalidError) Error() string { return e.Message }
+
+// Invalid refuses what the user gave in one field of the action's Form. The
+// form stays open with the message under that field, for what only the
+// handler can tell: a room already taken, a code already used.
+//
+//	return action.Result{}, action.Invalid("arrival", "No room is free on these nights.")
+//
+// To refuse the action as a whole, return auth.Deny.
+func Invalid(field, message string) error {
+	return &InvalidError{Field: field, Message: message}
 }
 
 // Result is what an action tells the user.
@@ -83,6 +113,7 @@ type Action struct {
 	spec    Spec
 	handler Handler
 	fields  []field.Field
+	when    []field.Condition
 }
 
 // Spec is the action as the panel's frontend receives it in the schema.
@@ -99,6 +130,8 @@ type Spec struct {
 	Trash bool `json:"trash,omitempty"`
 	// Form is the input the action asks for before it runs.
 	Form []field.Spec `json:"form,omitempty"`
+	// FromRecord opens the Form on one record with that record's values.
+	FromRecord bool `json:"from_record,omitempty"`
 }
 
 // Header is a button above the list, beside New, run on the resource as a
@@ -160,6 +193,55 @@ func (a Action) Form(fields ...field.Field) Action {
 		a.spec.Form[i] = f.Spec()
 	}
 	return a
+}
+
+// FromRecord opens the Form, run on one record, with the record's values:
+// a field named like a column of the model starts with that column's
+// value. A ReadOnly field shows it and is never sent back, so the form
+// can show what the action is about beside what it asks:
+//
+//	action.Row("answer", "Answer").FromRecord().Form(
+//		field.Textarea("text").Label("Review").ReadOnly(),
+//		field.Textarea("reply").Label("Your answer"),
+//	)
+//
+// The values are read only for a user who may run the action on that
+// record and view it. Run on several records, the Form opens empty.
+func (a Action) FromRecord() Action { a.spec.FromRecord = true; return a }
+
+// When offers the action on a record only while the record's column holds
+// one of values: "Check in" for a stay still to come, "Publish" for a
+// draft.
+//
+//	action.Row("check_in", "Check in").When("status", "confirmed")
+//
+// A row's menu and the record's page leave the action out where it does
+// not hold, and the server refuses to run it there, whatever the browser
+// sends; for a bulk action, one selected record it does not hold for
+// refuses the whole run. Called more than once, every condition must hold.
+// The column need not be in the table: the panel reads it on its own and
+// sends only which actions apply.
+func (a Action) When(column string, values ...any) Action {
+	a.when = append(slices.Clone(a.when), field.Condition{Field: column, Values: values})
+	return a
+}
+
+// Conditions returns the action's When rules.
+func (a Action) Conditions() []field.Condition { return a.when }
+
+// Holds tells whether a record, by its column values, meets the action's
+// When rules. A value matches as text, so 1 matches "1" and true "true".
+func (a Action) Holds(record map[string]any) bool {
+	for _, c := range a.when {
+		v := record[c.Field]
+		if v == nil {
+			v = ""
+		}
+		if !slices.ContainsFunc(c.Values, func(want any) bool { return fmt.Sprint(want) == fmt.Sprint(v) }) {
+			return false
+		}
+	}
+	return true
 }
 
 // Fields returns the action's Form fields.

@@ -159,6 +159,7 @@ func (p *Panel) askForCode(r *web.Request) *web.Response {
 
 type pendingLogin struct {
 	ID       string `json:"id"`
+	Email    string `json:"email"`
 	Remember bool   `json:"remember"`
 	Until    int64  `json:"until"`
 }
@@ -254,7 +255,7 @@ func (p *Panel) beginTwoFactor(r *web.Request, email, password string, remember 
 	if row == nil || row.ConfirmedAt == nil {
 		return false, p.cfg.TwoFactor.login(r, id, remember)
 	}
-	r.Session().Put(pendingKey, pendingLogin{ID: id, Remember: remember, Until: date.Now(r).Add(pendingFor).Unix()})
+	r.Session().Put(pendingKey, pendingLogin{ID: id, Email: email, Remember: remember, Until: date.Now(r).Add(pendingFor).Unix()})
 	return true, nil
 }
 
@@ -282,18 +283,19 @@ func (p *Panel) loginTwoFactor(r *web.Request) *web.Response {
 	}
 
 	key, dayKey := "admin-2fa:"+pending.ID, "admin-2fa-day:"+pending.ID
-	for _, limit := range []struct {
-		key   string
-		limit lg.Limit
-	}{{key, codeLimit}, {dayKey, codeDayLimit}} {
-		wait, err := lg.Wait(r, limit.key, limit.limit)
-		if err != nil {
-			return web.Fail(err)
-		}
-		if wait > 0 {
-			errs.add(field, "throttled", wait)
-			return invalid(errs)
-		}
+	// The minute's count is taken before the code is checked, so a burst
+	// gets no more. The day's counts wrong codes only, as a right one must
+	// not clear it; behind the minute's, a burst can pass it by five at most.
+	wait, err := lg.Wait(r, dayKey, codeDayLimit)
+	if err == nil && wait == 0 {
+		wait, err = lg.Take(r, key, codeLimit)
+	}
+	if err != nil {
+		return web.Fail(err)
+	}
+	if wait > 0 {
+		errs.add(field, "throttled", wait)
+		return invalid(errs)
 	}
 
 	passed, err := p.spendCode(r, pending.ID, code, recovery)
@@ -301,9 +303,6 @@ func (p *Panel) loginTwoFactor(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	if !passed {
-		if err := lg.Hit(r, key, codeLimit); err != nil {
-			return web.Fail(err)
-		}
 		if err := lg.Hit(r, dayKey, codeDayLimit); err != nil {
 			return web.Fail(err)
 		}
@@ -319,10 +318,15 @@ func (p *Panel) loginTwoFactor(r *web.Request) *web.Response {
 	}
 	r.Session().Put(passedKey, pending.ID)
 	if err := p.access(r); err != nil {
-		_ = lg.Logout(r)
+		lg.EndSession(r)
 		return web.JSON(map[string]string{"message": "This account cannot use the admin panel."}).WithStatus(http.StatusForbidden)
 	}
-	return web.JSON(map[string]string{"redirect": safeNext(fmt.Sprint(body["next"]), p.cfg.Path)})
+	res := web.JSON(map[string]string{"redirect": safeNext(fmt.Sprint(body["next"]), p.cfg.Path)})
+	if pending.Email == "" {
+		return res // signed in elsewhere, and only asked for the code here
+	}
+	p.markDemo(r, pending.Email)
+	return p.rememberDevice(r, res, pending.Email)
 }
 
 // spendCode checks a code or a recovery code for a user and uses it up:
@@ -348,9 +352,7 @@ func (p *Panel) spendCode(r *web.Request, userID, code, recovery string) (bool, 
 			for i, h := range hashes {
 				if subtle.ConstantTimeCompare([]byte(h), []byte(want)) == 1 {
 					rest, _ := json.Marshal(append(hashes[:i:i], hashes[i+1:]...))
-					// Only the request that removes it signs in.
-					n, err := db.Table(twoFactorTable).WhereEq("user_id", userID).WhereEq("recovery", *row.Recovery).Update(r, db.Values{"recovery": string(rest)})
-					return n == 1, err
+					return claimRecovery(r, userID, *row.Recovery, string(rest))
 				}
 			}
 		}
@@ -364,7 +366,20 @@ func (p *Panel) spendCode(r *web.Request, userID, code, recovery string) (bool, 
 	if step == 0 {
 		return false, nil
 	}
-	n, err := db.Table(twoFactorTable).WhereEq("user_id", userID).WhereLt("last_step", step).Update(r, db.Values{"last_step": step})
+	return claimStep(r, userID, step)
+}
+
+// claimStep marks a code's step as used, and reports whether this request
+// did it: of two that read the row before either wrote, one signs in.
+func claimStep(ctx context.Context, userID string, step int64) (bool, error) {
+	n, err := db.Table(twoFactorTable).WhereEq("user_id", userID).WhereLt("last_step", step).Update(ctx, db.Values{"last_step": step})
+	return n == 1, err
+}
+
+// claimRecovery is claimStep for a recovery code: was are the stored codes
+// as the request read them, rest those left without the one it was given.
+func claimRecovery(ctx context.Context, userID, was, rest string) (bool, error) {
+	n, err := db.Table(twoFactorTable).WhereEq("user_id", userID).WhereEq("recovery", was).Update(ctx, db.Values{"recovery": rest})
 	return n == 1, err
 }
 
@@ -390,9 +405,7 @@ func (p *Panel) twoFactorStatus(r *web.Request) *web.Response {
 	}
 	out := map[string]any{"enabled": row != nil && row.ConfirmedAt != nil, "recovery_left": 0}
 	if row != nil && row.Recovery != nil {
-		var hashes []string
-		_ = json.Unmarshal([]byte(*row.Recovery), &hashes)
-		out["recovery_left"] = len(hashes)
+		out["recovery_left"] = len(readStored[[]string](r, *row.Recovery, "recovery codes of user", row.UserID))
 	}
 	return web.JSON(out)
 }
@@ -491,7 +504,7 @@ func (p *Panel) confirmTwoFactor(r *web.Request) *web.Response {
 	// be able to try codes without end.
 	errs := fieldErrors{}
 	key := "admin-2fa-confirm:" + auth.ID(r)
-	wait, err := lg.Wait(r, key, codeLimit)
+	wait, err := lg.Take(r, key, codeLimit)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -502,11 +515,11 @@ func (p *Panel) confirmTwoFactor(r *web.Request) *web.Response {
 	code, _ := body["code"].(string)
 	step := checkCode(secret, code, date.Now(r), 0)
 	if step == 0 {
-		if err := lg.Hit(r, key, codeLimit); err != nil {
-			return web.Fail(err)
-		}
 		errs.add("code", "two_factor", nil)
 		return invalid(errs)
+	}
+	if err := lg.Clear(r, key); err != nil {
+		return web.Fail(err)
 	}
 	plain, hashed, err := newRecoveryCodes(r, auth.ID(r))
 	if err != nil {
@@ -518,6 +531,7 @@ func (p *Panel) confirmTwoFactor(r *web.Request) *web.Response {
 	}
 	// This session just showed a code from the app.
 	r.Session().Put(passedKey, auth.ID(r))
+	p.logAccount(r, "two_factor_on")
 	return web.JSON(map[string]any{"recovery_codes": plain})
 }
 
@@ -540,6 +554,7 @@ func (p *Panel) disableTwoFactor(r *web.Request) *web.Response {
 	if _, err := db.Table(twoFactorTable).WhereEq("user_id", auth.ID(r)).Delete(r); err != nil {
 		return web.Fail(err)
 	}
+	p.logAccount(r, "two_factor_off")
 	return web.JSON(map[string]bool{"enabled": false})
 }
 
@@ -571,6 +586,7 @@ func (p *Panel) newRecovery(r *web.Request) *web.Response {
 	if n == 0 {
 		return web.JSON(map[string]string{"message": "Two-factor sign-in is off."}).WithStatus(http.StatusConflict)
 	}
+	p.logAccount(r, "recovery_codes")
 	return web.JSON(map[string]any{"recovery_codes": plain})
 }
 

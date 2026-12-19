@@ -6,7 +6,7 @@ import { Ellipsis, Pencil, Trash2, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ActionFormDialog } from './ActionForm';
-import { ApiError, runAction, type ActionSpec, type ResourceSchema, type Row } from './api';
+import { ApiError, fetchActionValues, runAction, type ActionSpec, type ResourceSchema, type Row } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
 import { t } from './i18n';
 
@@ -25,7 +25,7 @@ export function useActionRunner(
     const queries = useQueryClient();
     const [pending, setPending] = useState<{ action: ActionSpec; ids: Row['id'][] }>();
 
-    const [asking, setAsking] = useState<{ action: ActionSpec; ids: Row['id'][] }>();
+    const [asking, setAsking] = useState<{ action: ActionSpec; ids: Row['id'][]; given?: Record<string, string>; filled?: Record<string, unknown> }>();
 
     const run = useMutation({
         mutationFn: (p: { action: ActionSpec; ids: Row['id'][]; values?: Record<string, unknown> }) => runAction(path, resource.slug, p.action.name, p.ids, p.values),
@@ -47,16 +47,23 @@ export function useActionRunner(
         },
         onError: (err, p) => {
             setPending(undefined);
-            // A form's field errors stay in its dialog...
+            // A form's field errors stay in its dialog.
             if (p.values && err instanceof ApiError && err.status === 422) return;
             setAsking(undefined);
             notify(err.message);
         },
     });
 
-    const start = (action: ActionSpec, ids: Row['id'][]) => {
+    // given are values a link put in the form; they are only shown in it.
+    // An action FromRecord, run on one record, opens with its values.
+    const start = (action: ActionSpec, ids: Row['id'][], given?: Record<string, string>) => {
         if (ids.length === 0 && !action.header) return;
-        if (action.form?.length) setAsking({ action, ids });
+        if (action.form?.length && action.from_record && ids.length === 1) {
+            fetchActionValues(path, resource.slug, action.name, ids[0]).then(
+                (res) => setAsking({ action, ids, given, filled: res.values }),
+                (err: Error) => notify(err.message),
+            );
+        } else if (action.form?.length) setAsking({ action, ids, given });
         else if (action.confirm) setPending({ action, ids });
         else run.mutate({ action, ids });
     };
@@ -70,10 +77,12 @@ export function useActionRunner(
                 resource={resource}
                 action={asking.action}
                 count={asking.ids.length}
+                given={asking.given}
+                filled={asking.filled}
                 busy={run.isPending}
                 onCancel={() => setAsking(undefined)}
                 onSubmit={async (values) => {
-                    await run.mutateAsync({ ...asking, values });
+                    await run.mutateAsync({ action: asking.action, ids: asking.ids, values });
                 }}
             />
         )}
@@ -134,6 +143,13 @@ export function SelectionBar({ actions, count, onRun, onClear }: { actions: Acti
     );
 }
 
+// available leaves out the actions a record does not meet the When rules
+// of; the server names them in the record's _unavailable.
+export function available(actions: ActionSpec[], record: Record<string, unknown> | undefined): ActionSpec[] {
+    const off = record?._unavailable;
+    return Array.isArray(off) && off.length > 0 ? actions.filter((a) => !off.includes(a.name)) : actions;
+}
+
 export function RowMenu({ actions, editHref, onEdit, onRun }: { actions: ActionSpec[]; editHref?: string; onEdit?: (e: React.MouseEvent) => void; onRun: (a: ActionSpec) => void }) {
     const [open, setOpen] = useState(false);
     const [pos, setPos] = useState<{ top: number; right: number; up: boolean }>();
@@ -141,7 +157,7 @@ export function RowMenu({ actions, editHref, onEdit, onRun }: { actions: ActionS
     const rowActions = actions.filter((a) => a.row || a.name === 'delete');
 
     // The table scrolls, so the menu is placed against the viewport to never
-    // be clipped; near the bottom it opens upwards...
+    // be clipped; near the bottom it opens upwards.
     const toggleOpen = (button: HTMLElement) => {
         if (open) return setOpen(false);
         const r = button.getBoundingClientRect();
@@ -152,10 +168,17 @@ export function RowMenu({ actions, editHref, onEdit, onRun }: { actions: ActionS
     useEffect(() => {
         if (!open) return;
         const close = () => setOpen(false);
-        window.addEventListener('scroll', close, true);
+        // Only a scroll that moves the button closes the menu: the event of
+        // one just before the click arrives after the menu has opened.
+        const at = root.current?.getBoundingClientRect();
+        const moved = () => {
+            const now = root.current?.getBoundingClientRect();
+            if (!at || !now || Math.abs(now.top - at.top) > 2 || Math.abs(now.left - at.left) > 2) close();
+        };
+        window.addEventListener('scroll', moved, true);
         window.addEventListener('resize', close);
         return () => {
-            window.removeEventListener('scroll', close, true);
+            window.removeEventListener('scroll', moved, true);
             window.removeEventListener('resize', close);
         };
     }, [open]);

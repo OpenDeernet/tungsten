@@ -10,7 +10,9 @@ import (
 	"image/jpeg"
 	"image/png"
 	"path"
+	"runtime"
 	"strings"
+	"sync"
 
 	"go.laravel.com/storage"
 )
@@ -26,43 +28,155 @@ var conversionSizes = []struct {
 	max  int
 }{{"preview", 1280}, {"thumb", 320}}
 
-// maxDecodeBytes caps the memory one picture may take while its copies
-// are made: the decoded picture and its 8-bit RGBA copy. That is 40
-// megapixels of an ordinary photo, but only about 27 of a 16-bit PNG. A
-// larger picture is kept without copies; a small file can claim a huge
-// size in its header, so the size is checked before decoding.
-const maxDecodeBytes = 320 << 20
+// maxDecodeBytes caps the memory decoding pictures may take, all that are
+// being decoded at once together: about 50 megapixels of an ordinary photo,
+// 25 of a 16-bit PNG. A larger picture is kept without copies. A small file
+// can claim a huge size in its header, so the size is checked before
+// decoding.
+const maxDecodeBytes = 192 << 20
 
-// decoding lets two pictures be decoded at once: saves of large photos
-// side by side wait their turn rather than add up in memory.
-var decoding = make(chan struct{}, 2)
+// decoding shares maxDecodeBytes out: small pictures are decoded side by
+// side, a large one waits for room and is decoded alone.
+var decoding = newBudget(maxDecodeBytes)
 
-// decodeBytes is about what decoding a picture of cfg's size and colour
-// model, and copying it to RGBA, takes.
-func decodeBytes(cfg image.Config) int64 {
-	perPixel := int64(4) // 8-bit channels
+// decodeBytes is about what decoding a picture takes, and ok is false for
+// one over the cap. raw is the file: a JPEG's and a PNG's header say more
+// than cfg does.
+func decodeBytes(cfg image.Config, format string, raw []byte) (n int64, ok bool) {
+	if cfg.Width <= 0 || cfg.Height <= 0 {
+		return 0, false
+	}
+	perPixel := 4.0 // 8-bit channels
 	switch cfg.ColorModel {
 	case color.RGBA64Model, color.NRGBA64Model, color.Gray16Model, color.Alpha16Model:
 		perPixel = 8
 	}
-	return int64(cfg.Width) * int64(cfg.Height) * (perPixel + 4)
+	switch format {
+	case "jpeg":
+		perPixel = jpegBytesPerPixel(raw)
+		if cfg.ColorModel != color.YCbCrModel && cfg.ColorModel != color.GrayModel {
+			perPixel += 4 // CMYK and RGB are converted to a picture of their own
+		}
+	case "png":
+		// An interlaced PNG is decoded in passes beside the picture itself.
+		if len(raw) > 28 && raw[28] != 0 {
+			perPixel *= 2
+		}
+	}
+	// In floating point: width times height times bytes can pass an int64.
+	size := float64(cfg.Width) * float64(cfg.Height) * perPixel
+	if size > maxDecodeBytes {
+		return 0, false
+	}
+	return int64(size), true
 }
+
+// jpegBytesPerPixel reads a JPEG's frame header: a byte a sample, colour
+// channels often at a quarter of the size. A progressive one also keeps
+// every coefficient, four bytes a sample, until its last scan.
+func jpegBytesPerPixel(raw []byte) float64 {
+	const worst = 4 * 5 // four full channels, progressive
+	for i := 2; i+4 <= len(raw); {
+		if raw[i] != 0xff {
+			return worst
+		}
+		marker := raw[i+1]
+		if marker == 0xff { // padding
+			i++
+			continue
+		}
+		size := int(raw[i+2])<<8 | int(raw[i+3])
+		if marker < 0xc0 || marker > 0xc2 {
+			i += 2 + size
+			continue
+		}
+		frame := raw[i+4:]
+		if len(frame) < 6 || len(frame) < 6+3*int(frame[5]) {
+			return worst
+		}
+		sum, hMax, vMax := 0, 1, 1
+		for c := range int(frame[5]) {
+			h, v := int(frame[7+3*c]>>4), int(frame[7+3*c]&15)
+			sum, hMax, vMax = sum+h*v, max(hMax, h), max(vMax, v)
+		}
+		samples := float64(sum) / float64(hMax*vMax)
+		if marker == 0xc2 {
+			return samples * 5
+		}
+		return samples
+	}
+	return worst
+}
+
+// budget hands out a fixed number of bytes; take waits for its share.
+type budget struct {
+	mu    sync.Mutex
+	free  int64
+	freed chan struct{} // closed, and replaced, when bytes come back
+}
+
+func newBudget(n int64) *budget { return &budget{free: n, freed: make(chan struct{})} }
+
+// take reserves n bytes, at most the whole budget, and reports whether it
+// got them before ctx was done.
+func (b *budget) take(ctx context.Context, n int64) bool {
+	for {
+		b.mu.Lock()
+		if b.free >= n {
+			b.free -= n
+			b.mu.Unlock()
+			return true
+		}
+		freed := b.freed
+		b.mu.Unlock()
+		select {
+		case <-freed:
+		case <-ctx.Done():
+			return false
+		}
+	}
+}
+
+func (b *budget) give(n int64) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.free += n
+	close(b.freed)
+	b.freed = make(chan struct{})
+}
+
+// collectAbove is the decoded size from which a picture is collected before
+// its share goes to the next: without it the garbage of one large picture
+// stays beside the next, and several saves at once take several times the
+// budget.
+const collectAbove = 32 << 20
 
 // makeConversions writes the copies of a picture next to it and returns
 // their paths and the picture's size; ok is false for a file that is not a
 // picture Go can read, or one too large to make copies of.
 func makeConversions(ctx context.Context, disk *storage.Disk, original string, raw []byte) (map[string]string, int64, int64, bool) {
 	cfg, format, err := image.DecodeConfig(bytes.NewReader(raw))
-	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || decodeBytes(cfg) > maxDecodeBytes {
+	if err != nil {
 		return nil, 0, 0, false
 	}
-	select {
-	case decoding <- struct{}{}:
-		defer func() { <-decoding }()
-	case <-ctx.Done():
+	size, ok := decodeBytes(cfg, format, raw)
+	if !ok || !decoding.take(ctx, size) {
 		return nil, 0, 0, false
 	}
+	defer func() {
+		if size > collectAbove {
+			runtime.GC()
+		}
+		decoding.give(size)
+	}()
+	return convert(ctx, disk, original, raw, cfg, format)
+}
+
+// convert decodes the picture and writes its copies. It is a function of
+// its own so that the decoded picture is garbage once it returns.
+func convert(ctx context.Context, disk *storage.Disk, original string, raw []byte, cfg image.Config, format string) (map[string]string, int64, int64, bool) {
 	var img image.Image
+	var err error
 	switch format {
 	case "jpeg":
 		img, err = jpeg.Decode(bytes.NewReader(raw))
@@ -127,15 +241,19 @@ func fit(w, h, limit int) (int, int) {
 // edges of what is drawn, straight on the pixel bytes: a 12-megapixel
 // photo takes a fraction of a second.
 func shrink(img image.Image, w, h int) *image.RGBA {
-	src := toRGBA(img)
-	sw, sh := src.Rect.Dx(), src.Rect.Dy()
+	b := img.Bounds()
+	sw, sh := b.Dx(), b.Dy()
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
+	// The rows behind one target row are converted at a time: a whole RGBA
+	// copy of the picture would double what it takes.
+	src := image.NewRGBA(image.Rect(0, 0, sw, sh/h+2))
 	for y := 0; y < h; y++ {
 		y0, y1 := y*sh/h, max((y+1)*sh/h, y*sh/h+1)
+		draw.Draw(src, image.Rect(0, 0, sw, y1-y0), img, image.Pt(b.Min.X, b.Min.Y+y0), draw.Src)
 		for x := 0; x < w; x++ {
 			x0, x1 := x*sw/w, max((x+1)*sw/w, x*sw/w+1)
 			var r, g, b, a uint64
-			for sy := y0; sy < y1; sy++ {
+			for sy := range y1 - y0 {
 				row := src.Pix[sy*src.Stride+x0*4 : sy*src.Stride+x1*4]
 				for i := 0; i < len(row); i += 4 {
 					r += uint64(row[i])
@@ -150,18 +268,6 @@ func shrink(img image.Image, w, h int) *image.RGBA {
 		}
 	}
 	return dst
-}
-
-// toRGBA gives img as RGBA at the origin; image/draw converts a JPEG's
-// YCbCr and other models on its fast paths.
-func toRGBA(img image.Image) *image.RGBA {
-	if rgba, ok := img.(*image.RGBA); ok && rgba.Rect.Min == (image.Point{}) {
-		return rgba
-	}
-	b := img.Bounds()
-	out := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
-	draw.Draw(out, out.Rect, img, b.Min, draw.Src)
-	return out
 }
 
 func hasAlpha(img image.Image) bool {

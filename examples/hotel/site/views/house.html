@@ -1,0 +1,98 @@
+{{template "layout" .}}
+{{define "title"}}{{.House.Name}} · Selvane{{end}}
+{{define "description"}}{{.House.Name}}: {{.House.Place}}. {{.House.Tagline}}{{end}}
+{{define "content"}}
+{{$t := .House.Theme}}
+<section class="front">
+    <img src="{{asset (print $t "-hero.jpg")}}" alt="" width="2200" height="1467" fetchpriority="high">
+    <div class="front-text">
+        <h1>{{.House.Name}}</h1>
+        <p class="say">{{.House.Tagline}}</p>
+    </div>
+    <div class="front-find">{{template "finder" .Search}}</div>
+</section>
+
+<section class="story">
+    <div class="story-text">
+        <p class="say">{{.House.Intro}}</p>
+    </div>
+    <img class="wide" src="{{asset (print $t "-wide.jpg")}}" width="2000" height="1333" alt="{{.House.Place}}" loading="lazy">
+</section>
+
+<section class="rooms" id="rooms">
+    <h2>{{.House.RoomsTitle}}</h2>
+    <div class="doors d-{{len .Rooms}}">
+        {{range .Rooms}}
+        <a class="door" href="{{.URL}}">
+            <span class="pic">{{with .Cover}}<img src="{{.Preview}}" alt="{{.Alt}}" loading="lazy">{{end}}</span>
+            <span class="door-line"><strong>{{.Name}}</strong><span class="price"><small>from</small> {{euros .From}} <small>a night</small></span></span>
+            <span class="door-say">{{.Summary}}</span>
+        </a>
+        {{end}}
+    </div>
+</section>
+
+<section class="dinner" id="dinner">
+    <img src="{{asset (print $t "-dining.jpg")}}" width="1600" height="1067" alt="A table laid for dinner at {{.House.Name}}" loading="lazy">
+    <div class="menu">
+        <h2>{{.House.DinnerTitle}}</h2>
+        <p>{{.House.DinnerText}}</p>
+        {{with .Dishes}}<dl>{{range .}}<div><dt>{{.Name}}</dt><dd>{{euros .Price}}</dd></div>{{end}}</dl>{{end}}
+    </div>
+</section>
+
+{{if .Reviews}}
+<section class="said" id="said">
+    <div class="said-head">
+        <h2>What guests wrote</h2>
+        <p class="mark"><span class="mark-n">{{printf "%.1f" .Mark.Average}}</span> <span class="stars-read" aria-hidden="true">{{stars .Mark.Stars}}</span><span class="mark-of">of 5, from {{.Mark.Count}} {{plural .Mark.Count "review" "reviews"}} of stays here</span></p>
+        <p class="facts">Only guests who stayed can write one, from their stay's page. We read each before it goes here, and we do not leave out the ones that hurt.</p>
+    </div>
+    <div class="said-list">
+        {{range .Reviews}}
+        <article>
+            <p class="stars-read" aria-label="{{.Rating}} of 5">{{stars .Rating}}</p>
+            <h3>{{.Title}}</h3>
+            {{paragraphs .Text}}
+            <p class="who">{{.Signed}}{{with .PublishedAt}}, {{.Format "January 2006"}}{{end}}</p>
+            {{with .Reply}}<div class="reply"><p class="reply-who">{{$.House.Name}} answered</p>{{paragraphs .}}</div>{{end}}
+        </article>
+        {{end}}
+    </div>
+</section>
+{{end}}
+
+<section class="morning" id="getting-here">
+    <img class="mist" src="{{asset (print $t "-morning.jpg")}}" width="1800" height="1200" alt="Morning at {{.House.Name}}" loading="lazy">
+    <div class="morning-text">
+        <h2>{{.House.MorningTitle}}</h2>
+        <div class="ways">
+            {{range .Ways}}<div><h3>{{.Title}}</h3><p>{{.Text}}</p></div>{{end}}
+            <div><h3>Your room</h3><p>It is ready from {{.House.CheckIn}} and yours until {{.House.CheckOut}}. Come earlier if you like, and leave your bags.</p></div>
+        </div>
+        {{template "finder" .Search}}
+        <div class="ask" id="ask">
+            <div>
+                <h3>Write to us</h3>
+                <p>A question before you book: a cot, a dog, a late train. Whoever is at the desk answers, usually the same day.</p>
+            </div>
+            {{with session "asked"}}<p class="sent" role="status">Thank you, {{.}}. It is with the desk; the answer comes by email.</p>{{else}}
+            <form class="booking" method="post" action="/houses/{{.House.Slug}}/ask">
+                {{csrfField}}
+                {{with error "ask"}}<p class="problem" role="alert">{{.}}</p>{{end}}
+                <div class="pair">
+                    <label>Your name <input name="name" value="{{old "name"}}" autocomplete="name" required maxlength="80"></label>
+                    <label>Email <input type="email" name="email" value="{{old "email"}}" autocomplete="email" required maxlength="120"></label>
+                </div>
+                {{with error "name"}}<p class="error">{{.}}</p>{{end}}
+                {{with error "email"}}<p class="error">{{.}}</p>{{end}}
+                <label>Dates <small>(if you have some)</small> <input name="dates" value="{{old "dates"}}" maxlength="80" placeholder="A weekend in May"></label>
+                <label>Your question <textarea name="message" rows="4" required minlength="10" maxlength="2000">{{old "message"}}</textarea></label>
+                {{with error "message"}}<p class="error">{{.}}</p>{{end}}
+                <button type="submit">Send</button>
+            </form>
+            {{end}}
+        </div>
+    </div>
+</section>
+{{end}}

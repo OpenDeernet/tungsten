@@ -41,7 +41,11 @@ func (p *Plugin) dump(ctx context.Context) (string, error) {
 		}
 	case db.Postgres:
 		ext = "pgdump"
-		if err := run(ctx, nil, "pg_dump", "--format=custom", "--no-owner", "--file="+raw, databaseURL(ctx)); err != nil {
+		source, env, err := postgresURL(databaseURL(ctx))
+		if err != nil {
+			return "", err
+		}
+		if err := run(ctx, env, "pg_dump", "--format=custom", "--no-owner", "--file="+raw, source); err != nil {
 			return "", err
 		}
 	case db.MySQL, db.MariaDB:
@@ -70,6 +74,28 @@ func databaseURL(ctx context.Context) string {
 		return c.URL
 	}
 	return cfg.URL
+}
+
+// postgresURL is the address for pg_dump without its password, which goes
+// in PGPASSWORD: every user of the server can read a command line.
+func postgresURL(raw string) (string, []string, error) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		// The error would quote the address, password included.
+		return "", nil, errors.New("backup: the PostgreSQL URL cannot be read")
+	}
+	var env []string
+	if pass, ok := u.User.Password(); ok {
+		env = append(env, "PGPASSWORD="+pass)
+		u.User = url.User(u.User.Username())
+	}
+	q := u.Query()
+	if pass := q.Get("password"); pass != "" {
+		env = append(env, "PGPASSWORD="+pass)
+		q.Del("password")
+		u.RawQuery = q.Encode()
+	}
+	return u.String(), env, nil
 }
 
 // mysqlArgs turns mysql://user:pass@host:port/db into mysqldump's options,
@@ -113,6 +139,9 @@ func gzipOnto(ctx context.Context, disk, from, to string) error {
 	}
 	defer in.Close()
 	r, w := io.Pipe()
+	// A disk that gives up before the end leaves the goroutine writing to
+	// nobody: closing the reader ends it.
+	defer func() { _ = r.Close() }()
 	go func() {
 		gz := gzip.NewWriter(w)
 		_, err := io.Copy(gz, in)

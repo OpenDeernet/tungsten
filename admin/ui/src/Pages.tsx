@@ -9,7 +9,9 @@ import { Centered, ErrorState } from './App';
 import { ApiError, fetchProfile, fetchSettings, saveProfile, saveSettings, type PageForm } from './api';
 import { FieldInput } from './fields';
 import { t } from './i18n';
-import { cellClass, FieldRow, gridClass, initialValues, sectionsOf, ShownWhen, type Values } from './RecordForm';
+import { useUnsavedGuard } from './router';
+import { conditionsOf } from './conditions';
+import { cellClass, FieldRow, FormFailed, gridClass, initialValues, sectionsOf, ShownWhen, type Values } from './RecordForm';
 
 // The server's default profile fields are labelled in English; show them in
 // the user's language. Fields an app labels itself are left as they are.
@@ -89,6 +91,7 @@ function PageEditor({ path, notify, queryKey, title, intro, page, save, withCurr
     const { control, handleSubmit, setError, reset, formState } = useForm<Values>({
         defaultValues: { ...initialValues(page.form, page.data), current_password: '' },
     });
+    useUnsavedGuard(formState.isDirty);
     const password = page.form.find((f) => f.type === 'password');
     const email = page.form.find((f) => f.type === 'email');
 
@@ -123,7 +126,7 @@ function PageEditor({ path, notify, queryKey, title, intro, page, save, withCurr
                             {t.fixErrors}
                         </p>
                     )}
-                    {failed && <p role="alert" className="border-b border-line bg-danger-soft px-5 py-3 text-sm text-danger">{failed.message}</p>}
+                    {failed && <FormFailed message={failed.message} />}
                     {sectionsOf(page.form).map((section, i) => (
                         <section key={i} className={i > 0 ? 'border-t border-line' : ''}>
                             {section.title && (
@@ -134,7 +137,7 @@ function PageEditor({ path, notify, queryKey, title, intro, page, save, withCurr
                             )}
                             <div className={gridClass(section)}>
                                 {section.fields.map((field) => (
-                                    <ShownWhen key={field.name} control={control} field={field} className={cellClass(field, section)}>
+                                    <ShownWhen key={field.name} control={control} field={field} conditions={conditionsOf(field, page.form)} className={cellClass(field, section)}>
                                         <Controller
                                             name={field.name}
                                             control={control}

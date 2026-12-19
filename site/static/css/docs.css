@@ -102,3 +102,24 @@
 .docs-search-results strong { display: block; font-weight: 600; font-size: 0.9375rem; }
 .docs-search-results span { display: block; margin-top: 2px; font-size: 0.8125rem; color: var(--color-muted); overflow-wrap: anywhere; }
 .docs-search-results mark { background: none; color: var(--color-accent-text); font-weight: 600; }
+
+/* The changelog: each release's date and marks beside what it says. */
+.changelog { padding-block: var(--space-2xl) var(--space-3xl); }
+.changelog-head h1 { font-size: var(--text-2xl); }
+.changelog-head p { margin-top: var(--space-s); max-width: 62ch; color: var(--color-muted); }
+.releases { list-style: none; margin-top: var(--space-xl); }
+.release { display: grid; grid-template-columns: 14rem minmax(0, 46rem); gap: var(--space-xl); padding-block: var(--space-xl); border-top: 1px solid var(--color-line); scroll-margin-top: 64px; }
+.release-meta { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-s); color: var(--color-muted); font-size: 0.9375rem; line-height: 1.9; }
+.mark { padding: 2px 9px; border: 1px solid var(--color-line); border-radius: var(--radius-s); color: var(--color-ink); font-size: 0.8125rem; font-weight: 560; line-height: 1.5; }
+.mark-security { border-color: color-mix(in oklab, var(--color-accent) 60%, var(--color-line)); background: color-mix(in oklab, var(--color-accent) 16%, var(--color-paper)); }
+.release-body.prose h2 { margin: 0 0 var(--space-m); padding: 0; border: 0; }
+.release-body h2 a { color: inherit; text-decoration: none; }
+.release-body h2 a:hover { text-decoration: underline; }
+.release-body h2 span { color: var(--color-muted); font-weight: 400; }
+.release-body > :last-child { margin-bottom: 0; }
+.release-more { font-size: 0.875rem; }
+
+@media (max-width: 52rem) {
+  .release { grid-template-columns: minmax(0, 1fr); gap: var(--space-s); padding-block: var(--space-l); }
+  .release-meta { flex-flow: row wrap; align-items: center; }
+}

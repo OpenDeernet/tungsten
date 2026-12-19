@@ -1,36 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
-
-// The demo seeder's local test accounts.
-const accounts = {
-    admin: 'admin@example.com',
-    viewer: 'viewer@example.com',
-};
-
-async function signIn(page: Page, email: string) {
-    await page.goto('login');
-    await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Password', { exact: true }).fill('password');
-    await page.getByRole('button', { name: 'Sign in' }).click();
-    // Checking a bcrypt password takes about a second on a slow machine,
-    // more while it is busy.
-    await expect(page.getByRole('navigation', { name: 'Menu' })).toBeVisible({ timeout: 20_000 });
-}
-
-// Every test watches the console: a CSP violation or an uncaught error
-// fails it, so the strict policy cannot quietly break a screen.
-test.beforeEach(async ({ page }) => {
-    const problems: string[] = [];
-    page.on('console', (m) => {
-        // A refused request (422, 403) is logged by the browser too; the
-        // tests expect those and check what the page shows instead.
-        if (m.type() === 'error' && !/status of 4\d\d/.test(m.text())) problems.push(m.text());
-    });
-    page.on('pageerror', (e) => problems.push(e.message));
-    (page as Page & { problems: string[] }).problems = problems;
-});
-test.afterEach(async ({ page }) => {
-    expect((page as Page & { problems: string[] }).problems).toEqual([]);
-});
+import { accounts, expect, signIn, test } from './panel';
 
 test('signs in and shows the dashboard', async ({ page }) => {
     await signIn(page, accounts.admin);
@@ -59,6 +27,30 @@ test('searches and sorts the list', async ({ page }) => {
 
     await page.getByRole('button', { name: 'Sort by Company name' }).click();
     await expect(page).toHaveURL(/sort=name/);
+});
+
+test('keeps what is typed while the list search runs', async ({ page }) => {
+    await signIn(page, accounts.admin);
+    await page.goto('r/companies');
+    const box = page.getByPlaceholder('Search…');
+
+    // A pause after the space lets the first word's search run.
+    await box.pressSequentially('French ');
+    await expect(page).toHaveURL(/search=French$/);
+    await expect(box).toHaveValue('French ');
+    await box.pressSequentially('press');
+    await expect(page).toHaveURL(/search=French\+press$/);
+    await expect(box).toHaveValue('French press');
+
+    // And a letter about as often as a search starts loses none.
+    await box.fill('');
+    await box.pressSequentially('espresso', { delay: 250 });
+    await expect(page).toHaveURL(/search=espresso$/);
+    await expect(box).toHaveValue('espresso');
+
+    // A search from elsewhere still reaches the box.
+    await page.goto('r/companies?search=Harbour');
+    await expect(box).toHaveValue('Harbour');
 });
 
 test('creates, edits and deletes a record, with validation', async ({ page }) => {
@@ -104,12 +96,20 @@ test('a viewer may look but not change', async ({ page }) => {
     await expect(page.getByRole('navigation', { name: 'Menu' }).getByText('Users')).toHaveCount(0);
     await expect(page.getByRole('navigation', { name: 'Menu' }).getByText('Roles')).toHaveCount(0);
 
+    // Nor an action: not above the list, not on a row, not on a record's page.
+    await expect(page.getByRole('button', { name: 'Publish drafts' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Row actions' })).toHaveCount(0);
+    await expect(page.getByLabel('Select row')).toHaveCount(0);
+    await page.goto('r/companies/1');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Row actions' })).toHaveCount(0);
+
     // Straight to an edit address: no form for a viewer.
     await page.goto('r/companies/1/edit');
     await expect(page.getByRole('button', { name: 'Save' })).toHaveCount(0);
 });
 
-test('the page refuses an injected script', async ({ page }) => {
+test('the page refuses an injected script', async ({ page, problems }) => {
     await signIn(page, accounts.admin);
     const ran = await page.evaluate(async () => {
         (window as unknown as { pwned: boolean }).pwned = false;
@@ -121,7 +121,6 @@ test('the page refuses an injected script', async ({ page }) => {
     });
     expect(ran).toBe(false);
     // The browser reports the blocked script; that one is expected.
-    const problems = (page as Page & { problems: string[] }).problems;
     problems.splice(0, problems.length, ...problems.filter((p) => !p.includes('Content Security Policy')));
 });
 
@@ -184,4 +183,28 @@ test('picks a theme, a mode and a density, kept across reloads', async ({ page }
     await page.getByRole('radio', { name: 'System' }).click();
     await page.getByRole('radio', { name: 'Comfortable' }).click();
     await expect(html).toHaveAttribute('data-theme', 'classic');
+});
+
+test('keeps every menu row its height when the menu is longer than the window', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 500 });
+    await signIn(page, accounts.admin);
+    const menu = page.getByRole('navigation', { name: 'Menu' });
+    await expect(menu.getByRole('link', { name: 'Roles' })).toBeVisible();
+    const { scrolls, heights } = await menu.evaluate((nav) => ({
+        scrolls: nav.scrollHeight > nav.clientHeight,
+        heights: [...new Set([...nav.querySelectorAll('a')].map((a) => a.getBoundingClientRect().height))],
+    }));
+    expect(scrolls).toBe(true);
+    expect(heights).toEqual([36]);
+});
+
+test('names every right on the roles page, and marks a record without an image', async ({ page }) => {
+    await signIn(page, accounts.admin);
+    await page.goto('roles');
+    const heads = page.locator('main thead th');
+    await expect(heads.filter({ hasText: 'Delete forever' })).toBeVisible();
+    for (const name of await heads.allInnerTexts()) expect(name.trim()).toMatch(/^[A-Z][^_]*$/);
+
+    await page.goto('r/companies?tab=no_logo');
+    await expect(page.locator('main table tbody tr').first().locator('td').nth(1).locator('svg')).toBeVisible();
 });

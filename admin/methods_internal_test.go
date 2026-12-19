@@ -169,3 +169,38 @@ func TestDisplayColumns(t *testing.T) {
 		t.Errorf("an explicit Display is kept, got %q", got)
 	}
 }
+
+type whenAction struct {
+	Base[item]
+	when   string
+	header bool
+}
+
+func (whenAction) Meta() Meta             { return Meta{Slug: "items"} }
+func (whenAction) Table() []column.Column { return nil }
+func (w whenAction) Actions() []action.Action {
+	none := func(*web.Request, action.Input) (action.Result, error) { return action.Result{}, nil }
+	a := action.Row("close", "Close")
+	if w.header {
+		a = action.Header("close", "Close")
+	}
+	return []action.Action{a.When(w.when, "open").Handle(none)}
+}
+
+// A When rule on a column the model lacks, or on an action that runs on no
+// record, stops the app at startup.
+func TestActionWhenIsCheckedAtStartup(t *testing.T) {
+	for _, c := range []struct {
+		res  whenAction
+		want string
+	}{
+		{whenAction{when: "state"}, `shown When "state", which is not a column`},
+		{whenAction{when: "id", header: true}, `header action "close" of items has a When rule`},
+		{whenAction{when: "id"}, ""},
+	} {
+		err := (&Panel{cfg: Config{Resources: []Resource{c.res}}}).checkActions()
+		if c.want == "" && err != nil || c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)) {
+			t.Errorf("%+v: got %v, want %q", c.res, err, c.want)
+		}
+	}
+}

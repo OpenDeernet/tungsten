@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+import { t } from './i18n';
+
 // A page with unsaved work sets a leave guard: it is asked before any move
 // within the panel, and returns whether to go.
 let leaveGuard: (() => boolean) | null = null;
@@ -10,13 +12,31 @@ export function setLeaveGuard(guard: (() => boolean) | null) {
     leaveGuard = guard;
 }
 
+// hasUnsaved reports whether the page holds work that leaving would lose.
+export const hasUnsaved = () => leaveGuard !== null;
+
+// useUnsavedGuard asks before unsaved changes are left, in the panel and by
+// the browser tab.
+export function useUnsavedGuard(dirty: boolean) {
+    useEffect(() => {
+        if (!dirty) return;
+        setLeaveGuard(() => window.confirm(t.leaveUnsaved));
+        const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
+        window.addEventListener('beforeunload', onUnload);
+        return () => {
+            setLeaveGuard(null);
+            window.removeEventListener('beforeunload', onUnload);
+        };
+    }, [dirty]);
+}
+
 export function useLocation(): [URL, (to: string, replace?: boolean) => void] {
     const [url, setURL] = useState(() => new URL(window.location.href));
 
     useEffect(() => {
         let shown = window.location.href;
         const onPop = () => {
-            // Back/forward cannot be cancelled, only undone...
+            // Back/forward cannot be cancelled, only undone.
             if (leaveGuard && !leaveGuard()) {
                 window.history.pushState(null, '', shown);
                 return;

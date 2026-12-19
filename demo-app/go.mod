@@ -5,13 +5,13 @@ go 1.27
 ignore ./node_modules
 
 require (
-	github.com/tungstengo/tungsten/admin v0.0.0
+	github.com/tungstengo/tungsten/admin v0.1.0-alpha.13
 	github.com/tungstengo/tungsten/plugins/backup v0.0.0
 	github.com/tungstengo/tungsten/plugins/health v0.0.0
 	github.com/tungstengo/tungsten/plugins/impersonate v0.0.0
 	github.com/tungstengo/tungsten/plugins/logs v0.0.0
 	github.com/tungstengo/tungsten/plugins/queue v0.0.0
-	go.laravel.com v0.3.0
+	go.laravel.com v0.4.0
 )
 
 require (

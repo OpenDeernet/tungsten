@@ -38,6 +38,12 @@ func (p *Panel) secure(next web.Handler) web.Handler {
 		if strings.HasPrefix(r.URL.Path, p.apiPrefix()) {
 			res = res.WithHeader("Cache-Control", "no-store")
 		}
+		// The panel's pages bring their own policy. What else may be HTML is
+		// an error page, the framework's or the app's own view, with scripts
+		// and styles the panel cannot know: it gets what breaks none of them.
+		if res.Header.Get("Content-Security-Policy") == "" {
+			res = res.WithHeader("Content-Security-Policy", "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'")
+		}
 		return res
 	}
 }
@@ -112,17 +118,16 @@ var passwordLimit = lg.PerMinute(5)
 // It answers the rule to report on the password field, or "".
 func checkPassword(r *web.Request, password string) (rule string, retryAfter int, err error) {
 	key := "admin-password:" + auth.ID(r)
-	if wait, err := lg.Wait(r, key, passwordLimit); err != nil || wait > 0 {
-		if wait > 0 {
-			return "throttled", wait, nil
-		}
-		return "", 0, err
-	}
 	if password == "" {
 		return "required", 0, nil
 	}
+	if wait, err := lg.Take(r, key, passwordLimit); err != nil {
+		return "", 0, err
+	} else if wait > 0 {
+		return "throttled", wait, nil
+	}
 	if !lg.CheckPassword(r, password) {
-		return "current_password", 0, lg.Hit(r, key, passwordLimit)
+		return "current_password", 0, nil
 	}
 	return "", 0, lg.Clear(r, key)
 }

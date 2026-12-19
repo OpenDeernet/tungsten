@@ -35,7 +35,7 @@ type Resource interface {
 	create(r *web.Request, self Resource, values map[string]any) (any, error)
 	update(r *web.Request, self Resource, key string, values map[string]any) error
 	remove(r *web.Request, self Resource, key string) error
-	summarize(r *web.Request, self Resource, q listQuery, table []column.Spec, meta Meta) (map[string]map[string]float64, error)
+	summarize(r *web.Request, self Resource, q listQuery, table []column.Spec, meta Meta, matched []any) (map[string]map[string]float64, error)
 	restore(r *web.Request, self Resource, key string) error
 	forceRemove(r *web.Request, self Resource, key string) error
 	authorize(r *web.Request, self Resource, op Op, key string) error
@@ -63,7 +63,8 @@ type Meta struct {
 	Label string
 	// Singular names one record, for "New company"; e.g. "company".
 	Singular string
-	// Icon is a Lucide icon name for the menu, e.g. "building".
+	// Icon is the menu icon, e.g. "building": one of the names the docs list
+	// (https://tungstengo.com/docs/resources/#icons). Another shows a circle.
 	Icon string
 	// Group puts the resource under a heading in the menu, e.g. "Directory";
 	// resources without one come first.
@@ -100,6 +101,9 @@ type listQuery struct {
 	// Order is a sort the server picked (not the user), applied even if the
 	// column is not Sortable, e.g. the dashboard's "-created_at".
 	Order string
+	// Also are columns to read besides the table's, such as those the
+	// actions' When rules need.
+	Also []string
 }
 
 // condition is one validated filter or tab rule: column op value, where op
@@ -123,6 +127,10 @@ type listPage struct {
 	// Summary holds the Sum and Avg of summarized columns over all pages:
 	// column → "sum" | "avg" → value.
 	Summary map[string]map[string]float64 `json:"summary,omitempty"`
+
+	// matched holds the ids of every row a text search found, when they are
+	// few enough to have been read (fewMatches); nil when they were not.
+	matched []any
 }
 
 func (b Base[T]) list(r *web.Request, self Resource, q listQuery, table []column.Spec, meta Meta) (listPage, error) {
@@ -132,6 +140,11 @@ func (b Base[T]) list(r *web.Request, self Resource, q listQuery, table []column
 	}
 	var zero T
 	names := columnNames(table)
+	for _, c := range q.Also {
+		if !slices.Contains(names, c) {
+			names = append(names, c)
+		}
+	}
 	if !lg.HasColumn(reflect.TypeOf(zero), "id") {
 		page, err := query.Paginate(r, pagination.Page{Number: q.Page, Size: q.PerPage})
 		if err != nil {
@@ -144,12 +157,21 @@ func (b Base[T]) list(r *web.Request, self Resource, q listQuery, table []column
 		return out, nil
 	}
 
-	total, err := b.count(r, self, unordered)
+	page, per := max(q.Page, 1), max(q.PerPage, 1)
+	var total int
+	few, ok, err := b.fewMatches(r, self, q, unordered)
 	if err != nil {
+		return listPage{}, fmt.Errorf("searching: %w", err)
+	}
+	if ok {
+		if total = len(few); total == 0 {
+			return listPage{Data: []map[string]any{}, CurrentPage: page, LastPage: 1, PerPage: per, Sort: sort, matched: []any{}}, nil
+		}
+		query, _ = b.ordered(model.Query[T]().WhereIn("id", few), q, table, meta)
+	} else if total, err = b.count(r, self, unordered); err != nil {
 		return listPage{}, fmt.Errorf("counting: %w", err)
 	}
-	page, per := max(q.Page, 1), max(q.PerPage, 1)
-	out := listPage{Data: []map[string]any{}, CurrentPage: page, LastPage: max(1, (total+per-1)/per), PerPage: per, Total: total, Sort: sort}
+	out := listPage{Data: []map[string]any{}, CurrentPage: page, LastPage: max(1, (total+per-1)/per), PerPage: per, Total: total, Sort: sort, matched: few}
 
 	// The page's ids first, then its rows: a deep page or a sort on an
 	// unindexed column then orders ids alone, not whole rows with their
@@ -176,10 +198,12 @@ func (b Base[T]) sortedIDs(r *web.Request, self Resource, q listQuery, table []c
 	return query.Limit(limit).Pluck[any](r, "id")
 }
 
-// rowsByID reads the rows with the given ids, already checked to be in
-// scope, in the order of ids.
-func (b Base[T]) rowsByID(r *web.Request, _ Resource, ids []any, names []string) ([]map[string]any, error) {
-	rows, err := model.Query[T]().WhereIn("id", ids).Get(r)
+// rowsByID reads the rows with the given ids, in the order of ids. The
+// resource's Query and the tenant apply again: an export reads its ids at the
+// start and its rows as it goes, and one that has left the user's scope
+// since, with whatever it holds now, is left out.
+func (b Base[T]) rowsByID(r *web.Request, self Resource, ids []any, names []string) ([]map[string]any, error) {
+	rows, err := b.queried(r, self).WhereIn("id", ids).Get(r)
 	if err != nil {
 		return nil, fmt.Errorf("listing: %w", err)
 	}
@@ -210,11 +234,17 @@ func (b Base[T]) sorted(r *web.Request, self Resource, q listQuery, table []colu
 		return nil, nil, "", err
 	}
 
-	sort = q.Sort
+	unordered = query
+	query, sort = b.ordered(unordered, q, table, meta)
+	return query, unordered, sort, nil
+}
+
+// ordered puts a list query in the order sorted describes, and names it.
+func (b Base[T]) ordered(query *model.Builder[T], q listQuery, table []column.Spec, meta Meta) (*model.Builder[T], string) {
+	sort := q.Sort
 	if sort == "" {
 		sort = meta.DefaultSort
 	}
-	unordered = query
 	col, desc := strings.CutPrefix(sort, "-")
 	// The default sort column orders the list even when it is not shown;
 	// asked for by name, it must be a sortable column this user sees.
@@ -243,7 +273,55 @@ func (b Base[T]) sorted(r *web.Request, self Resource, q listQuery, table []colu
 			query = query.OrderBy("id")
 		}
 	}
-	return query, unordered, sort, nil
+	return query, sort
+}
+
+// fewLimit is how many matches of a text search are read at once, without
+// an order, before it is treated as one with many.
+const fewLimit = 1000
+
+// fewMatches returns the ids of every row a text search matches when they
+// are at most fewLimit, and whether they are.
+//
+// A database cannot tell how many rows hold a text. Asked for the first 25
+// in the list's order, it expects to meet them soon and walks the order's
+// index, reading each row: for a search that finds three rows, or none,
+// that is the whole table in the slowest way. Without an order it reads the
+// table once, or a text index if there is one, and these ids are then also
+// the count. A search that matches many stops early at fewLimit.
+func (b Base[T]) fewMatches(r *web.Request, self Resource, q listQuery, unordered *model.Builder[T]) ([]any, bool, error) {
+	if !searchesText(q) {
+		return nil, false, nil
+	}
+	query := unordered.Limit(fewLimit + 1)
+	if lg.CountsBeforeLimit(r) {
+		n, err := b.count(r, self, unordered)
+		if err != nil || n > fewLimit {
+			return nil, false, err
+		}
+		query = unordered
+	}
+	ids, err := query.Pluck[any](r, "id")
+	// A scope whose join repeats a row is left to the query itself.
+	if err != nil || len(ids) > fewLimit || repeats(ids) {
+		return nil, false, err
+	}
+	return ids, true, nil
+}
+
+// repeats reports whether an id is in the list twice.
+func repeats(ids []any) bool {
+	seen := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		seen[fmt.Sprint(id)] = true
+	}
+	return len(seen) < len(ids)
+}
+
+// searchesText reports whether the query looks for text inside a column.
+func searchesText(q listQuery) bool {
+	return strings.TrimSpace(q.Search) != "" ||
+		slices.ContainsFunc(q.Where, func(c condition) bool { return c.Op == "like" })
 }
 
 // count is how many rows a filtered query matches, kept for a short while
@@ -364,7 +442,8 @@ func (b Base[T]) filtered(r *web.Request, self Resource, q listQuery, table []co
 			sql, args := lg.TaggedWith(r, id, self.Meta().Slug, tagType(r, v.Shared), v.Slug)
 			query = query.WhereRaw(sql, args...)
 		case "like":
-			query = query.WhereRaw(lg.Contains(r, c.Column, fmt.Sprint(c.Value)))
+			sql, args := lg.Contains(r, c.Column, fmt.Sprint(c.Value))
+			query = query.WhereRaw(sql, args...)
 		case noneOp:
 			query = query.WhereRaw("1 = 0")
 		case "null":
@@ -391,7 +470,8 @@ func (b Base[T]) filtered(r *web.Request, self Resource, q listQuery, table []co
 						g = g.OrWhereRaw(sql, args...)
 						continue
 					}
-					g = g.OrWhereRaw(lg.Contains(r, c, term))
+					sql, args := lg.Contains(r, c, term)
+					g = g.OrWhereRaw(sql, args...)
 				}
 				return g
 			})
@@ -402,42 +482,50 @@ func (b Base[T]) filtered(r *web.Request, self Resource, q listQuery, table []co
 }
 
 // summarize computes the table's Sum and Avg columns over every row the list
-// would show, across all pages: same scope, filters, tab and search.
-func (b Base[T]) summarize(r *web.Request, self Resource, q listQuery, table []column.Spec, meta Meta) (map[string]map[string]float64, error) {
-	var out map[string]map[string]float64
+// would show, across all pages: same scope, filters, tab and search. One
+// query answers them all, since each reads every one of those rows. matched
+// are the rows' ids when the list already has them, else nil.
+func (b Base[T]) summarize(r *web.Request, self Resource, q listQuery, table []column.Spec, meta Meta, matched []any) (map[string]map[string]float64, error) {
+	var totals []lg.Total
 	for _, c := range table {
 		for _, fn := range c.Summary {
-			query, err := b.filtered(r, self, q, table, meta)
-			if err != nil {
-				return nil, err
+			if fn == column.Sum || fn == column.Avg {
+				totals = append(totals, lg.Total{Func: fn, Column: c.Name})
 			}
-			if fn != column.Sum && fn != column.Avg {
-				continue
-			}
-			sql, args, err := query.ToSQL(r)
-			if err != nil {
-				return nil, err
-			}
-			v, err := remembered(r, self.Meta().Slug, fn+":"+c.Name, sql, args, func() (*float64, error) {
-				if fn == column.Sum {
-					return query.Sum[*float64](r, c.Name)
-				}
-				return query.Avg[*float64](r, c.Name)
-			})
-			if err != nil {
-				return nil, fmt.Errorf("summarizing %s: %w", c.Name, err)
-			}
-			if v == nil {
-				continue // no rows
-			}
-			if out == nil {
-				out = map[string]map[string]float64{}
-			}
-			if out[c.Name] == nil {
-				out[c.Name] = map[string]float64{}
-			}
-			out[c.Name][fn] = *v
 		}
+	}
+	if len(totals) == 0 {
+		return nil, nil
+	}
+	query, err := b.filtered(r, self, q, table, meta)
+	if err != nil {
+		return nil, err
+	}
+	if matched != nil {
+		query = model.Query[T]().WhereIn("id", matched)
+	}
+	sql, args, err := lg.Totals(r, query, totals)
+	if err != nil {
+		return nil, err
+	}
+	values, err := remembered(r, self.Meta().Slug, "totals", sql, args, func() ([]*float64, error) {
+		return lg.RunTotals(r, sql, args, len(totals))
+	})
+	if err != nil {
+		return nil, fmt.Errorf("summarizing %s: %w", self.Meta().Slug, err)
+	}
+	var out map[string]map[string]float64
+	for i, t := range totals {
+		if values[i] == nil {
+			continue // no rows
+		}
+		if out == nil {
+			out = map[string]map[string]float64{}
+		}
+		if out[t.Column] == nil {
+			out[t.Column] = map[string]float64{}
+		}
+		out[t.Column][t.Func] = *values[i]
 	}
 	return out, nil
 }

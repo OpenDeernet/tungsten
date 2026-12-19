@@ -60,6 +60,20 @@ func TestSlugSourceMustBeAField(t *testing.T) {
 	}
 }
 
+// Fields that wait for each other would never be shown.
+func TestConditionsDoNotGoInACircle(t *testing.T) {
+	for name, c := range map[string]struct {
+		form []field.Field
+		want string
+	}{
+		"chain":  {form: []field.Field{field.Text("name").VisibleWhen("b", "x"), field.Text("b").VisibleWhen("c", "x"), field.Text("c")}},
+		"circle": {form: []field.Field{field.Text("name").VisibleWhen("b", "x"), field.Text("b").VisibleWhen("name", "x")}, want: "waits for it in turn"},
+		"itself": {form: []field.Field{field.Text("name").VisibleWhen("name", "x")}, want: "waits for it in turn"},
+	} {
+		wantErr(t, name, checkConditions(editableItems{}, c.form), c.want)
+	}
+}
+
 // A Repeater titles each item with one of its sub-fields; any other name
 // would leave every item untitled.
 func TestItemLabelMustBeASubField(t *testing.T) {

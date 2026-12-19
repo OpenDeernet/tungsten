@@ -21,7 +21,7 @@ var docsNav = []struct {
 	{"Appearance", []string{"branding", "themes"}},
 	{"Security", []string{"security", "roles", "tenancy"}},
 	{"Plugins", []string{"plugins", "queue-monitor", "system-health", "log-viewer", "backups", "impersonation"}},
-	{"Going further", []string{"performance", "production", "custom-components", "versions"}},
+	{"Going further", []string{"performance", "production", "custom-components", "upgrading", "versions"}},
 	{"Parity", []string{"parity", "parity-scenarios"}},
 }
 
@@ -30,6 +30,8 @@ type docPage struct {
 	Slug    string
 	Section string
 	Source  string // the Markdown, placeholders filled
+	// Description is the page in a search result or a link preview.
+	Description string
 	doc
 }
 
@@ -85,9 +87,12 @@ func loadDocs(files fs.FS, version map[string]string) (*docSet, error) {
 			if missing != nil {
 				return nil, missing
 			}
-			p := &docPage{Slug: slug, Section: sec.Section, Source: src, doc: page}
+			p := &docPage{Slug: slug, Section: sec.Section, Source: src, Description: docDescriptions[slug], doc: page}
 			if p.Title == "" {
 				return nil, fmt.Errorf("docs: %s.md has no \"# \" title", slug)
+			}
+			if p.Description == "" {
+				return nil, fmt.Errorf("docs: %s has no description in seo.go", slug)
 			}
 			if set.bySlug[slug] != nil {
 				return nil, fmt.Errorf("docs: %s is listed twice", slug)
@@ -103,16 +108,19 @@ func loadDocs(files fs.FS, version map[string]string) (*docSet, error) {
 
 // docData is what templates/docs.html reads.
 type docData struct {
-	CSP      string
-	Site     string
-	Repo     string
-	Year     int
-	Root     string // from the page to the site's root: "../../"
-	Sections []docSection
-	Page     *docPage
-	Prev     *docPage
-	Next     *docPage
-	EditURL  string
+	CSP        string
+	Site       string
+	Repo       string
+	ParityRepo string
+	YouTube, X string
+	Year       int
+	Root       string // from the page to the site's root: "../../"
+	Sections   []docSection
+	Page       *docPage
+	LD         ld // the page's JSON-LD
+	Prev       *docPage
+	Next       *docPage
+	EditURL    string
 }
 
 func (s *site) renderDoc(set *docSet, slug string) ([]byte, error) {
@@ -121,8 +129,8 @@ func (s *site) renderDoc(set *docSet, slug string) ([]byte, error) {
 		return nil, fmt.Errorf("docs: no page %q", slug)
 	}
 	d := docData{
-		CSP: csp, Site: SiteURL, Repo: RepoURL, Year: pageData().Year, Root: "../../",
-		Sections: set.Sections, Page: p,
+		CSP: csp, Site: SiteURL, Repo: RepoURL, ParityRepo: ParityRepoURL, YouTube: YouTubeURL, X: XURL, Year: pageData().Year, Root: "../../",
+		Sections: set.Sections, Page: p, LD: s.docLD(p, set.Pages[0].Slug),
 		EditURL: RepoURL + "/edit/main/site/docs/" + slug + ".md",
 	}
 	for i, q := range set.Pages {
@@ -161,6 +169,7 @@ func (set *docSet) llmsIndex() []byte {
 	b.WriteString("- Every page below in one file: " + SiteURL + "/llms-full.txt\n")
 	b.WriteString("- The agent skill, the panel's rules in one page, which the installer copies to .agents/skills/admin-panel/SKILL.md: " + RepoURL + "/blob/main/admin/.agents/skills/admin-panel/SKILL.md\n")
 	b.WriteString("- The Go API: https://pkg.go.dev/" + modulePath() + "/admin\n")
+	b.WriteString("- What changed in each release: " + SiteURL + "/changelog/\n")
 	for _, sec := range set.Sections {
 		b.WriteString("\n## " + sec.Title + "\n\n")
 		for _, p := range sec.Pages {
@@ -211,6 +220,7 @@ func (set *docSet) sitemap() []byte {
 	var b strings.Builder
 	b.WriteString("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n")
 	b.WriteString("  <url><loc>" + SiteURL + "/</loc></url>\n")
+	b.WriteString("  <url><loc>" + SiteURL + "/changelog/</loc></url>\n")
 	for _, p := range set.Pages {
 		b.WriteString("  <url><loc>" + SiteURL + "/docs/" + p.Slug + "/</loc></url>\n")
 	}

@@ -16,7 +16,7 @@ func (Companies) Table() []column.Column    { return []column.Column{column.Text
 | `Slug` | `"companies"` | The URL segment and the name other resources use to refer to this one. Required. |
 | `Label` | `"Companies"` | The menu entry and page title |
 | `Singular` | `"company"` | Names one record: "New company" |
-| `Icon` | `"building"` | A [Lucide](https://lucide.dev/icons/) icon name for the menu |
+| `Icon` | `"building"` | The menu icon, one of [these names](#icons) |
 | `Group` | `"Directory"` | Puts the resource under a heading in the menu |
 | `Search` | `[]string{"email"}` | Columns the search box also matches, beyond `Searchable` ones |
 | `DefaultSort` | `"-created_at"` | The sort when the user picks none; `-` for descending |
@@ -24,6 +24,14 @@ func (Companies) Table() []column.Column    { return []column.Column{column.Text
 | `Import` | `true` | Adds CSV import to the list |
 
 `SoftDeletes` needs a nullable `deleted_at` column (`table.SoftDeletes()` in the migration) and a `DeletedAt *time.Time` field on the model. Records in the trash are left out of everything else: lists, pickers, counts and record pages.
+
+### Icons
+
+The panel carries a set of [Lucide](https://lucide.dev/icons/) icons, so that a page stays small. `Icon` takes one of these names, on a resource and on a [page of your own](../pages-and-settings/):
+
+`activity`, `award`, `banknote`, `bar-chart`, `bed`, `bed-double`, `bell`, `book`, `book-open`, `bookmark`, `box`, `briefcase`, `bug`, `building`, `building-2`, `calendar`, `calendar-check`, `calendar-days`, `camera`, `campaign`, `car`, `chart`, `chart-column`, `chart-pie`, `clipboard`, `clock`, `cloud`, `code`, `coffee`, `coupon`, `credit-card`, `database`, `discount`, `door`, `door-open`, `dumbbell`, `file`, `file-text`, `flag`, `folder`, `gauge`, `gift`, `globe`, `graduation-cap`, `grid`, `hammer`, `headphones`, `heart`, `home`, `hotel`, `house`, `image`, `inbox`, `invoice`, `key`, `landmark`, `layers`, `layout-grid`, `leaf`, `life-buoy`, `list`, `list-checks`, `lock`, `mail`, `map`, `map-pin`, `megaphone`, `message`, `message-circle`, `message-square`, `money`, `news`, `newspaper`, `order`, `package`, `palette`, `percent`, `phone`, `pie-chart`, `plane`, `plugin`, `puzzle`, `receipt`, `report`, `restaurant`, `school`, `server`, `settings`, `shield`, `ship`, `shipping`, `shop`, `shopping-bag`, `shopping-cart`, `sparkles`, `star`, `stethoscope`, `store`, `support`, `tag`, `tags`, `tasks`, `terminal`, `ticket`, `tool`, `trending-up`, `truck`, `user`, `users`, `utensils`, `video`, `wallet`, `warehouse`, `wrench`.
+
+Any other name shows as a plain circle, and `go run . admin:doctor` names it. Miss one? [Open an issue](https://github.com/tungstengo/tungsten/issues).
 
 ## The methods
 
@@ -58,6 +66,8 @@ func (Companies) Query(r *web.Request, q *model.Builder[models.Company]) *model.
 }
 ```
 
+Add your conditions to the `q` you are given. An OR is fine: the panel puts what you add in parentheses, so `q.WhereEq("published", true).OrWhereEq("owner_id", u.ID)` never reaches past the record being opened or the current tenant.
+
 ## Can: what a user may do
 
 `Can` allows or denies each operation. `record` is the record in question, or nil for questions about the resource as a whole, such as listing it or creating one:
@@ -84,9 +94,11 @@ The operations are `OpView`, `OpCreate`, `OpUpdate`, `OpDelete`, `OpRestore`, `O
 
 Write `Can` as an allow list that ends in a refusal, as above: an operation added in a later version is then denied until you decide about it. The message of an `auth.Deny` is shown to the user.
 
+A record that others still point to with a foreign key is not deleted: the panel says it is in use. To say why in your own words, or to ask before the database does, refuse `OpDelete` in `Can`.
+
 ## Hiding a column or field from some users
 
-`VisibleTo` on a column or field removes it for users it does not allow, everywhere at once: the list, the record page, the form, exports, search, filters, writes and the activity log.
+`VisibleTo` on a column or field removes it for users it does not allow, everywhere at once: the list, the record page, the form, exports, search, filters, writes and the activity log. Other resources that show the column as a label, through a `BelongsTo`, show the record's number to those users, such as `#12`.
 
 ```go
 column.Money("cost").Currency("EUR").VisibleTo(isManager)

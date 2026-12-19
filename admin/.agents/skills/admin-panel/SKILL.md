@@ -7,7 +7,13 @@ description: Adds and changes admin panel screens (resources) in a Laravel for G
 
 The panel lives at `/admin` (`ADMIN_PATH`). Each model it manages is a **resource**: a small Go type in the app's `panel/` package that embeds `admin.Base[T]` and describes the screens. The package does the database work (list, search, sort, paginate, create, update, delete) through `model.Query[T]`.
 
-This skill is the short version. The whole documentation, as one text file, is at https://tungstengo.com/llms-full.txt; the Go API is at https://pkg.go.dev/github.com/tungstengo/tungsten/admin. Read them for anything not covered here rather than guessing: never invent a method, check it exists.
+This skill is the short version. **The whole documentation comes with the installed version of the panel**, one Markdown file a topic, offline:
+
+```sh
+go list -m -f '{{.Dir}}' github.com/tungstengo/tungsten/admin   # then read docs/README.md there
+```
+
+`docs/README.md` lists the pages with a line on each (resources, tables, forms, filters-and-tabs, actions, detail-and-relations, dashboard, roles, tenancy, plugins and more); read the page on what you are building before writing it, and prefer it to the package's source code, which it explains. The same pages are at https://tungstengo.com/docs/ (all in one file: https://tungstengo.com/llms-full.txt), and the Go API at https://pkg.go.dev/github.com/tungstengo/tungsten/admin. Never invent a method: check it exists.
 
 ## Add a model to the panel
 
@@ -17,14 +23,13 @@ This skill is the short version. The whole documentation, as one text file, is a
    laravel admin:resource Company        # reads models/, writes panel/companies.go
    ```
 
-2. List it in `bootstrap/app.go`:
+2. List it. With a `panel/panel.go` (the installer writes one), that is `Configure`:
 
    ```go
-   admin.New(func(c *admin.Config) {
-       c.CanAccess = func(r *web.Request) error { /* who may use the panel */ }
-       c.Resources = []admin.Resource{panel.Companies{}, panel.Categories{}}
-   }),
+   c.Resources = []admin.Resource{Users{}, Companies{}, Categories{}}
    ```
+
+   Without one, it is the `admin.New(func(c *admin.Config) { ... })` in `bootstrap/app.go`, as `panel.Companies{}`. Then run `go run . migrate`: the first File or Media field adds a table.
 
 3. Every `BelongsTo` field, `BelongsTo` column and `BelongsTo` filter names another resource by its slug; that resource must be registered too.
 
@@ -82,7 +87,7 @@ Rules that matter:
 - `field.Password` values are hashed with `hash.Make` and never sent back; an empty password on edit keeps the old one.
 - Validation runs on the server. Rules: `Required`, `Min`, `Max` (characters for text, value for numbers), `Email`, `Regex`, `Unique(table, column)`; `Select` values must be one of its options and `BelongsTo` ids must exist in the related resource's scope. Errors come back as `422` with rule codes; the frontend writes the message.
 - Actions come in three kinds: `action.Bulk` (selected rows; `.AlsoRow()` puts it in each row's menu too), `action.Row` (one record) and `action.Header` (a button above the list, no records). `.Confirm()` asks first.
-- An action may ask for input first: `action.Bulk("move", "Move").Form(field.BelongsTo("category_id", "categories").Required()).Handle(func(r *web.Request, in action.Input) (action.Result, error) { ... })`; the values (`in.Values.String("x")`, `.Float`, `.Bool`) pass the fields' rules before the handler runs. An action without `Handle` is a startup error.
+- An action may ask for input first: `action.Bulk("move", "Move").Form(field.BelongsTo("category_id", "categories").Required()).Handle(func(r *web.Request, in action.Input) (action.Result, error) { ... })`; the values (`in.Values.String("x")`, `.Float`, `.Bool`, `.Time` for a Date or DateTime; a BelongsTo's id is a string) pass the fields' rules before the handler runs. An action without `Handle` is a startup error.
 - `.VisibleTo(func(r *web.Request) bool)` on a field or column hides it from users it does not allow, in every response and write; prefer it to leaving a column out of the form "by hand".
 - An action handler gets the request and an `action.Input`: the selected records' ids (typed like the model's id; nil for a header action) and the form's values. It returns an `action.Result`:
 
@@ -93,7 +98,7 @@ Rules that matter:
   }
   ```
 
-  `action.Redirect("/orders/7")` sends the browser to a path on this site instead of showing a message (another site is ignored). Refuse with `auth.Deny("...")`: the user sees that message; any other error is logged and the user sees a general failure.
+  `action.Redirect("/orders/7")` sends the browser to a path on this site instead of showing a message (another site is ignored). Refuse with `auth.Deny("...")`: the user sees that message. Refuse one field of the form with `action.Invalid("arrival", "No room is free on these nights.")`: the form stays open with the words under it. A link opens a header action's form filled in: `/admin/r/orders?action=new&action.customer_id=7` (it never runs it). `.FromRecord()` opens a row action's form with the record's values, by column name; a `ReadOnly()` field shows one and never reaches the handler. `.When("status", "draft")` offers an action only on records whose column holds a value, and the server refuses it elsewhere; any other error is logged and the user sees a general failure.
 
 ## Layout, detail pages and more
 
@@ -130,10 +135,10 @@ Rules that matter:
 - `column.Toggle("published")` is a switch in each row; it needs a `field.Toggle` of the same name in the form.
 - `column.Text("phone").Editable()` (also Number, Money, Select) edits the value in the table: click, Enter saves, Escape cancels. It saves through the form field of the same name, with its rules and `Can(OpUpdate)`; the app refuses to start if that field is missing, read-only, conditional or create-only.
 - The list's download button offers CSV and Excel (`/api/r/{resource}/export?format=xlsx`); both follow the list's filters, search, sort and visible columns, and need `OpExport`.
-- `Meta{SoftDeletes: true}` keeps deleted records in a trash. The model needs `DeletedAt *time.Time` and the table `table.SoftDeletes()`. Index such a table for its list with pairs that start with `deleted_at` (`table.Index("deleted_at", "created_at")`, one per sortable column and filter), never `deleted_at` alone: that one makes SQLite sort the whole table on every page.
+- `Meta{SoftDeletes: true}` keeps deleted records in a trash. The model needs `DeletedAt *time.Time` and the table `table.SoftDeletes()`. Index such a table for its list. On SQLite and MySQL: pairs that start with `deleted_at` (`table.Index("deleted_at", "created_at")`, one per sortable column and filter). On PostgreSQL: the sort column first (`table.Index("created_at", "id", "deleted_at")`), `deleted_at` first only for filters. Never `deleted_at` alone: that one makes SQLite sort the whole table on every page.
 - `Meta{Group: "Directory"}` puts the resource under a menu heading; `Meta{Search: []string{"email"}}` adds columns to the search box besides `Searchable` ones.
 - Panel-wide settings in `admin.Config`, most also set from `.env`: `Brand` (ADMIN_BRAND), `Logo` (ADMIN_LOGO; a path in `public/` or a URL) and `LogoDark`, `Color` (ADMIN_COLOR), `Favicon`, `Locale` ("en", "tr" or "auto"; ADMIN_LOCALE), `UploadQuotaMB` (per user per day; default 500), `AdminEmails` (ADMIN_EMAILS, for a `CanAccess` that checks it), `ImageSources` (where images may load from), `Scripts` (your own React components, registered with `window.Admin.register`), `CSP` (replace the strict Content-Security-Policy, only for assets on a CDN). `DemoAccounts` prints sign-in details on the login page: only for a public demo, never a real app. A demo account's own profile, two-factor sign-in and reset links are refused (known by the panel's sign-in, or by the email `Config.User` reports); a plugin checks `admin.IsDemoAccount(r)` before something a shared account should not do.
-- Dashboard numbers and charts go in `admin.Config.Widgets`. Prefer `widget.Count("Companies", "companies")` and `widget.CountPerDay("New companies", "companies", "created_at", 30)`: they take a resource's slug and count only what that user's list shows (its `Query`, tenant and `Can`, trashed rows left out), and users who may not view the resource do not get them. `widget.CountStat` / `widget.PerDay` take a table name and count every row of it: use them only with `.VisibleTo(...)` for people who may see the whole table. Your own: `widget.NewStat` / `widget.Line` / `widget.Bar` with a function, or `widget.Custom` drawn by your own React component. Charts are one series each.
+- Dashboard numbers and charts go in `admin.Config.Widgets`. Prefer `widget.Count("Companies", "companies")` and `widget.CountPerDay("New companies", "companies", "created_at", 30)`: they take a resource's slug and count only what that user's list shows (its `Query`, tenant and `Can`, trashed rows left out), and users who may not view the resource do not get them. `widget.CountStat` / `widget.PerDay` take a table name and count every row of it: use them only with `.VisibleTo(...)` for people who may see the whole table. Your own: `widget.NewStat` / `widget.Line` / `widget.Bar` with a function, or `widget.Custom` drawn by your own React component. A chart is one series (`Values`) or up to six named ones (`Series: []widget.Series{{Name, Values}}`), each with a value per label.
 - `admin.Config.ActivityLog = true` records every write made in the panel (it adds a migration: run `migrate`).
 
 ## Who sees what
@@ -162,7 +167,7 @@ Rules that matter:
 
 - **Own pages:** `c.Pages = []page.Page{page.New("reports", "Reports").Icon("chart").Can(onlyAdmins).Blocks(...)}` at `{path}/p/{slug}`. Blocks: `page.Markdown`, `page.MarkdownFunc`, `page.Widgets(...)`, `page.Table(label, rowsFn).With(column...)`, `page.Form(name, label, handler).With(field...).Submit("Run").Confirm()`; `.Half()` puts two side by side. A form's handler has the action signature, `func(r *web.Request, in action.Input) (action.Result, error)`, and its values pass the fields' rules first.
 - **Roles:** `c.Roles = &admin.Roles{Of: func(r) string { return user's role }, Super: "admin", List: []admin.Role{{Name: "editor", Label: "Editor", Grant: []string{"companies:view", "companies:update"}}}}`. Grants are `resource:op` (`view`, `create`, `update`, `delete`, `restore`, `force_delete`, `export`, `import`, `action`); the Super role edits the matrix in the panel and is never limited by it. With Roles on, a page without `Can` and settings without `CanSettings` are Super-only. A resource's own `Can` still applies on top of the matrix.
-- **Tenants:** `c.Tenancy = &admin.Tenancy{Column: "team_id", Of: func(r) []admin.Tenant {...}}`. Every resource whose model has the column is narrowed to the current tenant everywhere (lists, counts, search, export, pickers, record by id); new records get it; the user switches in the menu. Your own handlers, widgets and pages read `admin.CurrentTenant(r)` and narrow their own queries.
+- **Tenants:** `c.Tenancy = &admin.Tenancy{Column: "team_id", Of: func(r) []admin.Tenant {...}}` (`Label: "Team"` names the picker). Every resource whose model has the column is narrowed to the current tenant everywhere (lists, counts, search, export, pickers, record by id); new records get it; the user switches in the menu. Your own handlers, widgets and pages read `admin.CurrentTenant(r)` and narrow their own queries.
 - **Accounts:** `c.TwoFactor = admin.TwoFactor[models.User]()` (authenticator codes on the user's Security page, recovery codes), `c.PasswordReset = admin.PasswordReset[models.User]()` (the model needs a `MailAddress` method), `c.Profile = admin.Profile[models.User]()`. Each adds migrations: run `migrate`.
 - **Widgets that cost:** `widget.NewStat(...).CacheFor(time.Minute)` keeps a widget's value per user (and tenant) for that long; the ready-made counting widgets are cached already. With Roles on, a widget without `VisibleTo` is the Super role's; `.VisibleTo(admin.CanView("orders"))` shows it to whoever may view orders.
 - **Official plugins:** check these before writing your own. Each is `go get` + one line in `c.Plugins`, then `go run . migrate` (backup and impersonate keep no tables):
@@ -189,7 +194,7 @@ Rules that matter:
 - **"The admin panel is locked: set admin.Config.CanAccess":** the panel is closed until `CanAccess` says who may use it.
 - **"This account cannot use the admin panel":** `CanAccess` refused the user; an installed app lets in only the emails in `ADMIN_EMAILS` (`.env`).
 - **"The panel needs a signed-in user":** add `auth.Session[models.User]{}` to the web middleware group in `bootstrap/app.go`, after `StartSession`.
-- **A table or column is missing:** a feature that keeps data (activity log, notifications, media, tags, a plugin) adds a migration; run `go run . migrate`. `go run . admin:doctor` (`--json` for a machine) names every migration that has not run, every model field its table lacks, and every table or column a `Unique` rule or pivot names that the database lacks; run it after a migration or a model change.
+- **A table or column is missing:** a feature that keeps data (activity log, notifications, file uploads, media, tags, a plugin) adds a migration; run `go run . migrate`. `go run . admin:doctor` (`--json` for a machine) names every migration that has not run, every model field its table lacks, and every table or column a `Unique` rule or pivot names that the database lacks; run it after a migration or a model change.
 - More: https://tungstengo.com/docs/troubleshooting/
 
 ## Installing into an app
@@ -224,13 +229,17 @@ Rules that matter:
 
 ## Testing a resource
 
-Use the app's `tests.New(t)` client against the panel's JSON API, which is what the UI calls:
+Use the app's `tests.New(t)` client, signed in as a user `CanAccess` lets in, against the panel's JSON API, which is what the UI calls. With the installer's rule that is an email in `ADMIN_EMAILS`; set it in the test, as CI has no `.env`:
 
 ```go
+client := tests.New(t, laraveltest.Env(map[string]string{"ADMIN_EMAILS": "admin@example.com"}), laraveltest.FakeDisk("public"))
+user := client.Create(factories.User, func(u *models.User) { u.Email = "admin@example.com" })
+client = client.ActingAs(&user)
+
 client.GetJSON("/admin/api/r/companies?filter[city]=Ankara").AssertOK().AssertJSONPath("total", 3)
 client.PostJSON("/admin/api/r/companies", map[string]any{"name": ""}).
     AssertUnprocessable().AssertJSONPath("errors.name.0.rule", "required")
 client.PostJSON("/admin/api/r/companies/actions/publish", map[string]any{"ids": []any{1, 2}}).AssertOK()
 ```
 
-Endpoints: `GET /api/r/{resource}/counts`, `POST /api/r/{resource}/import[?dry_run=1]` (multipart `file`), `GET /api/schema`, `GET /api/dashboard`, `GET|POST /api/r/{resource}`, `GET|PATCH|DELETE /api/r/{resource}/{id}`, `POST /api/r/{resource}/actions/{action}`, `GET /api/r/{resource}/options/{field}?q=`, `POST /api/upload?resource=&field=`.
+Endpoints: `GET /api/r/{resource}/counts`, `POST /api/r/{resource}/import[?dry_run=1]` (multipart `file`), `GET /api/schema`, `GET /api/dashboard`, `GET|POST /api/r/{resource}`, `GET|PATCH|DELETE /api/r/{resource}/{id}`, `POST /api/r/{resource}/actions/{action}`, `GET /api/r/{resource}/options/{field}?q=`, `POST /api/upload?resource=&field=` (multipart `file`; answers `path`, the value to save in the field). Outside a test client, `POST /api/login` takes `email` and `password`, and every write needs the `X-CSRF-TOKEN` header: the `csrf-token` meta tag of any panel page.

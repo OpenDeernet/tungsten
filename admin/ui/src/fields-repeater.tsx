@@ -9,6 +9,7 @@ import { Controller, useFieldArray, useWatch, type Control } from 'react-hook-fo
 import type { FieldSpec } from './api';
 import { FieldInput } from './fields';
 import { t } from './i18n';
+import { conditionsOf } from './conditions';
 import { cellClass, FieldRow, initialValues, isMarker, ShownWhen, type Values } from './RecordForm';
 
 interface Props {
@@ -24,7 +25,7 @@ export function RepeaterInput({ field, control, editing, path, slug }: Props) {
     const subs = (field.fields ?? []).filter((f) => !isMarker(f) && f.type !== 'hidden');
     const full = field.max_items !== undefined && field.max_items > 0 && items.length >= field.max_items;
 
-    // A new item starts from its sub-fields' defaults, as a create form does...
+    // A new item starts from its sub-fields' defaults, as a create form does.
     const blank = () => {
         const defaults: Record<string, unknown> = {};
         for (const f of subs) if (f.default !== undefined && f.default !== null) defaults[f.name] = f.default;
@@ -46,11 +47,12 @@ export function RepeaterInput({ field, control, editing, path, slug }: Props) {
                     </div>
                     <div className="grid grid-cols-1 gap-x-4 gap-y-4 p-3 sm:grid-cols-2">
                         {subs.map((sub) => {
-                            // The sub-field under this item's path; a VisibleWhen looks at its siblings...
+                            // The sub-field under this item's path; a VisibleWhen looks at its siblings.
                             const name = `${field.name}.${i}.${sub.name}`;
-                            const spec: FieldSpec = { ...sub, name, when: sub.when ? { ...sub.when, field: `${field.name}.${i}.${sub.when.field}` } : undefined };
+                            const spec: FieldSpec = { ...sub, name };
+                            const conditions = conditionsOf(sub, subs).map((c) => ({ ...c, field: `${field.name}.${i}.${c.field}` }));
                             return (
-                                <ShownWhen key={name} control={control} field={spec} className={cellClass(sub, {})}>
+                                <ShownWhen key={name} control={control} field={spec} conditions={conditions} className={cellClass(sub, {})}>
                                     <Controller
                                         name={name}
                                         control={control}

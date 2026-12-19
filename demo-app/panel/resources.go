@@ -30,10 +30,12 @@ func (Companies) Meta() admin.Meta {
 
 func (Companies) Actions() []action.Action {
 	return []action.Action{
-		action.Bulk("publish", "Publish").AlsoRow().Handle(setPublished(true)),
-		action.Bulk("unpublish", "Unpublish").AlsoRow().Handle(setPublished(false)),
+		// Each only where it changes something: a row's menu offers the one.
+		action.Bulk("publish", "Publish").AlsoRow().When("published", false).Handle(setPublished(true)),
+		action.Bulk("unpublish", "Unpublish").AlsoRow().When("published", true).Handle(setPublished(false)),
 		action.Row("duplicate", "Duplicate").Handle(duplicateCompany),
-		action.Bulk("move", "Move to category").AlsoRow().
+		// From one company's row it opens on that company's category.
+		action.Bulk("move", "Move to category").AlsoRow().FromRecord().
 			Form(
 				field.BelongsTo("category_id", "categories").Label("New category").Required(),
 				field.Toggle("publish").Label("Publish them too"),

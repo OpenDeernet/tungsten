@@ -7,6 +7,7 @@
 //	go run . -dev               # read files from disk on each request
 //	go run . export             # write static files to ./dist
 //	go run . export -out public # or elsewhere
+//	go run . module-docs        # the docs as Markdown in ../admin/docs
 //
 // The docs are docs/*.md, in the order docs.go lists them, at /docs/.
 package main
@@ -30,7 +31,7 @@ import (
 	"time"
 )
 
-//go:embed templates static docs
+//go:embed templates static docs changelog.md
 var embedded embed.FS
 
 // files is where the page is read from: the embedded copy, or the folder
@@ -47,6 +48,19 @@ func main() {
 			log.Fatal(err)
 		}
 		log.Printf("wrote %s", *out)
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "module-docs" {
+		// The docs as Markdown files in the panel's module (moduledocs.go).
+		files = os.DirFS(".")
+		s, err := load()
+		if err != nil {
+			log.Fatal(err)
+		}
+		if err := writeModuleDocs(s.docs, moduleDocsDir); err != nil {
+			log.Fatal(err)
+		}
+		log.Printf("wrote %s", moduleDocsDir)
 		return
 	}
 	addr := flag.String("addr", "127.0.0.1:8090", "address to serve on")
@@ -66,15 +80,18 @@ func main() {
 
 // csp is sent as a header by the server and repeated in a meta tag for static
 // hosts. Nothing inline: the page practises what the panel does.
-const csp = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+// Cloudflare, which hosts the site, adds its cookieless visit counter to
+// each page: its script and the address it reports to are the only others.
+const csp = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' https://cloudflareinsights.com; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
 
 // site holds the parsed templates, the docs and the content hashes of
 // static files.
 type site struct {
-	tmpl    *template.Template
-	static  fs.FS
-	version map[string]string
-	docs    *docSet
+	tmpl     *template.Template
+	static   fs.FS
+	version  map[string]string
+	docs     *docSet
+	releases []release
 }
 
 func load() (*site, error) {
@@ -106,12 +123,20 @@ func load() (*site, error) {
 			}
 			return "static/" + p + "?v=" + v, nil
 		},
-		"hl":    highlight,
-		"pct":   func(v, max float64) string { return fmt.Sprintf("%.1f", v/max*100) },
-		"num":   func(v float64) string { return fmt.Sprintf("%g", v) },
-		"ratio": func(a, b float64) string { return fmt.Sprintf("%.1f", b/a) },
-	}).ParseFS(files, "templates/index.html", "templates/docs.html")
+		// Cloudflare hides text that looks like an email from crawlers:
+		// "[email protected]" for admin@v0.1.0 in a command. Between these
+		// comments, which html/template would drop, it leaves it alone.
+		"emailOff": func() template.HTML { return "<!--email_off-->" },
+		"emailOn":  func() template.HTML { return "<!--/email_off-->" },
+		"hl":       highlight,
+		"pct":      func(v, max float64) string { return fmt.Sprintf("%.1f", v/max*100) },
+		"num":      func(v float64) string { return fmt.Sprintf("%g", v) },
+		"ratio":    func(a, b float64) string { return fmt.Sprintf("%.1f", b/a) },
+	}).ParseFS(files, "templates/index.html", "templates/docs.html", "templates/changelog.html", "templates/footer.html")
 	if err != nil {
+		return nil, err
+	}
+	if s.releases, err = loadChangelog(files); err != nil {
 		return nil, err
 	}
 	s.docs, err = loadDocs(files, s.version)
@@ -121,9 +146,13 @@ func load() (*site, error) {
 // data is what the template reads.
 type data struct {
 	CSP           string
+	Description   string
+	LD            ld // the page's JSON-LD
 	Site          string
 	Repo          string
 	ParityRepo    string
+	YouTube, X    string
+	Root          string // from the page to the site's root: ""
 	Module        string
 	Year          int
 	Bench         []BenchRow
@@ -146,7 +175,7 @@ func pageData() data {
 		max = maxf(max, maxf(r.Ours, r.Theirs))
 	}
 	return data{
-		CSP: csp, Site: SiteURL, Repo: RepoURL, ParityRepo: ParityRepoURL, Module: modulePath(), Year: time.Now().Year(),
+		CSP: csp, Description: homeDescription, Site: SiteURL, Repo: RepoURL, ParityRepo: ParityRepoURL, YouTube: YouTubeURL, X: XURL, Module: modulePath(), Year: time.Now().Year(),
 		Bench: bench, BenchMax: max, Threats: threats, Tour: tour, Plugins: plugins,
 		HeroCode: heroCode, InstallCode: installCode(), BootCode: bootCode, DemoCode: demoCode,
 		CSPHeaders: cspHeaders, ParityRun: parityRun, ParityInstall: parityInstall(),
@@ -162,7 +191,9 @@ func maxf(a, b float64) float64 {
 
 func (s *site) render() ([]byte, error) {
 	var buf bytes.Buffer
-	err := s.tmpl.Execute(&buf, pageData())
+	d := pageData()
+	d.LD = s.homeLD()
+	err := s.tmpl.Execute(&buf, d)
 	return buf.Bytes(), err
 }
 
@@ -231,6 +262,23 @@ func handler(dev bool) (http.Handler, error) {
 			return
 		}
 		page, err := cur.renderDoc(cur.docs, r.PathValue("page"))
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-cache")
+		_, _ = w.Write(page)
+	})
+	mux.HandleFunc("GET /changelog", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/changelog/", http.StatusMovedPermanently)
+	})
+	mux.HandleFunc("GET /changelog/{$}", func(w http.ResponseWriter, r *http.Request) {
+		cur, err := current()
+		var page []byte
+		if err == nil {
+			page, err = cur.renderChangelog()
+		}
 		if err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
@@ -333,6 +381,16 @@ func export(out string) error {
 		if err := os.WriteFile(filepath.Join(dir, "index.html"), html, 0o644); err != nil {
 			return err
 		}
+	}
+	changes, err := s.renderChangelog()
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Join(out, "changelog"), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(out, "changelog", "index.html"), changes, 0o644); err != nil {
+		return err
 	}
 	if err := os.WriteFile(filepath.Join(out, "docs", "search.json"), s.docs.searchIndex(), 0o644); err != nil {
 		return err

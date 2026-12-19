@@ -30,6 +30,9 @@ interface InputProps {
     path: string;
     slug: string;
     label?: string;
+    // optionsFrom is where a BelongsTo asks for its records when the form is
+    // no resource's, such as a page's.
+    optionsFrom?: string;
     // For BelongsToMany: the current rows' labels.
     choices?: { value: unknown; label: string }[];
     // For File: the current file's public URL; urls holds every file URL of
@@ -196,7 +199,7 @@ function Toggle({ id, checked, onChange, describedBy }: { id: string; checked: b
 }
 
 // BelongsTo is a searchable picker over the related resource's rows.
-function BelongsTo({ field, id, value, onChange, onBlur, invalid, describedBy, path, slug, label }: InputProps) {
+function BelongsTo({ field, id, value, onChange, onBlur, invalid, describedBy, path, slug, label, optionsFrom }: InputProps) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
     const [debounced, setDebounced] = useState('');
@@ -208,8 +211,8 @@ function BelongsTo({ field, id, value, onChange, onBlur, invalid, describedBy, p
     // A value that arrived without its label (e.g. prefilled from ?category_id=4) is looked up once.
     const known = value !== '' && value != null && picked === undefined;
     const lookup = useQuery({
-        queryKey: ['options', slug, field.name, 'ids', String(value)],
-        queryFn: () => fetchOptions(path, slug, field.name, { ids: [String(value)] }),
+        queryKey: ['options', optionsFrom ?? slug, field.name, 'ids', String(value)],
+        queryFn: () => fetchOptions(path, slug, field.name, { ids: [String(value)] }, optionsFrom),
         enabled: known,
     });
     useEffect(() => {
@@ -234,8 +237,8 @@ function BelongsTo({ field, id, value, onChange, onBlur, invalid, describedBy, p
     }, [open, onBlur]);
 
     const options = useQuery({
-        queryKey: ['options', slug, field.name, debounced],
-        queryFn: () => fetchOptions(path, slug, field.name, { q: debounced }),
+        queryKey: ['options', optionsFrom ?? slug, field.name, debounced],
+        queryFn: () => fetchOptions(path, slug, field.name, { q: debounced }, optionsFrom),
         enabled: open,
     });
 
@@ -334,7 +337,7 @@ function BelongsToMany({ field, id, value, onChange, onBlur, invalid, describedB
         return () => document.removeEventListener('mousedown', close);
     }, [open, onBlur]);
 
-    // Ids that arrived without a label (e.g. a prefilled value) are looked up once...
+    // Ids that arrived without a label (e.g. a prefilled value) are looked up once.
     const unknown = picked.filter((p) => names[p] === undefined);
     const lookup = useQuery({
         queryKey: ['options', slug, field.name, 'ids', unknown.join(',')],

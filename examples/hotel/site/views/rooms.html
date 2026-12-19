@@ -1,0 +1,40 @@
+{{template "layout" .}}
+{{define "title"}}Rooms · {{with .House}}{{.Name}}{{else}}Selvane{{end}}{{end}}
+{{define "body"}}dusk{{end}}
+{{define "content"}}
+<section class="list">
+    <div class="list-head">
+        <h1>{{if .Search.Asked}}{{.Search.Dates}}{{else if .House}}The rooms{{else}}All the rooms{{end}}</h1>
+        {{template "finder" .Search}}
+        {{with .Search.Problem}}<p class="problem" role="alert">{{.}}</p>{{end}}
+    </div>
+    {{$s := .Search}}{{$one := .House}}
+    {{range .Floors}}
+    {{if not $one}}<div class="floor"><h2><a href="/houses/{{.Slug}}">{{.Name}}</a></h2><p>{{.Place}}</p></div>{{end}}
+    {{range .Rooms}}
+    <article class="row{{if and $s.Asked (not .Open)}} gone{{end}}">
+        <a class="pic" href="{{.URL}}{{$s.Query}}" tabindex="-1" aria-hidden="true">{{with .Cover}}<img src="{{.Preview}}" alt="" loading="lazy">{{end}}</a>
+        <div class="row-text">
+            <h3><a href="{{.URL}}{{$s.Query}}">{{.Name}}</a></h3>
+            <p>{{.Summary}}</p>
+            <p class="facts">{{.Bed}}, {{.Size}} m². View: {{.View}}. Sleeps {{.Sleeps}}.</p>
+        </div>
+        <div class="row-price">
+            {{if not $s.Asked}}
+            <p>from <strong>{{euros .From}}</strong> a night</p>
+            <a class="go" href="{{.URL}}">Look inside</a>
+            {{else if .Open}}
+            <p><strong>{{euros .Price.Total}}</strong> for {{$s.Nights}} {{plural $s.Nights "night" "nights"}}</p>
+            <p class="left">{{if le .Free 3}}{{.Free}} left{{else}}Free{{end}}</p>
+            <a class="go" href="{{.URL}}{{$s.Query}}#book">Choose this room</a>
+            {{else if .Why}}
+            <p>{{.Why}}</p>
+            {{else}}
+            <p>Taken on these nights</p>
+            {{end}}
+        </div>
+    </article>
+    {{end}}
+    {{end}}
+</section>
+{{end}}

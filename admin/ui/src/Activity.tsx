@@ -34,6 +34,11 @@ function verb(e: ActivityEntry, resource?: ResourceSchema): string {
         case 'deleted': return resource?.soft_deletes ? t.activityTrashed : t.activityDeleted;
         case 'restored': return t.activityRestored;
         case 'force_deleted': return t.activityForceDeleted;
+        case 'settings': return resource ? t.activityRan(e.action) : t.activitySettings;
+        case 'profile': return resource ? t.activityRan(e.action) : t.activityProfile;
+        case 'two_factor_on': return resource ? t.activityRan(e.action) : t.activityTwoFactorOn;
+        case 'two_factor_off': return resource ? t.activityRan(e.action) : t.activityTwoFactorOff;
+        case 'recovery_codes': return resource ? t.activityRan(e.action) : t.activityRecoveryCodes;
         case 'roles': return resource ? t.activityRan(e.action) : t.activityRoles;
         default: {
             const label = resource?.actions.find((a) => a.name === e.action)?.label ?? e.action;
@@ -69,7 +74,7 @@ const show = (v: unknown, f?: FieldSpec): string => {
 // the record page already shows its values.
 function Changes({ entry, resource }: { entry: ActivityEntry; resource?: ResourceSchema }) {
     if (!entry.changes) return null;
-    // A custom action that asked for input logs the values it was given...
+    // A custom action that asked for input logs the values it was given.
     const custom = resource?.actions.find((a) => a.name === entry.action);
     if (custom?.form?.length) {
         return (
@@ -121,16 +126,20 @@ function Entry({ entry, resources, path, go, showRecord }: {
     const resource = resources.find((r) => r.slug === entry.resource);
     const whole = !entry.record_id;
     const matrix = entry.resource === 'roles' && !resource;
-    const href = matrix ? `${path}/roles` : whole ? `${path}/r/${entry.resource}` : `${path}/r/${entry.resource}/${entry.record_id}`;
-    const name = matrix ? t.roles : whole ? resource?.label ?? entry.resource : entry.title || `#${entry.record_id}`;
+    const settings = entry.resource === '@settings';
+    // A user's change to their own account has no page the reader could open.
+    const account = entry.resource === '@account';
+    const href = settings ? `${path}/settings` : matrix ? `${path}/roles` : whole ? `${path}/r/${entry.resource}` : `${path}/r/${entry.resource}/${entry.record_id}`;
+    const name = settings ? t.settings : matrix ? t.roles : whole ? resource?.label ?? entry.resource : entry.title || `#${entry.record_id}`;
     return (
         <li className="relative flex gap-3 pb-5 last:pb-0">
             <span aria-hidden="true" className="relative z-10 mt-1 size-2.5 shrink-0 rounded-full border-2 border-surface bg-line-strong ring-1 ring-line-strong" />
             <div className="min-w-0 flex-1">
                 <p className="text-sm">
-                    <span className="font-medium">{entry.user_name ?? t.activitySomeone}</span>{' '}
+                    <span className="font-medium">{entry.user_name ?? t.activitySomeone}</span>
+                    {entry.yours && <span className="text-ink-faint"> ({t.activityYou})</span>}{' '}
                     <span className="text-ink-muted">{verb(entry, resource)}</span>
-                    {showRecord && (
+                    {showRecord && !account && (
                         <>
                             <span className="text-ink-faint"> · </span>
                             {entry.action === 'force_deleted' ? (
@@ -158,8 +167,11 @@ function Timeline({ entries, ...rest }: { entries: ActivityEntry[]; resources: R
 }
 
 export function ActivityPage({ path, resources, go }: { path: string; resources: ResourceSchema[]; go: (to: string) => (e: React.MouseEvent) => void }) {
-    const [page, setPage] = useState(1);
-    const feed = useQuery({ queryKey: ['activity', 'all', page], queryFn: () => fetchActivity(path, { page }), placeholderData: keepPreviousData });
+    // Where each page opened so far starts, the newest entries first: the log
+    // is walked from one page to the next, as nobody is told how long it is.
+    const [starts, setStarts] = useState<(number | undefined)[]>([undefined]);
+    const before = starts[starts.length - 1];
+    const feed = useQuery({ queryKey: ['activity', 'all', before ?? 0], queryFn: () => fetchActivity(path, { before }), placeholderData: keepPreviousData });
 
     if (feed.isPending) return <Centered><LoaderCircle className="size-5 animate-spin text-ink-faint" /></Centered>;
     if (feed.isError) return <ErrorState error={feed.error} onRetry={() => feed.refetch()} />;
@@ -177,13 +189,12 @@ export function ActivityPage({ path, resources, go }: { path: string; resources:
                         <Timeline entries={data.data} resources={resources} path={path} go={go} showRecord />
                     )}
                 </section>
-                {data.last_page > 1 && (
+                {(starts.length > 1 || data.next) && (
                     <div className="mt-4 flex items-center justify-end gap-2 text-sm text-ink-muted">
-                        <span className="mr-1 tabular-nums">{t.page(data.current_page, data.last_page)}</span>
-                        <button type="button" aria-label={t.previous} disabled={page <= 1} onClick={() => setPage(page - 1)} className="grid size-8 place-items-center rounded-md border border-line-strong bg-surface hover:bg-surface-sunken disabled:opacity-40">
+                        <button type="button" aria-label={t.previous} disabled={starts.length === 1} onClick={() => setStarts(starts.slice(0, -1))} className="grid size-8 place-items-center rounded-md border border-line-strong bg-surface hover:bg-surface-sunken disabled:opacity-40">
                             <ChevronLeft className="size-4" />
                         </button>
-                        <button type="button" aria-label={t.next} disabled={page >= data.last_page} onClick={() => setPage(page + 1)} className="grid size-8 place-items-center rounded-md border border-line-strong bg-surface hover:bg-surface-sunken disabled:opacity-40">
+                        <button type="button" aria-label={t.next} disabled={!data.next || feed.isPlaceholderData} onClick={() => data.next && setStarts([...starts, data.next])} className="grid size-8 place-items-center rounded-md border border-line-strong bg-surface hover:bg-surface-sunken disabled:opacity-40">
                             <ChevronRight className="size-4" />
                         </button>
                     </div>
@@ -201,7 +212,7 @@ export function RecordHistory({ path, resources, resource, id, go }: {
     id: string;
     go: (to: string) => (e: React.MouseEvent) => void;
 }) {
-    const feed = useQuery({ queryKey: ['activity', resource.slug, id], queryFn: () => fetchActivity(path, { page: 1, resource: resource.slug, record: id }) });
+    const feed = useQuery({ queryKey: ['activity', resource.slug, id], queryFn: () => fetchActivity(path, { resource: resource.slug, record: id }) });
     if (!feed.data || feed.data.data.length === 0) return null;
     return (
         <section className="mt-10">

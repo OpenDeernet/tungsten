@@ -119,12 +119,12 @@ func TestUpdate(t *testing.T) {
 	ids := seed(t, client, 2)
 	first, second := fmt.Sprintf("/admin/api/r/companies/%d", ids[0]), fmt.Sprintf("/admin/api/r/companies/%d", ids[1])
 
-	// Keeping its own name passes the unique rule; taking another's fails...
+	// Keeping its own name passes the unique rule; taking another's fails.
 	client.PatchJSON(first, map[string]any{"name": "Company 01", "city": "Bursa"}).AssertOK()
 	client.PatchJSON(first, map[string]any{"name": "Company 02"}).
 		AssertUnprocessable().AssertJSONPath("errors.name.0.rule", "unique")
 
-	// Fields left out keep their values; an empty password keeps the old one...
+	// Fields left out keep their values; an empty password keeps the old one.
 	client.PatchJSON(second, map[string]any{"published": false, "owner_password": ""}).AssertOK()
 	client.AssertDatabaseHas("companies", db.Values{"id": ids[0], "name": "Company 01", "city": "Bursa"})
 	client.AssertDatabaseHas("companies", db.Values{"id": ids[1], "name": "Company 02", "published": false, "api_token": "tok_secret"})

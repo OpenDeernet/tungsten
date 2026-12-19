@@ -1,0 +1,431 @@
+import { accounts, expect, newCompany, rows, signIn, test, toast, unique, type Page } from './panel';
+
+const chip = (page: Page, name: string) => page.locator('main').getByRole('button', { name, exact: true });
+const total = async (page: Page) => Number((await page.getByText(/^\d+–\d+ of \d+$/).innerText()).split(' of ')[1]);
+const everyRow = (page: Page, text: string) => expect.poll(async () => (await rows(page).allInnerTexts()).every((r) => r.includes(text))).toBe(true);
+
+test.beforeEach(({ page }) => signIn(page, accounts.admin));
+
+test('filters narrow the list, stay in the address and clear', async ({ page }) => {
+    await page.goto('r/companies');
+    await expect(rows(page)).toHaveCount(25);
+    const all = await total(page);
+
+    await chip(page, 'City').click();
+    await page.getByRole('option', { name: 'Berlin' }).getByRole('button').click();
+    await expect(page).toHaveURL(/filter%5Bcity%5D=Berlin/);
+    await everyRow(page, 'Berlin');
+    const berlin = await total(page);
+    expect(berlin).toBeLessThan(all);
+
+    await chip(page, 'Status').click();
+    await page.getByRole('option', { name: 'Draft' }).getByRole('button').click();
+    await expect.poll(() => total(page)).toBeLessThan(berlin);
+    for (const s of await rows(page).getByRole('switch').all()) await expect(s).toHaveAttribute('aria-checked', 'false');
+    const both = await total(page);
+
+    // The address is the whole state: a reload shows the same list.
+    await page.reload();
+    await expect(page.getByRole('button', { name: 'City: Berlin' })).toBeVisible();
+    await expect.poll(() => total(page)).toBe(both);
+
+    await page.getByRole('button', { name: 'Clear City filter' }).click();
+    await expect(page.getByRole('button', { name: 'Status: Draft' })).toBeVisible();
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect.poll(() => total(page)).toBe(all);
+});
+
+test('number, date, text and looked-up filters', async ({ page }) => {
+    await page.goto('r/companies');
+    await chip(page, 'Employees').click();
+    await page.getByLabel('Min', { exact: true }).fill('10');
+    await page.getByLabel('Max', { exact: true }).fill('20');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await expect(page.getByRole('button', { name: 'Employees: 10 – 20' })).toBeVisible();
+    await page.getByRole('button', { name: 'Clear Employees filter' }).click();
+
+    await chip(page, 'Category').click();
+    await page.getByPlaceholder('Type to search…').fill('Pharm');
+    await page.getByRole('option', { name: 'Pharmacy' }).getByRole('button').click();
+    await expect(page.getByRole('button', { name: 'Category: Pharmacy' })).toBeVisible();
+    await everyRow(page, 'Pharmacy');
+    await page.getByRole('button', { name: 'Clear Category filter' }).click();
+
+    await chip(page, 'Phone').click();
+    await page.getByLabel('Contains').fill('+49 30');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await everyRow(page, '+49 30');
+    await page.getByRole('button', { name: 'Clear Phone filter' }).click();
+
+    // Nothing was added in 1990: the list says so rather than "no records".
+    await chip(page, 'Added').click();
+    await page.getByLabel('To', { exact: true }).fill('1990-01-31');
+    await page.getByRole('button', { name: 'Apply' }).click();
+    await expect(page.getByText('No records match these filters.')).toBeVisible();
+
+    // Escape closes a chip without applying.
+    await chip(page, 'Employees').click();
+    await page.getByLabel('Min', { exact: true }).fill('5');
+    await page.keyboard.press('Escape');
+    await expect(page.getByLabel('Min', { exact: true })).toBeHidden();
+    await expect(page).not.toHaveURL(/employees/);
+});
+
+test('saves the list as a view, opens it again and deletes it', async ({ page }) => {
+    await page.goto('r/companies?sort=name&filter%5Bcity%5D=Paris');
+    await page.getByRole('button', { name: 'Save view' }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button', { name: 'Save view' })).toBeDisabled();
+    const name = unique('Paris');
+    await dialog.getByLabel('View name').fill(name);
+    await dialog.getByRole('button', { name: 'Save view' }).click();
+    await toast(page, 'View saved.');
+
+    await page.goto('r/companies');
+    await page.getByRole('button', { name, exact: true }).click();
+    await everyRow(page, 'Paris');
+    await expect(page).toHaveURL(/sort=name/);
+    await expect(page.getByRole('button', { name, exact: true })).toHaveAttribute('aria-current', 'page');
+
+    await page.getByRole('button', { name: `Delete view ${name}` }).click();
+    await expect(page.getByRole('button', { name, exact: true })).toHaveCount(0);
+});
+
+test('pages, rows per page and columns', async ({ page }) => {
+    await page.goto('r/companies');
+    // The name alone: "41 seconds ago" beside it moves on.
+    const top = rows(page).first().getByRole('link').first();
+    const first = await top.innerText();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+    await expect(page).toHaveURL(/page=2/);
+    await expect.poll(() => top.innerText()).not.toBe(first);
+    await page.goBack();
+    await expect.poll(() => top.innerText()).toBe(first);
+
+    await page.getByLabel('Rows per page').selectOption('10');
+    await expect(rows(page)).toHaveCount(10);
+
+    const price = page.locator('main thead').getByText('Price', { exact: true });
+    await expect(price).toHaveCount(0);
+    await page.getByRole('button', { name: 'Columns' }).click();
+    await page.getByLabel('Price', { exact: true }).check();
+    await expect(price).toBeVisible();
+    await page.reload();
+    await expect(price).toBeVisible();
+    await page.getByRole('button', { name: 'Columns' }).click();
+    await page.getByRole('button', { name: 'Reset' }).click();
+    await expect(price).toHaveCount(0);
+});
+
+test('bulk actions run on the selected rows only', async ({ page }) => {
+    const name = unique('Bulk');
+    for (const n of [1, 2, 3]) await newCompany(page, `${name} no${n}`);
+    await page.goto(`r/companies?search=${encodeURIComponent(name)}`);
+    await expect(rows(page)).toHaveCount(3);
+    const row = (n: number) => rows(page).filter({ hasText: `no${n}` });
+    const live = (n: number) => row(n).getByRole('switch');
+
+    await row(1).getByLabel('Select row').check();
+    await row(2).getByLabel('Select row').check();
+    await page.getByRole('toolbar', { name: '2 selected' }).getByRole('button', { name: 'Publish', exact: true }).click();
+    await toast(page, 'Published 2 companies.');
+    await expect(live(1)).toHaveAttribute('aria-checked', 'true');
+    await expect(live(2)).toHaveAttribute('aria-checked', 'true');
+    await expect(live(3)).toHaveAttribute('aria-checked', 'false');
+
+    // A row's menu offers only what changes it: a live company can be taken
+    // down, a draft published.
+    for (const [n, offered, left] of [[1, 'Unpublish', 'Publish'], [3, 'Publish', 'Unpublish']] as const) {
+        await row(n).getByRole('button', { name: 'Row actions' }).click();
+        await expect(page.getByRole('menuitem', { name: offered, exact: true })).toBeVisible();
+        await expect(page.getByRole('menuitem', { name: left, exact: true })).toHaveCount(0);
+        await page.keyboard.press('Escape');
+    }
+
+    // The selection is gone with the action, and Clear drops a new one.
+    await expect(page.getByRole('toolbar')).toHaveCount(0);
+    await page.getByLabel('Select all on this page').check();
+    await expect(page.getByRole('toolbar', { name: '3 selected' })).toBeVisible();
+    await page.getByRole('button', { name: 'Clear selection' }).click();
+    await expect(page.getByRole('toolbar')).toHaveCount(0);
+});
+
+test('an action with a form checks it, then runs', async ({ page }) => {
+    const name = unique('Mover');
+    await newCompany(page, name);
+    await page.goto(`r/companies?search=${encodeURIComponent(name)}`);
+    await rows(page).getByRole('button', { name: 'Row actions' }).click();
+    await page.getByRole('menuitem', { name: 'Move to category' }).click();
+
+    // From its row the form starts on the company's own category.
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button', { name: 'New category' })).toContainText('Café');
+    await dialog.getByRole('button', { name: 'New category' }).click();
+    await dialog.getByRole('option', { name: 'Grocery' }).getByRole('button').click();
+    await dialog.getByRole('switch').click();
+    await dialog.getByRole('button', { name: 'Move to category' }).click();
+    await toast(page, 'Moved 1 company.');
+    await expect(rows(page)).toContainText('Grocery');
+    await expect(rows(page).getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+
+    // For several companies at once it starts empty, and asks for one.
+    await page.goto('r/companies');
+    await page.getByLabel('Select all on this page').check();
+    await page.getByRole('toolbar').getByRole('button', { name: 'Move to category' }).click();
+    await dialog.getByRole('button', { name: 'Move to category' }).click();
+    await expect(dialog.getByText('This field is required.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+});
+
+test('the row menu stays with its row: open while the table scrolls under it, closed when the row moves', async ({ page }) => {
+    await page.setViewportSize({ width: 780, height: 500 });
+    await page.goto('r/companies');
+    const button = rows(page).first().getByRole('button', { name: 'Row actions' });
+    await expect(button).toBeAttached();
+    // In one go, as a click right after a scroll is.
+    await button.evaluate((el: HTMLElement) => {
+        el.closest('table')!.parentElement!.scrollTo({ left: 30, behavior: 'instant' });
+        el.click();
+    });
+    const menu = page.getByRole('menu');
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
+    await expect(menu).toBeVisible();
+    // Sideways the button stays where it is, and so does its menu.
+    const table = page.locator('main table');
+    expect(await table.evaluate((el) => { el.parentElement!.scrollTo({ left: 0, behavior: 'instant' }); return el.parentElement!.scrollWidth - el.parentElement!.clientWidth; })).toBeGreaterThan(30);
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 200)));
+    await expect(menu).toBeVisible();
+    await table.evaluate((el) => {
+        let box = el.parentElement;
+        while (box && box.scrollHeight <= box.clientHeight + 40) box = box.parentElement;
+        box!.scrollBy({ top: 40, behavior: 'instant' });
+    });
+    await expect(menu).toHaveCount(0);
+});
+
+test('a record goes to the trash, comes back, and goes for good', async ({ page }) => {
+    const name = unique('Binned');
+    await newCompany(page, name);
+    const list = `r/companies?search=${encodeURIComponent(name)}`;
+    const row = page.locator('main tbody tr', { hasText: name });
+    const dialog = page.getByRole('dialog');
+    const act = async (item: string) => {
+        await row.getByRole('button', { name: 'Row actions' }).click();
+        await page.getByRole('menuitem', { name: item, exact: true }).click();
+    };
+
+    await page.goto(list);
+    await act('Delete');
+    await expect(dialog).toContainText('You can restore it from the trash.');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(row).toHaveCount(1);
+    await act('Delete');
+    await dialog.getByRole('button', { name: 'Delete' }).click();
+    await toast(page, '1 record moved to the trash.');
+    await expect(row).toHaveCount(0);
+
+    await page.getByRole('button', { name: /^Trash/ }).click();
+    await act('Restore');
+    await toast(page, '1 record restored.');
+    await page.goto(list);
+    await expect(row).toHaveCount(1);
+
+    await act('Delete');
+    await dialog.getByRole('button', { name: 'Delete' }).click();
+    await toast(page, '1 record moved to the trash.');
+    await page.getByRole('button', { name: /^Trash/ }).click();
+    await act('Delete forever');
+    await dialog.getByRole('button', { name: 'Delete forever' }).click();
+    await toast(page, '1 record deleted.');
+    await expect(row).toHaveCount(0);
+});
+
+test('a switch that could not be saved goes back', async ({ page }) => {
+    const name = unique('Switch');
+    await newCompany(page, name);
+    await page.goto(`r/companies?search=${encodeURIComponent(name)}`);
+    const published = rows(page).getByRole('switch');
+    const writes = '**/api/r/companies/*';
+    await page.route(writes, (route) => (route.request().method() === 'PATCH' ? route.fulfill({ status: 422, json: { message: 'No.' } }) : route.continue()));
+    await published.click();
+    await toast(page, 'Could not save the change.');
+    await expect(published).toHaveAttribute('aria-checked', 'false');
+
+    await page.unroute(writes);
+    await published.click();
+    await expect(published).toHaveAttribute('aria-checked', 'true');
+    await page.reload();
+    await expect(published).toHaveAttribute('aria-checked', 'true');
+});
+
+test('a list that fails to load says so and tries again', async ({ page, problems }) => {
+    const lists = '**/api/r/amenities?*';
+    await page.goto('activity');
+    await page.route(lists, (route) => route.fulfill({ status: 500, json: { message: 'The database is away.' } }));
+    await page.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: 'Amenities' }).click();
+    await expect(page.getByText('The database is away.')).toBeVisible({ timeout: 15_000 });
+    await page.unroute(lists);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(rows(page).first()).toBeVisible();
+    // The browser logs the failures this test made.
+    problems.splice(0, problems.length, ...problems.filter((p) => !p.includes('status of 500')));
+});
+
+test('imports a CSV only when every row is right', async ({ page }) => {
+    const name = unique('Import');
+    await page.goto('r/companies');
+    await page.getByRole('button', { name: 'Import CSV' }).click();
+    const dialog = page.getByRole('dialog');
+    const choose = (csv: string) => dialog.locator('input[type=file]').setInputFiles({ name: 'companies.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+
+    await choose(`name,category_id,city,phone,shoe size\n${name} A,1,London,+44 20 555 0111,42\n${name} B,1,Atlantis,call me,43\n`);
+    await expect(dialog.getByText('2 problems')).toBeVisible();
+    await expect(dialog.getByText('shoe size')).toBeVisible();
+    await expect(dialog.getByRole('row', { name: /3.*City.*Choose one of the options/ })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Import CSV' })).toBeDisabled();
+
+    await choose(`name,category_id,city,phone\n${name} A,1,London,+44 20 555 0111\n${name} B,1,Paris,+33 1 555 0112\n`);
+    await expect(dialog.getByText('ready to import')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Import 2 rows' }).click();
+    await toast(page, '2 records imported.');
+    await page.goto(`r/companies?search=${encodeURIComponent(name)}`);
+    await expect(rows(page)).toHaveCount(2);
+});
+
+test('the keyboard: search everything, shortcuts and a new record', async ({ page }) => {
+    const name = unique('Palette');
+    const url = await newCompany(page, name);
+    await page.goto('r/companies');
+    await expect(rows(page).first()).toBeVisible();
+    await page.keyboard.press('Control+k');
+    const box = page.getByPlaceholder('Search records, pages and actions…');
+    await box.fill(name);
+    await expect(page.getByRole('option', { name: new RegExp(name) })).toBeVisible();
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(url);
+
+    await page.keyboard.press('Control+k');
+    await box.fill('zzzz nothing');
+    await expect(page.getByText('Nothing matches “zzzz nothing”.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(box).toBeHidden();
+
+    await page.goto('r/companies');
+    await expect(rows(page).first()).toBeVisible();
+    await page.keyboard.press('?');
+    await expect(page.getByRole('heading', { name: 'Keyboard shortcuts' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('n');
+    await expect(page).toHaveURL(/r\/companies\/new$/);
+    // A letter typed into a field is text, not a shortcut.
+    await page.getByLabel('Company name').pressSequentially('gd n?');
+    await expect(page.getByLabel('Company name')).toHaveValue('gd n?');
+});
+
+// On a small screen an action's form is taller than the window: its end and
+// its buttons can be reached, and a refusal of one field is under it and in
+// sight.
+test('a long action form scrolls, and shows what its handler refuses', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 190 });
+    await page.goto('r/companies');
+    await page.getByRole('button', { name: 'Publish drafts' }).click();
+    const dialog = page.getByRole('dialog');
+    const send = dialog.getByRole('button', { name: 'Publish drafts' });
+    await expect(send).toBeInViewport({ ratio: 1 });
+    await page.route('**/actions/publish_drafts', (route) =>
+        route.fulfill({ status: 422, json: { message: 'The given data was invalid.', errors: { city: [{ rule: 'message', value: 'Nothing is waiting in this city.' }] } } }));
+    await dialog.getByText('Leave empty to publish drafts in every city.').scrollIntoViewIfNeeded();
+    await send.click();
+    const refusal = dialog.getByText('Nothing is waiting in this city.');
+    await expect(refusal).toBeInViewport();
+    await expect(dialog.locator('#field-city')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+
+    // The form is the window's height when it is longer, never more.
+    await rows(page).first().getByRole('button', { name: 'Row actions' }).click();
+    await page.getByRole('menuitem', { name: 'Move to category' }).click();
+    const last = dialog.getByText('Publish them too');
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport();
+    await expect(dialog.getByRole('button', { name: 'Move to category' })).toBeInViewport({ ratio: 1 });
+});
+
+// On a phone a row's menu is in sight without scrolling the table, beside
+// the record's name, and nothing of the rows below lies over it when open.
+test('a row menu is in reach on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('r/companies');
+    const row = rows(page).first();
+    const menu = row.getByRole('button', { name: 'Row actions' });
+    await expect(row.getByRole('link').first()).toBeInViewport();
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await menu.click();
+    const items = page.getByRole('menuitem');
+    await expect(items.first()).toBeVisible();
+    // The topmost element over the whole right edge of the menu is the menu.
+    const covered = await page.getByRole('menu').evaluate((el) => {
+        const box = el.getBoundingClientRect();
+        const over: string[] = [];
+        for (let y = box.top + 4; y < box.bottom - 4; y += 6) {
+            const top = document.elementFromPoint(box.right - 6, y);
+            if (!el.contains(top)) over.push(`${top?.tagName} at ${Math.round(y)}`);
+        }
+        return over;
+    });
+    expect(covered).toEqual([]);
+});
+
+// Someone who works in several tenants can change between them on a phone
+// too, under the name the app has for them.
+test('the tenant picker is there on a phone', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const tenants = '&#34;tenants&#34;:[{&#34;id&#34;:1,&#34;name&#34;:&#34;North&#34;},{&#34;id&#34;:2,&#34;name&#34;:&#34;South&#34;}],&#34;tenant&#34;:{&#34;id&#34;:1,&#34;name&#34;:&#34;North&#34;},&#34;tenant_label&#34;:&#34;Branch&#34;,';
+    await page.route('**/r/companies', async (route) => {
+        if (route.request().resourceType() !== 'document') return route.fallback();
+        const answer = await route.fetch();
+        const body = (await answer.text()).replace('&#34;schema&#34;:{', `&#34;schema&#34;:{${tenants}`);
+        return route.fulfill({ response: answer, body });
+    });
+    let picked: unknown;
+    await page.route('**/api/tenant', (route) => {
+        picked = route.request().postDataJSON();
+        return route.fulfill({ json: { redirect: '/admin/activity' } });
+    });
+    await page.goto('r/companies');
+    const picker = page.getByLabel('Branch').last();
+    await expect(picker).toBeVisible();
+    await picker.selectOption({ label: 'South' });
+    await page.waitForURL(/activity/);
+    expect(picked).toEqual({ id: 2 });
+    await expect(page.getByLabel('Menu').last()).toHaveValue('#activity');
+});
+
+// A link opens a header action's form with its values, and runs nothing.
+test('a link opens an action form filled in, and only opens it', async ({ page }) => {
+    const ran: string[] = [];
+    page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/actions/')) ran.push(r.url()); });
+    await page.goto('r/companies?sort=name&action=publish_drafts&action.city=Lisbon');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toContainText('Publish drafts');
+    await expect(dialog.locator('#field-city')).toHaveValue('Lisbon');
+    // The address no longer asks for it, and keeps the rest.
+    await expect(page).toHaveURL(/r\/companies\?sort=name$/);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await page.reload();
+    await expect(rows(page).first()).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+
+    // Not for a row's action, one without a form, or one that is not there.
+    for (const name of ['duplicate', 'delete', 'publish', 'nothing']) {
+        await page.goto(`r/companies?action=${name}`);
+        await expect(rows(page).first()).toBeVisible();
+        await expect(page).toHaveURL(/r\/companies$/);
+        await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+    expect(ran).toEqual([]);
+});

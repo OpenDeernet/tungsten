@@ -54,6 +54,8 @@ func (Companies) Table() []column.Column {
 | `.Help("...")` | A hint next to the header |
 | `.VisibleTo(fn)` | Only for users `fn` allows; see [Resources](../resources/) |
 
+On SQLite, search keeps native case-insensitive matching for ordinary ASCII terms. Terms with non-ASCII case pairs also use Unicode default simple folding (not locale-specific folding). Characters typed as part of a search, such as `%` or `*`, are matched literally.
+
 ## Editing in the row
 
 `.Editable()` on a Text, Number, Money or Select column turns its cells into inputs: click, type, Enter saves, Escape cancels.
@@ -83,8 +85,8 @@ Text that a spreadsheet would run as a formula (`=`, `+`, `-`, `@` at the start)
 The list reads ids for the page first, then those rows, and caches counts and totals for a few seconds. That stays fast on millions of rows only if the database can walk an index in the list's order, so index what your lists sort and filter by:
 
 ```go
-table.Index("deleted_at", "created_at") // with SoftDeletes, start each index with deleted_at
-table.Index("deleted_at", "name")
+table.Index("deleted_at", "created_at") // SoftDeletes on SQLite or MySQL
+table.Index("created_at", "id", "deleted_at") // SoftDeletes on PostgreSQL
 ```
 
-On a table with soft deletes, never index `deleted_at` alone: every list asks for `deleted_at is null`, and that index tempts SQLite into sorting the whole table.
+On a table with soft deletes, never index `deleted_at` alone: every list asks for `deleted_at is null`, and that index tempts SQLite into sorting the whole table. [Performance](../performance/) says which indexes each database needs, and how to index a search.

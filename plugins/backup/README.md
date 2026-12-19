@@ -31,6 +31,6 @@ A backup is the whole database, password hashes included. By default (`admin.Sup
 
 Left to you, on purpose: a button that overwrites the database is one click from a disaster. Download a backup, stop the app, then:
 
-- SQLite: `gunzip` it and put it in place of the database file.
-- PostgreSQL: `gunzip` it, then `pg_restore --clean --no-owner -d <url> backup.pgdump`.
+- SQLite: delete the database file **and the `-wal` and `-shm` files beside it**, then `gunzip` the backup into the database file's place. A `-wal` left from before is written over the backup when the app opens it, and brings back what you are undoing, with no error.
+- PostgreSQL: `gunzip` it, then `pg_restore --clean --if-exists --no-owner -d <url> backup.pgdump`. It replaces the tables that are there and works on an empty database too.
 - MySQL: `gunzip` it, then `mysql <database> < backup.sql`.

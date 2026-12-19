@@ -54,7 +54,7 @@ func TestVisibleTo(t *testing.T) {
 		}
 	}
 
-	// The schema, the list, the record and the export leave the tier out...
+	// The schema, the list, the record and the export leave the tier out.
 	client.GetJSON("/admin/api/schema").AssertJSONMissingPath("resources.0.table.1").AssertJSONMissingPath("resources.0.form.1").
 		AssertJSONMissingPath("resources.0.filters.1").AssertJSONPath("resources.0.filters.0.name", "city")
 	client.GetJSON("/admin/api/schema?boss=1").AssertJSONPath("resources.0.table.1.name", "tier")
@@ -65,7 +65,7 @@ func TestVisibleTo(t *testing.T) {
 		t.Errorf("export leaks the tier: %q", csv)
 	}
 
-	// …and searching, filtering or sorting by it does nothing.
+	// And searching, filtering or sorting by it does nothing.
 	client.GetJSON("/admin/api/r/companies?search=gold").AssertJSONPath("total", 0)
 	client.GetJSON("/admin/api/r/companies?search=gold&boss=1").AssertJSONPath("total", 1)
 	client.GetJSON("/admin/api/r/companies?filter[tier]=gold").AssertJSONPath("total", 2)

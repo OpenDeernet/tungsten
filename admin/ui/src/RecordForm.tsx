@@ -5,6 +5,7 @@ import { Controller, useForm, useWatch, type Control, type UseFormGetFieldState,
 
 import { Centered, ErrorState } from './App';
 import { ApiError, createRecord, deleteRecord, fetchRecord, updateRecord, type FieldSpec, type ResourceSchema } from './api';
+import { conditionsOf, holds, type Condition } from './conditions';
 import { Breadcrumbs, type Crumb } from './Breadcrumbs';
 import { ConfirmDialog } from './ConfirmDialog';
 import { FieldInput } from './fields';
@@ -12,7 +13,7 @@ import { pairsOf, slugify } from './fields-extra';
 import { repeaterItems, RepeaterInput } from './fields-repeater';
 import { locale, t } from './i18n';
 import { setContentLocale, textOf, useContentLocale } from './contentLocale';
-import { setLeaveGuard } from './router';
+import { setLeaveGuard, useUnsavedGuard } from './router';
 
 interface Props {
     path: string;
@@ -111,7 +112,7 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
 
     const [conflict, setConflict] = useState<{ by?: string; at?: string; values: Values }>();
     const save = useMutation({
-        // An edit sends the version it loaded, unless the user chose to overwrite...
+        // An edit sends the version it loaded, unless the user chose to overwrite.
         mutationFn: ({ values, force }: { values: Values; force?: boolean }) =>
             id ? updateRecord(path, resource.slug, id, version && !force ? { ...values, _version: version } : values) : createRecord(path, resource.slug, values),
         onSuccess: async (saved) => {
@@ -122,7 +123,7 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
             await queries.invalidateQueries({ queryKey: ['view', resource.slug] });
             await queries.invalidateQueries({ queryKey: ['activity'] });
             notify(id ? t.saved : t.created);
-            // A new record opens on its own page unless the form was opened from elsewhere...
+            // A new record opens on its own page unless the form was opened from elsewhere.
             if (embedded) return embedded.onDone();
             navigate(id || returnTo !== listURL ? returnTo : `${listURL}/${saved.id}`);
         },
@@ -142,7 +143,7 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
                 const tops = names.map((n) => n.split('.')[0]);
                 const first = resource.form.find((f) => tops.includes(f.name));
                 if (first && layout.kind !== 'none' && groupOf(first.name) >= 0) setActive(groupOf(first.name));
-                // After the tab or step with the error has rendered and shown...
+                // After the tab or step with the error has rendered and shown.
                 setTimeout(() => requestAnimationFrame(() => {
                     const el = first && (document.getElementById(`field-${firstError(names, resource.form)}`) ?? document.getElementById(`field-${first.name}`));
                     if (el) {
@@ -168,24 +169,14 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
 
     const failed = save.error && !(save.error instanceof ApiError && (save.error.status === 422 || save.error.status === 409)) ? save.error : remove.error;
 
-    // Unsaved changes: ask before leaving the form, in the panel and the tab...
     const dirty = formState.isDirty && !save.isSuccess && !remove.isSuccess;
-    useEffect(() => {
-        if (!dirty) return;
-        setLeaveGuard(() => window.confirm(t.leaveUnsaved));
-        const onUnload = (e: BeforeUnloadEvent) => e.preventDefault();
-        window.addEventListener('beforeunload', onUnload);
-        return () => {
-            setLeaveGuard(null);
-            window.removeEventListener('beforeunload', onUnload);
-        };
-    }, [dirty]);
+    useUnsavedGuard(dirty);
     const go = (to: string) => (e: React.MouseEvent) => {
         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
         e.preventDefault();
         navigate(to);
     };
-    // In a dialog, Cancel closes it, asking first if there are changes...
+    // In a dialog, Cancel closes it, asking first if there are changes.
     const back = embedded
         ? (e: React.MouseEvent) => {
               e.preventDefault();
@@ -201,7 +192,7 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
         const values = getValues();
         const fields = layout.groups[active].sections.flatMap((sec) => sec.fields);
         clearErrors(fields.map((f) => f.name));
-        const missing = missingRequired(fields, values, !!id);
+        const missing = missingRequired(fields, resource.form, values, !!id);
         for (const f of missing) setError(f.name, { type: 'required', message: t.rule('required') });
         if (missing.length > 0) {
             document.getElementById(`field-${missing[0].name}`)?.focus();
@@ -233,7 +224,7 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
                         </p>
                     )}
                     {failed && (
-                        <p role="alert" className="border-b border-line bg-danger-soft px-5 py-3 text-sm text-danger">{failed.message}</p>
+                        <FormFailed message={failed.message} />
                     )}
 
                     {layout.kind === 'tabs' && (
@@ -305,7 +296,7 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
                                     )}
                                     <div className={gridClass(section)}>
                                         {section.fields.map((field) => (
-                                            <ShownWhen key={field.name} control={control} field={field} className={cellClass(field, section)}>
+                                            <ShownWhen key={field.name} control={control} field={field} conditions={conditionsOf(field, resource.form)} className={cellClass(field, section)}>
                                                 {field.type === 'repeater' && (
                                                     <FieldRow field={field} error={repeaterError(formState.errors[field.name])} editing={!!id}>
                                                         {() => <RepeaterInput field={field} control={control} editing={!!id} path={path} slug={resource.slug} />}
@@ -400,7 +391,7 @@ function Editor({ path, resource, id, initial, labels, version, choices, urls, t
                     onReload={async () => {
                         setLeaveGuard(null);
                         setConflict(undefined);
-                        // A new version remounts the form with the stored values...
+                        // A new version remounts the form with the stored values.
                         await queries.invalidateQueries({ queryKey: ['record', resource.slug, id] });
                     }}
                     onOverwrite={() => {
@@ -569,6 +560,15 @@ function SlugSync({ control, setValue, getFieldState, name, from }: {
     return null;
 }
 
+// showItself brings an element into view as it appears.
+const showItself = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'center' });
+
+// FormFailed says at the top of a form why it was not saved. Save is at the
+// foot: without the scroll, a long form would seem to have done nothing.
+export function FormFailed({ message }: { message: string }) {
+    return <p role="alert" ref={showItself} className="border-b border-line bg-danger-soft px-5 py-3 text-sm text-danger">{message}</p>;
+}
+
 export function FieldRow({ field, error, editing, children }: {
     field: FieldSpec;
     error?: string;
@@ -583,8 +583,9 @@ export function FieldRow({ field, error, editing, children }: {
         <div className="flex flex-col gap-1.5">
             <label htmlFor={id} className="flex items-baseline gap-2 text-sm font-medium">
                 {field.label}
-                {/* Most fields are required, so the exception is what gets a mark... */}
-                {!field.rules.required && field.type !== 'toggle' && field.type !== 'slug' && (
+                {/* Most fields are required, so the exception is what gets a mark.
+                    A read-only field asks nothing, so it gets none. */}
+                {!field.rules.required && !field.read_only && field.type !== 'toggle' && field.type !== 'slug' && (
                     <span className="text-xs font-normal text-ink-faint">{t.optional}</span>
                 )}
             </label>
@@ -598,9 +599,9 @@ export function FieldRow({ field, error, editing, children }: {
 // ShownWhen renders a field only while its VisibleWhen condition holds,
 // watching the controlling field as the user types; a read-only field is
 // rendered disabled. The server applies the same rules.
-export function ShownWhen({ control, field, className, children }: { control: Control<Values>; field: FieldSpec; className: string; children: React.ReactNode }) {
-    const watched = useWatch({ control, name: field.when?.field ?? '', disabled: !field.when });
-    if (field.when && !field.when.values.some((v) => String(v) === String(watched ?? ''))) return null;
+export function ShownWhen({ control, field, conditions, className, children }: { control: Control<Values>; field: FieldSpec; conditions: Condition[]; className: string; children: React.ReactNode }) {
+    const watched = useWatch({ control, name: conditions.map((c) => c.field), disabled: conditions.length === 0 });
+    if (!conditions.every((c, i) => holds(c, watched?.[i]))) return null;
     if (field.read_only) {
         return (
             <fieldset disabled className={`${className} opacity-70`}>
@@ -621,10 +622,10 @@ function defaultsOf(form: FieldSpec[]): Record<string, unknown> {
 // missingRequired lists the shown required fields left empty, for a check
 // before the server's (a wizard step, a form that asks for confirmation).
 // An edit leaves a password empty to keep it.
-export function missingRequired(fields: FieldSpec[], values: Values, editing: boolean): FieldSpec[] {
+export function missingRequired(fields: FieldSpec[], form: FieldSpec[], values: Values, editing: boolean): FieldSpec[] {
     return fields.filter((f) => {
         if (!f.rules.required || f.read_only || (f.type === 'password' && editing)) return false;
-        if (f.when && !f.when.values.some((v) => String(v) === String(values[f.when!.field] ?? ''))) return false;
+        if (!conditionsOf(f, form).every((c) => holds(c, values[c.field]))) return false;
         const v = values[f.name];
         return v === '' || v === null || v === undefined || (Array.isArray(v) && v.length === 0);
     });

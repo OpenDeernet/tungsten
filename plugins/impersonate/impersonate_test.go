@@ -67,12 +67,28 @@ func createUsers(ctx context.Context) error {
 	})
 }
 
-func newApp(t *testing.T) (*laraveltest.Client, map[string]int64) {
+func newApp(t *testing.T, change ...func(*laravel.Middleware)) (*laraveltest.Client, map[string]int64) {
+	t.Helper()
+	return newAppWith(t, nil, change...)
+}
+
+func newAppWith(t *testing.T, listeners []laravel.Listener, change ...func(*laravel.Middleware)) (*laraveltest.Client, map[string]int64) {
+	t.Helper()
+	return newAppOf(t, nil, listeners, change...)
+}
+
+func newAppOf(t *testing.T, configure func(*admin.Config), listeners []laravel.Listener, change ...func(*laravel.Middleware)) (*laraveltest.Client, map[string]int64) {
 	t.Helper()
 	client := laraveltest.New(t, laravel.Options{
+		Listeners:  listeners,
 		Drivers:    []db.Driver{sqlite.Driver},
 		Migrations: []db.Migration{{Name: "0001_create_users", Run: createUsers}},
-		Middleware: func(m *laravel.Middleware, _ *config.Config) { m.Web.Append(auth.Session[User]{}) },
+		Middleware: func(m *laravel.Middleware, _ *config.Config) {
+			m.Web.Append(auth.Session[User]{})
+			for _, c := range change {
+				c(m)
+			}
+		},
 		Routes: laravel.Routes{Web: func(route *routing.Router, _ *config.Config) {
 			route.Get("/", func(r *web.Request) *web.Response { return web.JSON(map[string]string{"id": auth.ID(r)}) })
 		}},
@@ -83,6 +99,9 @@ func newApp(t *testing.T) (*laraveltest.Client, map[string]int64) {
 			}
 			c.Resources = []admin.Resource{Users{}}
 			c.Plugins = []admin.Plugin{imp}
+			if configure != nil {
+				configure(c)
+			}
 		})},
 	}, laraveltest.Env(map[string]string{"DATABASE_URL": "sqlite::memory:", "SESSION_DRIVER": "memory", "BCRYPT_ROUNDS": "4"}), laraveltest.RefreshDatabase)
 

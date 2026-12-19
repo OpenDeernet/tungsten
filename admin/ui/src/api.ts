@@ -137,6 +137,10 @@ export interface ActionSpec {
     form?: FieldSpec[];
     // header actions are buttons above the list, run on no record.
     header?: boolean;
+    // The user may not run it: no button, but the log still names it.
+    denied?: boolean;
+    // from_record opens the form, on one record, with that record's values.
+    from_record?: boolean;
 }
 
 export interface FieldError {
@@ -178,6 +182,8 @@ export interface Schema {
     // tenants are the tenants this user may switch between; tenant is the current one.
     tenants?: Tenant[];
     tenant?: Tenant;
+    // tenant_label is what the app calls a tenant; without it "Workspace".
+    tenant_label?: string;
     // locales are the content languages of Translatable fields, the default first.
     locales?: string[];
     // dashboards is whether users may build their own dashboards.
@@ -256,19 +262,20 @@ export interface ActivityEntry {
     title: string | null;
     action: string;
     user_name: string | null;
+    yours: boolean;
     changes?: Record<string, unknown>;
     created_at: string;
 }
 
 export interface ActivityPage {
     data: ActivityEntry[];
-    current_page: number;
-    last_page: number;
-    total: number;
+    // The "before" of the entries after these; null at the end.
+    next: number | null;
 }
 
-export function fetchActivity(path: string, params: { page: number; resource?: string; record?: string }): Promise<ActivityPage> {
-    const q = new URLSearchParams({ page: String(params.page) });
+export function fetchActivity(path: string, params: { before?: number; resource?: string; record?: string }): Promise<ActivityPage> {
+    const q = new URLSearchParams();
+    if (params.before) q.set('before', String(params.before));
     if (params.resource) q.set('resource', params.resource);
     if (params.record) q.set('record', params.record);
     return get(`${path}/api/activity?${q}`);
@@ -319,15 +326,17 @@ export class ApiError extends Error {
 const csrfToken = document.querySelector<HTMLMetaElement>('meta[name="csrf-token"]')?.content ?? '';
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+    // A FormData body (a file) sets its own content type.
+    const form = body instanceof FormData;
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (method !== 'GET') headers['X-CSRF-TOKEN'] = csrfToken;
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    if (body !== undefined && !form) headers['Content-Type'] = 'application/json';
 
     const res = await fetch(url, {
         method,
         headers,
         credentials: 'same-origin',
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: body === undefined ? undefined : form ? body : JSON.stringify(body),
     });
 
     if (!res.ok) {
@@ -339,14 +348,22 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
             message = (data.message as string) ?? message;
             errors = data.errors ?? {};
         } catch {
-            // not JSON...
+            // not JSON.
         }
+        if (res.status === 401) message = t.sessionExpired;
         // Laravel for Go answers a stale CSRF token with 403 and this header
         // (419 before v0.3): the session expired, not a missing right.
         if (res.headers.get('X-CSRF-Error') === 'token-mismatch') message = t.sessionExpired;
         throw new ApiError(res.status, message, errors, data);
     }
-    return (res.status === 204 ? undefined : res.json()) as Promise<T>;
+    if (res.status === 204) return undefined as T;
+    try {
+        return (await res.json()) as T;
+    } catch {
+        // A success that is not the panel's, such as a proxy's own page:
+        // taking it for one would save a file or an import that is not there.
+        throw new ApiError(res.status, t.badAnswer);
+    }
 }
 
 const get = <T,>(url: string) => request<T>('GET', url);
@@ -420,7 +437,9 @@ export interface StatData {
 
 export interface ChartData {
     labels: string[];
-    values: number[];
+    // values is one series; series, when given, are several, named.
+    values: number[] | null;
+    series?: { name: string; values: number[] }[];
 }
 
 export interface WidgetData {
@@ -453,15 +472,7 @@ export function fetchTotals(path: string): Promise<{ resources: { slug: string; 
 export async function uploadFile(path: string, slug: string, field: string, file: File): Promise<{ path: string; url: string }> {
     const body = new FormData();
     body.append('file', file);
-    const res = await fetch(`${path}/api/upload?resource=${encodeURIComponent(slug)}&field=${encodeURIComponent(field)}`, {
-        method: 'POST',
-        headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
-        credentials: 'same-origin',
-        body,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new ApiError(res.status, data.message ?? res.statusText, data.errors ?? {});
-    return data;
+    return request('POST', `${path}/api/upload?resource=${encodeURIComponent(slug)}&field=${encodeURIComponent(field)}`, body);
 }
 
 export interface ImportResult {
@@ -478,20 +489,16 @@ export interface ImportResult {
 export async function importFile(path: string, slug: string, file: File, dryRun: boolean): Promise<{ ok: boolean; result: ImportResult; fileError?: string }> {
     const body = new FormData();
     body.append('file', file);
-    const res = await fetch(`${path}/api/r/${encodeURIComponent(slug)}/import${dryRun ? '?dry_run=1' : ''}`, {
-        method: 'POST',
-        headers: { Accept: 'application/json', 'X-CSRF-TOKEN': csrfToken },
-        credentials: 'same-origin',
-        body,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.status === 422 && Array.isArray(data.errors)) return { ok: false, result: data };
-    if (res.status === 422) {
-        const e = data.errors?.file?.[0];
-        return { ok: false, result: data, fileError: e ? t.rule(e.rule, e.value) : data.message };
+    try {
+        return { ok: true, result: await request<ImportResult>('POST', `${path}/api/r/${encodeURIComponent(slug)}/import${dryRun ? '?dry_run=1' : ''}`, body) };
+    } catch (err) {
+        if (!(err instanceof ApiError) || err.status !== 422) throw err;
+        const result = err.data as unknown as ImportResult;
+        // A list names rows; an object, what is wrong with the file.
+        if (Array.isArray(err.data.errors)) return { ok: false, result };
+        const e = err.errors.file?.[0];
+        return { ok: false, result, fileError: e ? t.rule(e.rule, e.value) : err.message };
     }
-    if (!res.ok) throw new ApiError(res.status, data.message ?? res.statusText);
-    return { ok: true, result: data };
 }
 
 export const importTemplateURL = (path: string, slug: string) => `${path}/api/r/${encodeURIComponent(slug)}/import/template`;
@@ -565,12 +572,22 @@ export function runAction(path: string, slug: string, action: string, ids: Row['
     return request('POST', `${recordURL(path, slug)}/actions/${encodeURIComponent(action)}`, values ? { ids, values } : { ids });
 }
 
-export function fetchOptions(path: string, slug: string, field: string, params: { q?: string; ids?: string[] }): Promise<{ data: Option[] }> {
+// fetchActionValues is the record's values for an action's form.
+export function fetchActionValues(path: string, slug: string, action: string, id: Row['id']): Promise<{ values: Record<string, unknown> }> {
+    return get(`${recordURL(path, slug)}/actions/${encodeURIComponent(action)}/values/${encodeURIComponent(String(id))}`);
+}
+
+// fetchOptions is a picker's records: a resource's field's, or from the
+// address from gives, such as a page form's.
+export function fetchOptions(path: string, slug: string, field: string, params: { q?: string; ids?: string[] }, from?: string): Promise<{ data: Option[] }> {
     const q = new URLSearchParams();
     if (params.q) q.set('q', params.q);
     if (params.ids?.length) q.set('ids', params.ids.join(','));
-    return get(`${recordURL(path, slug)}/options/${encodeURIComponent(field)}?${q}`);
+    return get(`${from ?? recordURL(path, slug)}/options/${encodeURIComponent(field)}?${q}`);
 }
+
+// pageFormURL is where a page form's pickers ask for their records.
+export const pageFormURL = (path: string, page: string, form: string) => `${path}/api/pages/${encodeURIComponent(page)}/forms/${encodeURIComponent(form)}`;
 
 export interface Counts {
     all: number;

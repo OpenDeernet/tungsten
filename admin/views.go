@@ -62,6 +62,9 @@ func (p *Panel) views(r *web.Request) *web.Response {
 	return web.JSON(map[string]any{"data": rows})
 }
 
+// maxViews is how many views a user may keep of one resource.
+const maxViews = 50
+
 // storeView answers POST {path}/api/views with {resource, name, query}. A
 // view with the same name is replaced.
 func (p *Panel) storeView(r *web.Request) *web.Response {
@@ -94,7 +97,18 @@ func (p *Panel) storeView(r *web.Request) *web.Response {
 		return invalid(errs)
 	}
 
-	_, err := db.Table(viewsTable).Upsert(r,
+	// Enough for anyone's list, and a script in a loop fills no table. A
+	// view saved under a name it has already is replaced, and always fits.
+	others, err := db.Table(viewsTable).WhereEq("user_id", id).WhereEq("resource", res.Meta().Slug).WhereNe("name", name).Count(r)
+	if err != nil {
+		return web.Fail(err)
+	}
+	if others >= maxViews {
+		errs.add("name", "max_views", maxViews)
+		return invalid(errs)
+	}
+
+	_, err = db.Table(viewsTable).Upsert(r,
 		[]db.Values{{"user_id": id, "resource": res.Meta().Slug, "name": name, "query": query, "created_at": date.Now(r)}},
 		[]string{"user_id", "resource", "name"}, []string{"query"})
 	if err != nil {

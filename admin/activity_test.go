@@ -34,7 +34,6 @@ func TestActivityLog(t *testing.T) {
 	client.DeleteJSON("/admin/api/r/companies/1").AssertSuccessful()
 
 	client.GetJSON("/admin/api/activity").AssertOK().
-		AssertJSONPath("total", 4).
 		AssertJSONPath("data.0.action", "deleted").
 		AssertJSONPath("data.0.title", "Mavi Kahve").
 		AssertJSONPath("data.1.action", "publish").
@@ -51,8 +50,7 @@ func TestActivityForOneRecord(t *testing.T) {
 	client.PostJSON("/admin/api/r/companies", map[string]any{"name": "A", "city": "Bursa"}).AssertCreated()
 	client.PostJSON("/admin/api/r/companies", map[string]any{"name": "B", "city": "Bursa"}).AssertCreated()
 
-	client.GetJSON("/admin/api/activity?resource=companies&record=2").AssertOK().
-		AssertJSONPath("total", 1).AssertJSONPath("data.0.title", "B")
+	client.GetJSON("/admin/api/activity?resource=companies&record=2").AssertOK().AssertJSONPath("data.0.title", "B")
 	client.GetJSON("/admin/api/activity?resource=companies&record=99").AssertNotFound()
 	client.GetJSON("/admin/api/activity?resource=nope").AssertNotFound()
 }

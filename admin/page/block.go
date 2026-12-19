@@ -80,7 +80,7 @@ func (b Block) With(parts ...any) Block {
 // EmptyText is shown by a Table with no rows.
 func (b Block) EmptyText(text string) Block { b.spec.Empty = text; return b }
 
-// Form is a form with a button. Its fields (set with Fields) are checked
+// Form is a form with a button. Its fields (set with With) are checked
 // with their rules, then fn runs like an action's Handle, with the values
 // in Input.Values, and returns the message shown to the user. name tells
 // the page's forms apart in the request.
@@ -93,8 +93,9 @@ func (b Block) Submit(label string) Block { b.spec.Submit = label; return b }
 
 // Confirm asks the user before a Form runs, e.g. for one that sends mail;
 // with no question, the panel's default one. A Form's fields go in With;
-// sections lay them out, and BelongsTo, BelongsToMany, File, Tab and Step
-// fields are refused at startup.
+// sections lay them out. A BelongsTo field picks a record of a registered
+// resource, offering what that resource's list shows the user; BelongsToMany,
+// File, Media, Tab and Step fields are refused at startup.
 func (b Block) Confirm(question ...string) Block {
 	b.spec.Confirm = "Run this?"
 	if len(question) > 0 && question[0] != "" {

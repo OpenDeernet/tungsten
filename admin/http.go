@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -17,7 +18,6 @@ import (
 	"go.laravel.com/routing"
 	"go.laravel.com/web"
 
-	"github.com/tungstengo/tungsten/admin/action"
 	"github.com/tungstengo/tungsten/admin/column"
 	"github.com/tungstengo/tungsten/admin/field"
 	"github.com/tungstengo/tungsten/admin/filter"
@@ -33,7 +33,7 @@ const (
 func (p *Panel) routes(route *routing.Router, _ *config.Config) {
 	base := p.prefix()
 
-	// Sign-in is open to guests; everything else passes the guard...
+	// Sign-in is open to guests; everything else passes the guard.
 	route.Get(base+"/_assets/{file...}", p.serveAsset).Name("admin.assets")
 	route.Get(base+"/login", p.secure(p.loginPage)).Name("admin.login")
 	route.Post(base+"/api/login", p.secure(p.login)).Name("admin.login.store")
@@ -69,19 +69,20 @@ func (p *Panel) routes(route *routing.Router, _ *config.Config) {
 	route.Get(base+"/api/dashboard", p.guard(throttled("dashboard", dashboardRate, p.dashboard))).Name("admin.dashboard")
 	route.Get(base+"/api/totals", p.guard(throttled("dashboard", dashboardRate, p.totals))).Name("admin.totals")
 	route.Post(base+"/api/upload", p.guard(p.upload)).Name("admin.upload")
-	route.Get(base+"/api/r/{resource}", p.guard(p.list)).Name("admin.list")
+	route.Get(base+"/api/r/{resource}", p.guard(searching(p.list))).Name("admin.list")
 	route.Post(base+"/api/r/{resource}", p.guard(p.store)).Name("admin.store")
-	route.Get(base+"/api/search", p.guard(p.search)).Name("admin.search")
+	route.Get(base+"/api/search", p.guard(searching(p.search))).Name("admin.search")
 	route.Get(base+"/api/widgets", p.guard(throttled("dashboard", dashboardRate, p.widgets))).Name("admin.widgets")
 	route.Get(base+"/api/pages/{page}", p.guard(throttled("dashboard", dashboardRate, p.showPage))).Name("admin.page")
 	route.Post(base+"/api/pages/{page}/forms/{form}", p.guard(p.runPageForm)).Name("admin.page.form")
+	route.Get(base+"/api/pages/{page}/forms/{form}/options/{field}", p.guard(searching(p.pageFieldOptions))).Name("admin.page.options")
 	route.Get(base+"/api/activity", p.guard(p.activity)).Name("admin.activity")
 	route.Get(base+"/api/r/{resource}/export", p.guard(throttled("export", exportRate, p.export))).Name("admin.export")
 	route.Get(base+"/api/r/{resource}/counts", p.guard(p.counts)).Name("admin.counts")
 	route.Post(base+"/api/r/{resource}/import", p.guard(throttled("import", importRate, p.importCSV))).Name("admin.import")
 	route.Get(base+"/api/r/{resource}/import/template", p.guard(p.importTemplate)).Name("admin.import.template")
-	route.Get(base+"/api/r/{resource}/options/{field}", p.guard(p.fieldOptions)).Name("admin.options")
-	route.Get(base+"/api/tags/{resource}/{field}", p.guard(p.tagSuggestions)).Name("admin.tags")
+	route.Get(base+"/api/r/{resource}/options/{field}", p.guard(searching(p.fieldOptions))).Name("admin.options")
+	route.Get(base+"/api/tags/{resource}/{field}", p.guard(searching(p.tagSuggestions))).Name("admin.tags")
 	if p.cfg.Dashboards {
 		route.Get(base+"/api/dashboards", p.guard(p.dashboards)).Name("admin.dashboards")
 		route.Post(base+"/api/dashboards", p.guard(p.storeDashboard)).Name("admin.dashboards.store")
@@ -91,6 +92,7 @@ func (p *Panel) routes(route *routing.Router, _ *config.Config) {
 		route.Get(base+"/api/dashboards/{dashboard}/data", p.guard(throttled("dashboard", dashboardRate, p.dashboardData))).Name("admin.dashboards.data")
 	}
 	route.Post(base+"/api/r/{resource}/actions/{action}", p.guard(p.runAction)).Name("admin.action")
+	route.Get(base+"/api/r/{resource}/actions/{action}/values/{id}", p.guard(p.actionValues)).Name("admin.action.values")
 	route.Get(base+"/api/r/{resource}/{id}", p.guard(p.show)).Name("admin.show")
 	route.Get(base+"/api/view/{resource}/{id}", p.guard(p.view)).Name("admin.view")
 	route.Patch(base+"/api/r/{resource}/{id}", p.guard(p.updateRecord)).Name("admin.update")
@@ -124,7 +126,7 @@ func (p *Panel) page(r *web.Request, withData bool) *web.Response {
 		"Path":     p.prefix(),
 		"BrandCSS": p.brandCSS(),
 		"Scripts":  append(append([]string{}, p.cfg.Scripts...), p.pluginScriptURLs()...),
-		"Favicon":  p.cfg.Favicon,
+		"Favicon":  p.favicon(),
 		"Logo":     p.cfg.Logo,
 		"LogoDark": p.cfg.LogoDark,
 		"Reset":    p.cfg.PasswordReset != nil,
@@ -155,8 +157,9 @@ type schemaResponse struct {
 	SavedViews    bool `json:"saved_views,omitempty"`
 	// Tenants are the tenants this user may switch between; Tenant is the
 	// current one.
-	Tenants []Tenant `json:"tenants,omitempty"`
-	Tenant  *Tenant  `json:"tenant,omitempty"`
+	Tenants     []Tenant `json:"tenants,omitempty"`
+	Tenant      *Tenant  `json:"tenant,omitempty"`
+	TenantLabel string   `json:"tenant_label,omitempty"`
 	// TwoFactor is whether users may turn on sign-in codes.
 	TwoFactor bool `json:"two_factor,omitempty"`
 	// Roles is whether this user may edit the role matrix.
@@ -190,7 +193,7 @@ type resourceSchema struct {
 	Form      []field.Spec   `json:"form"`
 	Filters   []filter.Spec  `json:"filters"`
 	Tabs      []TabSpec      `json:"tabs"`
-	Actions   []action.Spec  `json:"actions"`
+	Actions   []actionSchema `json:"actions"`
 	Detail    []column.Spec  `json:"detail"`
 	Relations []RelationSpec `json:"relations"`
 	// Can answers the resource's Can for "any record", so the frontend can
@@ -220,11 +223,11 @@ func (p *Panel) schemaFor(r *web.Request) schemaResponse {
 	out.Roles = p.cfg.Roles != nil && superOnly(r) == nil
 	out.TwoFactor = p.cfg.TwoFactor != nil
 	if s := tenantOf(r); s != nil {
-		out.Tenants, out.Tenant = s.all, &s.current
+		out.Tenants, out.Tenant, out.TenantLabel = s.all, &s.current, p.cfg.Tenancy.Label
 	}
 	out.Settings = len(p.cfg.Settings) > 0 && p.settingsAllowed(r) == nil
 	for _, res := range p.visible(r) {
-		meta, table := res.Meta(), tableFor(r, res)
+		meta, table := metaFor(r, res), tableFor(r, res)
 		editable := len(formOf(res)) > 0
 		label := meta.Label
 		if label == "" {
@@ -239,7 +242,7 @@ func (p *Panel) schemaFor(r *web.Request) schemaResponse {
 			Group:       meta.Group,
 			SoftDeletes: meta.SoftDeletes && editable,
 			Import:      meta.Import && editable,
-			Searchable:  len(searchColumns(table, metaFor(r, res))) > 0,
+			Searchable:  len(searchColumns(table, meta)) > 0,
 			Table:       table,
 			Form:        fieldSpecs(formFor(r, res)),
 			Filters:     filtersFor(r, res),
@@ -305,11 +308,13 @@ func (p *Panel) listPage(r *web.Request, res Resource, params url.Values) *web.R
 	}
 
 	table, meta := tableFor(r, res), metaFor(r, res)
+	q.Also = conditionColumns(res)
 	page, err := res.list(r, res, q, table, meta)
 	if err != nil {
 		return web.Fail(errors.Join(errors.New("admin"), err))
 	}
-	if page.Summary, err = res.summarize(r, res, q, table, meta); err != nil {
+	markUnavailable(res, page.Data, columnNames(table))
+	if page.Summary, err = res.summarize(r, res, q, table, meta, page.matched); err != nil {
 		return web.Fail(err)
 	}
 	if page.Labels, err = p.relationLabels(r, res, table, page.Data); err != nil {
@@ -368,9 +373,20 @@ func (p *Panel) show(r *web.Request) *web.Response {
 			cols = append(cols, f.Spec().Name)
 		}
 	}
+	// The version comes from the same read as the values. Read after them, it
+	// could be that of a save made in between: the form would show the old
+	// values under the new version, and write them back without a conflict.
+	shown := slices.Contains(cols, updatedAt)
+	if !shown && lg.HasColumn(res.modelType(), updatedAt) {
+		cols = append(cols, updatedAt)
+	}
 	values, err := res.find(r, res, r.PathValue("id"), cols)
 	if err != nil {
 		return failRecord(err)
+	}
+	version := versionOf(values)
+	if !shown {
+		delete(values, updatedAt)
 	}
 	for _, f := range fields {
 		if s := f.Spec(); s.Translatable && values[s.Name] != nil {
@@ -404,7 +420,7 @@ func (p *Panel) show(r *web.Request) *web.Response {
 		}
 	}
 
-	// A BelongsToMany value is its linked ids; choices labels them...
+	// A BelongsToMany value is its linked ids; choices labels them.
 	choices := map[string][]field.Option{}
 	for _, f := range fields {
 		spec := f.Spec()
@@ -441,7 +457,7 @@ func (p *Panel) show(r *web.Request) *web.Response {
 		}
 	}
 
-	return web.JSON(map[string]any{"data": values, "labels": labels, "choices": choices, "urls": fileURLs(r, fields, values), "version": p.version(r, res, r.PathValue("id"))})
+	return web.JSON(map[string]any{"data": values, "labels": labels, "choices": choices, "urls": fileURLs(r, fields, values), "version": version})
 }
 
 func (p *Panel) store(r *web.Request) *web.Response {
@@ -561,7 +577,7 @@ func (p *Panel) updateRecord(r *web.Request) *web.Response {
 	}
 
 	// The version is checked again with the row locked: an edit saved since
-	// the check above is not overwritten...
+	// the check above is not overwritten.
 	picked, err := p.saveForm(r, res, fields, values, seen != "", func(tr *web.Request) (string, error) {
 		if seen != "" {
 			current, err := res.lockedVersion(tr, res, key)
@@ -575,7 +591,9 @@ func (p *Panel) updateRecord(r *web.Request) *web.Response {
 		return key, res.update(tr, res, key, values)
 	})
 	if errors.Is(err, errStale) {
-		return p.conflict(r, res, key, p.version(r, res, key))
+		// Without a version the answer still says that there is a conflict.
+		current, _ := p.version(r, res, key)
+		return p.conflict(r, res, key, current)
 	}
 	if resp := brokeUnique(err, fields); resp != nil {
 		return resp
@@ -602,7 +620,7 @@ func (p *Panel) destroy(r *web.Request) *web.Response {
 	key := r.PathValue("id")
 	title := p.titleFor(r, res, key)
 	if err := p.deleting(r, res, key, !res.Meta().SoftDeletes, res.remove); err != nil {
-		return failRecord(err)
+		return failDelete(err)
 	}
 	p.logActivity(r, res, key, title, activityDeleted, nil)
 	return web.NoContent()
@@ -652,9 +670,15 @@ func (p *Panel) fieldOptions(r *web.Request) *web.Response {
 	if target == "" {
 		return web.Abort(http.StatusNotFound)
 	}
+	return p.optionsOf(r, target, display)
+}
+
+// optionsOf answers a picker with the records of the resource target, as
+// display labels them: those matching ?q=, or the ?ids= it already holds.
+func (p *Panel) optionsOf(r *web.Request, target, display string) *web.Response {
 	related, ok := p.bySlug[target]
 	if !ok {
-		return web.Fail(fmt.Errorf("admin: %s belongs to unknown resource %q", name, target))
+		return web.Fail(fmt.Errorf("admin: a picker names unknown resource %q", target))
 	}
 
 	var ids []string
@@ -700,8 +724,11 @@ const maxBody = 1 << 20
 
 func readBody(r *web.Request) (map[string]any, *web.Response) {
 	body := map[string]any{}
-	dec := json.NewDecoder(io.LimitReader(r.Body, maxBody))
-	if err := dec.Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+	limited := &io.LimitedReader{R: r.Body, N: maxBody + 1}
+	if err := json.NewDecoder(limited).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
+		if limited.N == 0 {
+			return nil, web.JSON(map[string]string{"message": "This is more than the panel takes in one save (1 MB). Shorten the text, or put large files in a file field."}).WithStatus(http.StatusRequestEntityTooLarge)
+		}
 		return nil, web.JSON(map[string]string{"message": "The request body must be a JSON object."}).WithStatus(http.StatusBadRequest)
 	}
 	return body, nil
@@ -735,6 +762,16 @@ func brokeUnique(err error, fields []field.Field) *web.Response {
 	return web.JSON(map[string]any{"message": "A record with these values already exists."}).WithStatus(http.StatusUnprocessableEntity)
 }
 
+// failDelete answers a delete that a foreign key stopped with a sentence,
+// never with the database's message (which quotes the SQL).
+func failDelete(err error) *web.Response {
+	if lg.IsForeignKeyViolation(err) {
+		return web.JSON(map[string]any{"message": "Other records still use this one, so it cannot be deleted. Delete or move those first."}).
+			WithStatus(http.StatusUnprocessableEntity)
+	}
+	return failRecord(err)
+}
+
 // failRecord answers 404 for a missing record and passes other errors on.
 func failRecord(err error) *web.Response {
 	if errors.Is(err, errNotFound) {
@@ -762,20 +799,19 @@ func atoi(s string, fallback int) int {
 // version is what an edit form saw of the record: its updated_at, or "" for
 // a model without one. Sent back as "_version", it lets a save notice that
 // someone else changed the record in the meantime.
-func (p *Panel) version(r *web.Request, res Resource, key string) string {
-	if !lg.HasColumn(res.modelType(), "updated_at") {
-		return ""
+func (p *Panel) version(r *web.Request, res Resource, key string) (string, error) {
+	if !lg.HasColumn(res.modelType(), updatedAt) {
+		return "", nil
 	}
-	values, err := res.find(r, res, key, []string{"updated_at"})
-	if err != nil {
-		return ""
-	}
-	return versionOf(values)
+	values, err := res.find(r, res, key, []string{updatedAt})
+	return versionOf(values), err
 }
+
+const updatedAt = "updated_at"
 
 // versionOf is a record's version: its updated_at, to the nanosecond.
 func versionOf(values map[string]any) string {
-	if t, ok := deref(values["updated_at"]).(time.Time); ok {
+	if t, ok := deref(values[updatedAt]).(time.Time); ok {
 		return t.UTC().Format(time.RFC3339Nano)
 	}
 	return ""
@@ -795,7 +831,10 @@ func (p *Panel) checkVersion(r *web.Request, res Resource, key string, body map[
 	if seen == "" {
 		return nil
 	}
-	current := p.version(r, res, key)
+	current, err := p.version(r, res, key)
+	if err != nil {
+		return failRecord(err)
+	}
 	if current == "" || current == seen {
 		return nil
 	}
@@ -838,6 +877,9 @@ func (p *Panel) bootList(r *web.Request) string {
 	}
 	if params.Get("per_page") == "" {
 		params.Set("per_page", strconv.Itoa(defaultPerPage))
+	}
+	if isSearch(params) && count(r, "search", searchRate) != nil {
+		return "" // the browser asks for it itself, and is told to wait
 	}
 	resp := p.listPage(r, res, params)
 	if resp.Status != 0 && resp.Status != http.StatusOK || resp.Body == nil {

@@ -1,0 +1,866 @@
+== belongs to
+create, left out: count = <nil> null
+edit, left out: nothing
+count = <nil> null
+    null   ""   "  "
+count refused [{"rule":"exists"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+count = string "1"
+    1
+count = string "2"
+    2
+== belongs to many
+create, left out: others = []string []
+edit, left out: nothing
+others = []string []
+    null   []
+others refused [{"rule":"exists"}]
+    ""   "  "   "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+others = []string ["1","2"]
+    [1,2]
+== belongs to many req.
+create, left out: others refused [{"rule":"required"}]
+edit, left out: nothing
+others refused [{"rule":"required"}]
+    null   []
+others refused [{"rule":"exists"}]
+    ""   "  "   "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+others = []string ["1","2"]
+    [1,2]
+== belongs to required
+create, left out: count refused [{"rule":"required"}]
+edit, left out: nothing
+count refused [{"rule":"required"}]
+    null   ""   "  "
+count refused [{"rule":"exists"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+count = string "1"
+    1
+count = string "2"
+    2
+== checkbox list max 2
+create, left out: kind = <nil> null
+edit, left out: nothing
+kind = <nil> null
+    null   ""   "  "   "[]"   []
+kind = string "[\"a\"]"
+    "a"   ["a"]
+kind refused [{"rule":"in"}]
+    " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "../secret"   "others/1.png"   "{"   {}   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+kind = string "[\"a\",\"b\"]"
+    "a, b,,a"
+kind = string "[\"a\",\"3\"]"
+    "Letter A, 3"
+kind refused [{"rule":"max_items","value":2}]
+    ["a","b","3"]
+== color
+create, left out: name = <nil> null
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "
+name refused [{"rule":"regex"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"
+name as it was sent
+    "#0e7c66"
+name refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== date
+create, left out: name = <nil> null
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "
+name refused [{"rule":"date"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+name = time.Time "2026-12-17T00:00:00Z"
+    "2026-12-17"   "17.12.2026"
+name = time.Time "2026-12-17T09:30:00Z"
+    "2026-12-17T09:30"
+== datetime required
+create, left out: name refused [{"rule":"required"}]
+edit, left out: nothing
+name refused [{"rule":"required"}]
+    null   ""   "  "
+name refused [{"rule":"date"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+name = time.Time "2026-12-17T00:00:00Z"
+    "2026-12-17"   "17.12.2026"
+name = time.Time "2026-12-17T09:30:00Z"
+    "2026-12-17T09:30"
+== default
+create, left out: name = string "preset"
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "
+name as it was sent
+    "a"   "abcdef"   "ABC"   "taken"   "free"   "on"   "off"   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"
+name = string "abc"
+    " abc "
+name = string "true"
+    true
+name = string "false"
+    false
+name = string "0"
+    0
+name = string "1"
+    1
+name = string "2"
+    2
+name = string "3"
+    3
+name = string "99"
+    99
+name = string "2.5"
+    2.5
+name refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== default number
+create, left out: count = float64 5
+edit, left out: nothing
+count = <nil> null
+    null   ""   "  "
+count refused [{"rule":"number"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   "1.234,50"   "1e999"   "NaN"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+count = float64 0
+    0
+count = float64 1
+    1
+count = float64 2
+    2
+count = float64 3
+    3
+count = float64 99
+    99
+count refused [{"rule":"integer"}]
+    2.5   "2,5"   "2.50"
+count = float64 -4
+    "-4"
+== email
+create, left out: name = <nil> null
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "
+name refused [{"rule":"email"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"
+name as it was sent
+    "ada@example.com"
+name refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== file
+create, left out: name = <nil> null
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "
+name refused [{"rule":"file_path"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   "on"   "off"   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"
+name refused [{"rule":"string"}]
+    true   false   0   1   2   3   99   2.5   []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== files max 2
+create, left out: name = <nil> null
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "   "[]"   []
+name refused [{"rule":"file_path"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "{"   {}   ["a"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+name refused [{"rule":"max_items","value":2}]
+    ["a","b","3"]
+== hidden
+create, left out: name = <nil> null
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "
+name as it was sent
+    "a"   "abcdef"   "ABC"   "taken"   "free"   "on"   "off"   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"
+name = string "abc"
+    " abc "
+name = string "true"
+    true
+name = string "false"
+    false
+name = string "0"
+    0
+name = string "1"
+    1
+name = string "2"
+    2
+name = string "3"
+    3
+name = string "99"
+    99
+name = string "2.5"
+    2.5
+name refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== key value max 2
+create, left out: name = <nil> null
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "   "[]"   []   [{}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   [{"path":"others/1.png"}]   [{"id":9}]
+name refused [{"rule":"key_value"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "{"   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}
+name = string "[{\"key\":\"k\",\"value\":\"v\"}]"
+    [{"key":"k","value":"v"}]
+name refused [{"rule":"max_items","value":2}]
+    [{"key":"a"},{"key":"b"},{"key":"c"}]
+== markdown
+create, left out: name = <nil> null
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "
+name as it was sent
+    "a"   "abcdef"   "ABC"   "taken"   "free"   "on"   "off"   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"
+name = string "abc"
+    " abc "
+name = string "true"
+    true
+name = string "false"
+    false
+name = string "0"
+    0
+name = string "1"
+    1
+name = string "2"
+    2
+name = string "3"
+    3
+name = string "99"
+    99
+name = string "2.5"
+    2.5
+name refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== media
+create, left out: photos = admin.mediaList []
+edit, left out: nothing
+photos = admin.mediaList []
+    null   []
+photos refused [{"rule":"file_path"}]
+    ""   "  "   "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== money
+create, left out: price = <nil> null
+edit, left out: nothing
+price = <nil> null
+    null   ""   "  "
+price refused [{"rule":"money"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   "1e999"   "NaN"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+price = int64 0
+    0
+price = int64 1
+    1
+price = int64 2
+    2
+price = int64 3
+    3
+price = int64 99
+    99
+price refused [{"rule":"integer"}]
+    2.5
+price = int64 250
+    "2,5"   "2.50"
+price = int64 123450
+    "1.234,50"
+price = int64 -400
+    "-4"
+== money 1-10
+create, left out: price refused [{"rule":"required"}]
+edit, left out: nothing
+price refused [{"rule":"required"}]
+    null   ""   "  "
+price refused [{"rule":"money"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   "1e999"   "NaN"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+price refused [{"rule":"min","value":1}]
+    0   1   2   3   99   "-4"
+price refused [{"rule":"integer"}]
+    2.5
+price = int64 250
+    "2,5"   "2.50"
+price refused [{"rule":"max","value":10}]
+    "1.234,50"
+== number
+create, left out: ratio = <nil> null
+edit, left out: nothing
+ratio = <nil> null
+    null   ""   "  "
+ratio refused [{"rule":"number"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   "1.234,50"   "1e999"   "NaN"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+ratio = float64 0
+    0
+ratio = float64 1
+    1
+ratio = float64 2
+    2
+ratio = float64 3
+    3
+ratio = float64 99
+    99
+ratio = float64 2.5
+    2.5   "2,5"   "2.50"
+ratio = float64 -4
+    "-4"
+== number whole 1-10
+create, left out: count refused [{"rule":"required"}]
+edit, left out: nothing
+count refused [{"rule":"required"}]
+    null   ""   "  "
+count refused [{"rule":"number"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   "1.234,50"   "1e999"   "NaN"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+count refused [{"rule":"min","value":1}]
+    0   "-4"
+count = float64 1
+    1
+count = float64 2
+    2
+count = float64 3
+    3
+count refused [{"rule":"max","value":10}]
+    99
+count refused [{"rule":"integer"}]
+    2.5   "2,5"   "2.50"
+== only on create
+create, left out: name = <nil> null
+edit, left out: nothing
+create: name = <nil> null; edit: nothing
+    null   ""   "  "
+create: name = string "a"; edit: nothing
+    "a"
+create: name = string "abc"; edit: nothing
+    " abc "
+create: name = string "abcdef"; edit: nothing
+    "abcdef"
+create: name = string "ABC"; edit: nothing
+    "ABC"
+create: name = string "taken"; edit: nothing
+    "taken"
+create: name = string "free"; edit: nothing
+    "free"
+create: name = string "true"; edit: nothing
+    true
+create: name = string "false"; edit: nothing
+    false
+create: name = string "on"; edit: nothing
+    "on"
+create: name = string "off"; edit: nothing
+    "off"
+create: name = string "0"; edit: nothing
+    0
+create: name = string "1"; edit: nothing
+    1
+create: name = string "2"; edit: nothing
+    2
+create: name = string "3"; edit: nothing
+    3
+create: name = string "99"; edit: nothing
+    99
+create: name = string "2.5"; edit: nothing
+    2.5
+create: name = string "2,5"; edit: nothing
+    "2,5"
+create: name = string "2.50"; edit: nothing
+    "2.50"
+create: name = string "1.234,50"; edit: nothing
+    "1.234,50"
+create: name = string "1e999"; edit: nothing
+    "1e999"
+create: name = string "NaN"; edit: nothing
+    "NaN"
+create: name = string "-4"; edit: nothing
+    "-4"
+create: name = string "ada@example.com"; edit: nothing
+    "ada@example.com"
+create: name = string "ada@example"; edit: nothing
+    "ada@example"
+create: name = string "Ada <ada@example.com>"; edit: nothing
+    "Ada <ada@example.com>"
+create: name = string "#0e7c66"; edit: nothing
+    "#0e7c66"
+create: name = string "<b>x</b><script>y</script>"; edit: nothing
+    "<b>x</b><script>y</script>"
+create: name = string "2026-12-17"; edit: nothing
+    "2026-12-17"
+create: name = string "2026-12-17T09:30"; edit: nothing
+    "2026-12-17T09:30"
+create: name = string "17.12.2026"; edit: nothing
+    "17.12.2026"
+create: name = string "2026-13-01"; edit: nothing
+    "2026-13-01"
+create: name = string "9:30"; edit: nothing
+    "9:30"
+create: name = string "25:00"; edit: nothing
+    "25:00"
+create: name = string "a, b,,a"; edit: nothing
+    "a, b,,a"
+create: name = string "Letter A, 3"; edit: nothing
+    "Letter A, 3"
+create: name = string "../secret"; edit: nothing
+    "../secret"
+create: name = string "others/1.png"; edit: nothing
+    "others/1.png"
+create: name = string "[]"; edit: nothing
+    "[]"
+create: name = string "{"; edit: nothing
+    "{"
+create: name refused [{"rule":"string"}]; edit: nothing
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== only on edit
+create, left out: nothing
+edit, left out: nothing
+create: nothing; edit: name = <nil> null
+    null   ""   "  "
+create: nothing; edit: name = string "a"
+    "a"
+create: nothing; edit: name = string "abc"
+    " abc "
+create: nothing; edit: name = string "abcdef"
+    "abcdef"
+create: nothing; edit: name = string "ABC"
+    "ABC"
+create: nothing; edit: name = string "taken"
+    "taken"
+create: nothing; edit: name = string "free"
+    "free"
+create: nothing; edit: name = string "true"
+    true
+create: nothing; edit: name = string "false"
+    false
+create: nothing; edit: name = string "on"
+    "on"
+create: nothing; edit: name = string "off"
+    "off"
+create: nothing; edit: name = string "0"
+    0
+create: nothing; edit: name = string "1"
+    1
+create: nothing; edit: name = string "2"
+    2
+create: nothing; edit: name = string "3"
+    3
+create: nothing; edit: name = string "99"
+    99
+create: nothing; edit: name = string "2.5"
+    2.5
+create: nothing; edit: name = string "2,5"
+    "2,5"
+create: nothing; edit: name = string "2.50"
+    "2.50"
+create: nothing; edit: name = string "1.234,50"
+    "1.234,50"
+create: nothing; edit: name = string "1e999"
+    "1e999"
+create: nothing; edit: name = string "NaN"
+    "NaN"
+create: nothing; edit: name = string "-4"
+    "-4"
+create: nothing; edit: name = string "ada@example.com"
+    "ada@example.com"
+create: nothing; edit: name = string "ada@example"
+    "ada@example"
+create: nothing; edit: name = string "Ada <ada@example.com>"
+    "Ada <ada@example.com>"
+create: nothing; edit: name = string "#0e7c66"
+    "#0e7c66"
+create: nothing; edit: name = string "<b>x</b><script>y</script>"
+    "<b>x</b><script>y</script>"
+create: nothing; edit: name = string "2026-12-17"
+    "2026-12-17"
+create: nothing; edit: name = string "2026-12-17T09:30"
+    "2026-12-17T09:30"
+create: nothing; edit: name = string "17.12.2026"
+    "17.12.2026"
+create: nothing; edit: name = string "2026-13-01"
+    "2026-13-01"
+create: nothing; edit: name = string "9:30"
+    "9:30"
+create: nothing; edit: name = string "25:00"
+    "25:00"
+create: nothing; edit: name = string "a, b,,a"
+    "a, b,,a"
+create: nothing; edit: name = string "Letter A, 3"
+    "Letter A, 3"
+create: nothing; edit: name = string "../secret"
+    "../secret"
+create: nothing; edit: name = string "others/1.png"
+    "others/1.png"
+create: nothing; edit: name = string "[]"
+    "[]"
+create: nothing; edit: name = string "{"
+    "{"
+create: nothing; edit: name refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== password min
+create, left out: name refused [{"rule":"required"}]
+edit, left out: nothing
+create: name refused [{"rule":"required"}]; edit: nothing
+    null   ""
+name refused [{"rule":"min_length","value":3}]
+    "  "   "a"   "on"   0   1   2   3   99   "-4"   "[]"   "{"
+name = (hashed)
+    " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "off"   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"
+name refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== radio required
+create, left out: kind refused [{"rule":"required"}]
+edit, left out: nothing
+kind refused [{"rule":"required"}]
+    null   ""   "  "
+kind as it was sent
+    "a"
+kind refused [{"rule":"in"}]
+    " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"
+kind = string "3"
+    3
+kind refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== read-only
+create, left out: nothing
+edit, left out: nothing
+nothing
+    null   ""   "  "   "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== read-only default
+create, left out: name = string "preset"
+edit, left out: nothing
+create: name = string "preset"; edit: nothing
+    null   ""   "  "   "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== repeater
+create, left out: name = <nil> null
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "   "[]"   []
+name = <nil> null; name refused [{"rule":"repeater"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "{"   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}
+name = <nil> null; name.0.a refused [{"rule":"required"}]
+    [{}]   [{"key":"k","value":"v"}]   [{"key":"","value":"v"}]   [{"on":true}]   [{"path":"others/1.png"}]   [{"id":9}]
+name = <nil> null; name.0.a refused [{"rule":"required"}]; name.1.a refused [{"rule":"required"}]
+    [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"on":false},{"on":true,"why":"so"}]
+name = <nil> null; name.0.a refused [{"rule":"required"}]; name.1.a refused [{"rule":"required"}]; name.2.a refused [{"rule":"required"}]
+    [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"on":1},{},{}]
+name = string "[{\"a\":\"x\",\"n\":7}]"
+    [{"a":"x"}]
+name = <nil> null; name.0.a refused [{"rule":"required"}]; name.1.n refused [{"rule":"number"}]
+    [{"a":""},{"a":"y","n":"z"}]
+== repeater 1-2 required
+create, left out: name = <nil> null; name refused [{"rule":"required"}]
+edit, left out: nothing
+name = <nil> null; name refused [{"rule":"required"}]
+    null   ""   "  "   "[]"   []
+name = <nil> null; name refused [{"rule":"repeater"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "{"   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}
+name = string "[{\"on\":false}]"
+    [{}]   [{"key":"k","value":"v"}]   [{"key":"","value":"v"}]   [{"a":"x"}]   [{"path":"others/1.png"}]   [{"id":9}]
+name = string "[{\"on\":false},{\"on\":false}]"
+    [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"a":""},{"a":"y","n":"z"}]
+name = <nil> null; name refused [{"rule":"max_items","value":2}]
+    [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"on":1},{},{}]
+name = <nil> null; name.0.why refused [{"rule":"required"}]
+    [{"on":true}]
+name = string "[{\"on\":false},{\"on\":true,\"why\":\"so\"}]"
+    [{"on":false},{"on":true,"why":"so"}]
+== rich text max
+create, left out: name = <nil> null
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "
+name as it was sent
+    "a"   "abcdef"   "ABC"   "taken"   "free"   "on"   "off"   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "#0e7c66"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"
+name = string "abc"
+    " abc "
+name refused [{"rule":"string"}]
+    true   false   0   1   2   3   99   2.5   []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+name = string "Ada"
+    "Ada <ada@example.com>"
+name = string "<b>x</b>"
+    "<b>x</b><script>y</script>"
+== select
+create, left out: kind = <nil> null
+edit, left out: nothing
+kind = <nil> null
+    null   ""   "  "
+kind as it was sent
+    "a"
+kind refused [{"rule":"in"}]
+    " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"
+kind = string "3"
+    3
+kind refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== select open
+create, left out: kind = <nil> null
+edit, left out: nothing
+kind = <nil> null
+    null   ""   "  "
+kind as it was sent
+    "a"   "abcdef"   "ABC"   "taken"   "free"   "on"   "off"   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"
+kind = string "abc"
+    " abc "
+kind = string "true"
+    true
+kind = string "false"
+    false
+kind = string "0"
+    0
+kind = string "1"
+    1
+kind = string "2"
+    2
+kind = string "3"
+    3
+kind = string "99"
+    99
+kind = string "2.5"
+    2.5
+kind refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== slug
+create, left out: name = <nil> null
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "
+name as it was sent
+    "a"   "abcdef"   "taken"   "free"   "on"   "off"   "1e999"   "2026-12-17"   "2026-13-01"
+name = string "abc"
+    " abc "
+name refused [{"rule":"regex"}]
+    "ABC"   2.5   "2,5"   "2.50"   "1.234,50"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17T09:30"   "17.12.2026"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"
+name = string "true"
+    true
+name = string "false"
+    false
+name = string "0"
+    0
+name = string "1"
+    1
+name = string "2"
+    2
+name = string "3"
+    3
+name = string "99"
+    99
+name refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== tags max 6
+create, left out: name = <nil> null
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "   []
+name as it was sent
+    "a"   "abcdef"   "ABC"   "taken"   "free"   "on"   "off"   "2.50"   "1e999"   "NaN"   "-4"   "9:30"   "25:00"   "[]"   "{"
+name = string "abc"
+    " abc "
+name refused [{"rule":"string"}]
+    true   false   0   1   2   3   99   2.5   {}   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+name = string "2, 5"
+    "2,5"
+name refused [{"rule":"max_length","value":6}]
+    "1.234,50"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "Letter A, 3"   "../secret"   "others/1.png"   ["a","b","3"]
+name = string "a, b"
+    "a, b,,a"
+name = string "a"
+    ["a"]
+name = string "a, z"
+    ["a","z"]
+== text
+create, left out: name = <nil> null
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "
+name as it was sent
+    "a"   "abcdef"   "ABC"   "taken"   "free"   "on"   "off"   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"
+name = string "abc"
+    " abc "
+name = string "true"
+    true
+name = string "false"
+    false
+name = string "0"
+    0
+name = string "1"
+    1
+name = string "2"
+    2
+name = string "3"
+    3
+name = string "99"
+    99
+name = string "2.5"
+    2.5
+name refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== text regex
+create, left out: name = <nil> null
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "
+name as it was sent
+    "a"   "abcdef"   "taken"   "free"   "on"   "off"
+name = string "abc"
+    " abc "
+name refused [{"rule":"regex"}]
+    "ABC"   0   1   2   3   99   2.5   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"
+name = string "true"
+    true
+name = string "false"
+    false
+name refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== text required 2-5
+create, left out: name refused [{"rule":"required"}]
+edit, left out: nothing
+name refused [{"rule":"required"}]
+    null   ""   "  "
+name refused [{"rule":"min_length","value":2}]
+    "a"   0   1   2   3   "{"
+name = string "abc"
+    " abc "
+name refused [{"rule":"max_length","value":5}]
+    "abcdef"   "1.234,50"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"
+name as it was sent
+    "ABC"   "taken"   "free"   "on"   "off"   "2,5"   "2.50"   "1e999"   "NaN"   "-4"   "9:30"   "25:00"   "[]"
+name = string "true"
+    true
+name = string "false"
+    false
+name = string "99"
+    99
+name = string "2.5"
+    2.5
+name refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== text unique
+create, left out: code = <nil> null
+edit, left out: nothing
+code = <nil> null
+    null   ""   "  "
+code as it was sent
+    "a"   "abcdef"   "ABC"   "on"   "off"   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"
+code = string "abc"
+    " abc "
+create: code refused [{"rule":"unique"}]; edit: code = string "taken"
+    "taken"
+code refused [{"rule":"unique"}]
+    "free"
+code = string "true"
+    true
+code = string "false"
+    false
+code = string "0"
+    0
+code = string "1"
+    1
+code = string "2"
+    2
+code = string "3"
+    3
+code = string "99"
+    99
+code = string "2.5"
+    2.5
+code refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== text unique 6+
+create, left out: code = <nil> null
+edit, left out: nothing
+code = <nil> null
+    null   ""   "  "
+code refused [{"rule":"min_length","value":6}]
+    "a"   " abc "   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   3   99   2.5   "2,5"   "2.50"   "1e999"   "NaN"   "-4"   "9:30"   "25:00"   "[]"   "{"
+code as it was sent
+    "abcdef"   "1.234,50"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"
+code refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== textarea max
+create, left out: name = <nil> null
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "
+name as it was sent
+    "a"   "ABC"   "taken"   "free"   "on"   "off"   "2,5"   "2.50"   "1e999"   "NaN"   "-4"   "9:30"   "25:00"   "[]"   "{"
+name = string "abc"
+    " abc "
+name refused [{"rule":"max_length","value":5}]
+    "abcdef"   "1.234,50"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"
+name = string "true"
+    true
+name = string "false"
+    false
+name = string "0"
+    0
+name = string "1"
+    1
+name = string "2"
+    2
+name = string "3"
+    3
+name = string "99"
+    99
+name = string "2.5"
+    2.5
+name refused [{"rule":"string"}]
+    []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+== time
+create, left out: name = <nil> null
+edit, left out: nothing
+name = <nil> null
+    null   ""   "  "
+name refused [{"rule":"time"}]
+    "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   true   false   "on"   "off"   0   1   2   3   99   2.5   "2,5"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+name = string "02:50"
+    "2.50"
+name = string "09:30"
+    "9:30"
+== toggle
+create, left out: name = bool false
+edit, left out: nothing
+name = bool false
+    null   ""   false   "off"   0
+name refused [{"rule":"boolean"}]
+    "  "   "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+name = bool true
+    true   "on"   1   2   3   99   2.5
+== toggle required
+create, left out: name = bool false
+edit, left out: nothing
+name = bool false
+    null   ""   false   "off"   0
+name refused [{"rule":"boolean"}]
+    "  "   "a"   " abc "   "abcdef"   "ABC"   "taken"   "free"   "2,5"   "2.50"   "1.234,50"   "1e999"   "NaN"   "-4"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "9:30"   "25:00"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   "[]"   "{"   []   {}   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":"Tea","tr":"Çay"}   {"tr":"Çay"}   {"en":"T"}   {"en":5}   {"en":"Coffee"}   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+name = bool true
+    true   "on"   1   2   3   99   2.5
+== translatable 2-5
+create, left out: title refused [{"rule":"required"}]
+edit, left out: nothing
+title refused [{"rule":"required"}]
+    null   ""   "  "   {}   {"tr":"Çay"}
+title refused [{"rule":"min_length","value":2}]
+    "a"   "{"   {"en":"T"}   {"en":5}
+create: title = string "{\"en\":\"abc\"}"; edit: title = string "{\"en\":\"abc\",\"tr\":\"Çay\"}"
+    " abc "
+title refused [{"rule":"max_length","value":5}]
+    "abcdef"   "1.234,50"   "ada@example.com"   "ada@example"   "Ada <ada@example.com>"   "#0e7c66"   "<b>x</b><script>y</script>"   "2026-12-17"   "2026-12-17T09:30"   "17.12.2026"   "2026-13-01"   "a, b,,a"   "Letter A, 3"   "../secret"   "others/1.png"   {"en":"Coffee"}
+create: title = string "{\"en\":\"ABC\"}"; edit: title = string "{\"en\":\"ABC\",\"tr\":\"Çay\"}"
+    "ABC"
+create: title = string "{\"en\":\"taken\"}"; edit: title = string "{\"en\":\"taken\",\"tr\":\"Çay\"}"
+    "taken"
+create: title = string "{\"en\":\"free\"}"; edit: title = string "{\"en\":\"free\",\"tr\":\"Çay\"}"
+    "free"
+title refused [{"rule":"string"}]
+    true   false   0   1   2   3   99   2.5   []   ["a"]   ["a","b","3"]   ["a","z"]   [1,2]   [1,99]   [true]   [null]   [{}]   [{"key":"k","value":"v"}]   [{"key":"k","value":1},{"key":"k","value":"2"}]   [{"key":"","value":"v"}]   [{"key":"a"},{"key":"b"},{"key":"c"}]   [{"a":"x"}]   [{"a":""},{"a":"y","n":"z"}]   [{"on":true}]   [{"on":false},{"on":true,"why":"so"}]   [{"on":1},{},{}]   {"en":["x"]}   [{"path":"others/1.png"}]   [{"id":9}]
+create: title = string "{\"en\":\"on\"}"; edit: title = string "{\"en\":\"on\",\"tr\":\"Çay\"}"
+    "on"
+create: title = string "{\"en\":\"off\"}"; edit: title = string "{\"en\":\"off\",\"tr\":\"Çay\"}"
+    "off"
+create: title = string "{\"en\":\"2,5\"}"; edit: title = string "{\"en\":\"2,5\",\"tr\":\"Çay\"}"
+    "2,5"
+create: title = string "{\"en\":\"2.50\"}"; edit: title = string "{\"en\":\"2.50\",\"tr\":\"Çay\"}"
+    "2.50"
+create: title = string "{\"en\":\"1e999\"}"; edit: title = string "{\"en\":\"1e999\",\"tr\":\"Çay\"}"
+    "1e999"
+create: title = string "{\"en\":\"NaN\"}"; edit: title = string "{\"en\":\"NaN\",\"tr\":\"Çay\"}"
+    "NaN"
+create: title = string "{\"en\":\"-4\"}"; edit: title = string "{\"en\":\"-4\",\"tr\":\"Çay\"}"
+    "-4"
+create: title = string "{\"en\":\"9:30\"}"; edit: title = string "{\"en\":\"9:30\",\"tr\":\"Çay\"}"
+    "9:30"
+create: title = string "{\"en\":\"25:00\"}"; edit: title = string "{\"en\":\"25:00\",\"tr\":\"Çay\"}"
+    "25:00"
+create: title = string "{\"en\":\"[]\"}"; edit: title = string "{\"en\":\"[]\",\"tr\":\"Çay\"}"
+    "[]"
+title = string "{\"en\":\"Tea\",\"tr\":\"Çay\"}"
+    {"en":"Tea","tr":"Çay"}

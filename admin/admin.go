@@ -49,7 +49,8 @@ type Config struct {
 	// look; other themes keep their palettes. Pick one dark enough to read
 	// on white; dark mode uses a lighter mix of it. ADMIN_COLOR sets it.
 	Color string
-	// Favicon is the tab icon, an absolute path or an http(s) URL.
+	// Favicon is the tab icon, an absolute path or an http(s) URL. Without
+	// one the tab shows the first letter of Brand on Color.
 	Favicon string
 	// Locale is the panel's language for users who have not picked one in
 	// the user menu: "en" (the default), "tr", or "auto" for the browser's
@@ -330,10 +331,13 @@ func (p *Panel) Register(app *laravel.Registrar) error {
 	}
 	if p.usesUploads() {
 		app.Schedule(func(_ context.Context, s *schedule.Schedule) {
+			// At seventeen past: apps put their own hourly work at the
+			// top of the hour, and in a test the tasks of one minute share
+			// the test's transaction.
 			s.Call("admin-prune-uploads", func(ctx context.Context) error {
 				_, err := p.pruneUploads(ctx)
 				return err
-			}).Hourly()
+			}).HourlyAt(17)
 		})
 	}
 	app.Web(p.routes)

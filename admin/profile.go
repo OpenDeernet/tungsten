@@ -1,8 +1,12 @@
 package admin
 
 import (
+	"errors"
 	"fmt"
+	"log/slog"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 
 	"go.laravel.com/auth"
@@ -126,19 +130,44 @@ func (p *Panel) updateProfile(r *web.Request) *web.Response {
 	// sign this browser out as well.
 	password, changing := "", false
 	if _, ok := values[accountPassword]; ok && isPasswordField(page.fields, accountPassword) {
-		password, _ = body[accountPassword].(string)
+		// As the form's rules read it: a number sent for it is its digits.
+		// Asserted to a string it would be "", an account anyone could open.
+		plain, _ := textOf(field.Spec{Type: "password"}, body[accountPassword])
+		password, _ = plain.(string)
 		delete(values, accountPassword)
 		changing = true
 	}
-	if len(values) > 0 {
-		if err := page.res.update(r, page.res, id, values); err != nil {
-			return failRecord(err)
+	// Together or not at all: an error must not leave half of the form saved.
+	err = p.inTransaction(r, changing && len(values) > 0, func(r *web.Request) error {
+		if len(values) > 0 {
+			if err := page.res.update(r, page.res, id, values); err != nil {
+				return err
+			}
 		}
+		if changing {
+			if password == "" {
+				return errors.New("admin: an empty password reached the profile's save")
+			}
+			return lg.UpdatePassword(r, password)
+		}
+		return nil
+	})
+	if err != nil {
+		return failRecord(err)
 	}
 	if changing {
-		if err := lg.UpdatePassword(r, password); err != nil {
-			return web.Fail(err)
+		// A reset link asked for before the change must not undo it.
+		if err := lg.ForgetResetLink(r, id); err != nil {
+			slog.ErrorContext(r, "admin: the user's open password reset link still works, up to an hour after it was sent", "error", err)
 		}
+	}
+	changed := slices.Collect(maps.Keys(values))
+	if changing {
+		changed = append(changed, accountPassword)
+	}
+	if len(changed) > 0 {
+		slices.Sort(changed)
+		p.logAccount(r, "profile", changed...)
 	}
 	return web.JSON(map[string]any{"saved": true})
 }

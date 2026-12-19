@@ -80,8 +80,18 @@ func (c *resourceCommand) Run(ctx context.Context, con *console.Console) error {
 	}
 
 	con.Successf("Created %s", path)
-	con.Linef("Review the guessed fields, then add %s.%s{} to admin.Config.Resources in bootstrap/app.go.", filepath.Base(c.out), gen.Plural(name))
+	con.Linef("Review the guessed fields, then add %s.", registerHint(c.out, gen.Plural(name)))
 	return nil
+}
+
+// registerHint says where the new resource is listed: the panel.go the
+// installer writes beside it, or the app's own admin.New.
+func registerHint(out, typ string) string {
+	file := filepath.Join(out, "panel.go")
+	if src, err := os.ReadFile(file); err == nil && strings.Contains(string(src), ".Resources") {
+		return fmt.Sprintf("%s{} to c.Resources in %s", typ, filepath.ToSlash(file))
+	}
+	return fmt.Sprintf("%s.%s{} to admin.Config.Resources in bootstrap/app.go", filepath.Base(out), typ)
 }
 
 // modulePath reads the module path from a go.mod file.

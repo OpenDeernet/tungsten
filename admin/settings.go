@@ -123,7 +123,7 @@ func (p *Panel) updateSettings(r *web.Request) *web.Response {
 		return resp
 	}
 	// Only the settings the request sends are checked and stored: one left
-	// out keeps its value rather than falling back to its default...
+	// out keeps its value rather than falling back to its default.
 	var fields []field.Field
 	for _, f := range visibleFields(r, p.cfg.Settings) {
 		if _, sent := body[f.Spec().Name]; sent || !f.IsInput() {
@@ -160,18 +160,31 @@ func (p *Panel) updateSettings(r *web.Request) *web.Response {
 		if _, err := db.Table(settingsTable).Upsert(r, rows, []string{"name"}, []string{"value", "updated_at"}); err != nil {
 			return web.Fail(err)
 		}
+		// Names only: a setting may be a secret, and not every reader of the
+		// log may see each one.
+		names := make([]string, len(rows))
+		for i, row := range rows {
+			names[i] = row["name"].(string)
+		}
+		p.logPanel(r, settingsEntries, "", "settings", names...)
 	}
 	return web.JSON(map[string]any{"saved": true})
 }
 
-// checkSettings finds settings without a name, at startup.
+// checkSettings finds settings without a name, or of a type that settings
+// cannot keep, at startup.
 func (p *Panel) checkSettings() error {
 	for _, f := range p.cfg.Settings {
 		if f.IsInput() && f.Spec().Name == "" {
 			return fmt.Errorf("admin: a setting field has no name")
 		}
-		if t := f.Spec().Type; t == "belongs_to_many" || t == "file" {
-			return fmt.Errorf("admin: setting %q is a %s field, which settings do not support", f.Spec().Name, t)
+		switch s := f.Spec(); {
+		case s.Type == manyType || s.Type == "file" || s.Type == mediaType:
+			return fmt.Errorf("admin: setting %q is a %s field, which settings do not support: they keep values, not files or links to records", s.Name, s.Type)
+		case isSharedTags(s):
+			return fmt.Errorf("admin: setting %q has shared tags, which belong to records; leave out .Shared()", s.Name)
+		case s.Type == "password":
+			return fmt.Errorf("admin: setting %q is a password field, which is stored as a hash and cannot be read back; keep secrets in .env", s.Name)
 		}
 	}
 	return nil

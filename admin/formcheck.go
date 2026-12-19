@@ -1,0 +1,196 @@
+package admin
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/tungstengo/tungsten/admin/field"
+	"github.com/tungstengo/tungsten/admin/internal/lg"
+)
+
+// The checks every form passes when the panel starts, so that a mistake in
+// one stops the app with a message rather than showing up as a field that
+// silently does nothing.
+
+// keptColumns are the columns a form may show but never write.
+var keptColumns = []string{"id", "created_at", "updated_at", "deleted_at"}
+
+func (p *Panel) checkForms() error {
+	if err := p.checkProfile(); err != nil {
+		return err
+	}
+	checks := []func(Resource, []field.Field) error{
+		checkRepeaters, checkEditable, p.checkTranslatable, checkKeptColumns, checkMoney, checkConditions, checkSlugs,
+	}
+	for _, res := range p.cfg.Resources {
+		fields := formOf(res)
+		if err := checkLayout(fields); err != nil {
+			return fmt.Errorf("admin: form of %q: %w", res.Meta().Slug, err)
+		}
+		for _, check := range checks {
+			if err := check(res, fields); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func checkRepeaters(res Resource, fields []field.Field) error {
+	for _, f := range fields {
+		if f.Spec().Type == repeaterType {
+			if err := checkRepeater(res.Meta().Slug, f); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkKeptColumns refuses a form that writes what the panel keeps itself:
+// it could move a record to another id, or trash it past Can(OpDelete).
+func checkKeptColumns(res Resource, fields []field.Field) error {
+	for _, f := range fields {
+		if s := f.Spec(); f.IsInput() && !s.ReadOnly && slices.Contains(keptColumns, s.Name) {
+			return fmt.Errorf("admin: field %s of %q writes a column the panel keeps itself (%s); show it ReadOnly, or leave it out", s.Name, res.Meta().Slug, strings.Join(keptColumns, ", "))
+		}
+	}
+	return nil
+}
+
+// checkMoney refuses minor units in a float or text column: everything else
+// in the app would read them as a hundred times the amount.
+func checkMoney(res Resource, fields []field.Field) error {
+	for _, f := range fields {
+		if s := f.Spec(); s.Type == "money" && lg.HasColumn(res.modelType(), s.Name) && !lg.IsInteger(res.modelType(), s.Name) {
+			return fmt.Errorf("admin: Money field %s of %q needs an integer model field (minor units, e.g. int64 cents)", s.Name, res.Meta().Slug)
+		}
+	}
+	return nil
+}
+
+// checkConditions finds a VisibleWhen that names a field the form lacks, and
+// fields that wait for each other: none of them would ever be shown.
+func checkConditions(res Resource, fields []field.Field) error {
+	for _, f := range fields {
+		if s := f.Spec(); s.When != nil && !hasInput(fields, s.When.Field) {
+			return fmt.Errorf("admin: field %s of %q is VisibleWhen(%q), which is not a field of its form", s.Name, res.Meta().Slug, s.When.Field)
+		}
+	}
+	waits := map[string]string{}
+	for _, f := range fields {
+		if s := f.Spec(); s.When != nil {
+			waits[s.Name] = s.When.Field
+		}
+	}
+	for name := range waits {
+		at := name
+		for range waits {
+			if at = waits[at]; at == name {
+				return fmt.Errorf("admin: field %s of %q is VisibleWhen a field that waits for it in turn, so neither is ever shown", name, res.Meta().Slug)
+			}
+		}
+	}
+	return nil
+}
+
+// checkSlugs finds a Slug whose source the form lacks: the form fills it
+// from there as the user types.
+func checkSlugs(res Resource, fields []field.Field) error {
+	for _, f := range fields {
+		if s := f.Spec(); s.Type == "slug" && s.From != "" && !hasInput(fields, s.From) {
+			return fmt.Errorf("admin: Slug field %s of %q is made from %q, which is not a field of its form", s.Name, res.Meta().Slug, s.From)
+		}
+	}
+	return nil
+}
+
+func hasInput(fields []field.Field, name string) bool {
+	return slices.ContainsFunc(fields, func(f field.Field) bool { return f.IsInput() && f.Spec().Name == name })
+}
+
+// checkProfile holds the profile page's fields to the rules of a resource
+// form: each user writes their own row with them, so a kept column there
+// would let them move or trash it, and an upload field could never be
+// uploaded to.
+func (p *Panel) checkProfile() error {
+	if p.cfg.Profile == nil {
+		return nil
+	}
+	for _, f := range p.cfg.Profile.fields {
+		s := f.Spec()
+		if !f.IsInput() || s.ReadOnly {
+			continue
+		}
+		if slices.Contains(keptColumns, s.Name) {
+			return fmt.Errorf("admin: Profile field %s writes a column the panel keeps itself (%s); each user writes their own row with it", s.Name, strings.Join(keptColumns, ", "))
+		}
+		if s.Type == "file" || s.Type == mediaType {
+			return fmt.Errorf("admin: Profile field %s is a %s field; uploads go in a resource's form", s.Name, s.Type)
+		}
+	}
+	return nil
+}
+
+// checkLayout rejects a form layout the UI could not draw: Tabs mixed with
+// Steps, fields before the first Tab or Step, an empty Tab or Step, or a
+// grid outside 1–4 columns.
+func checkLayout(fields []field.Field) error {
+	var group string // "tab" or "step", once the form has one
+	seenInput, empty := false, ""
+	for _, f := range fields {
+		s := f.Spec()
+		switch s.Type {
+		case "tab", "step":
+			if group != "" && group != s.Type {
+				return errors.New("a form uses Tabs or Steps, not both")
+			}
+			if group == "" && seenInput {
+				return fmt.Errorf("fields come before the first %s %q; start the form with it", s.Type, s.Label)
+			}
+			if empty != "" {
+				return fmt.Errorf("%s %q has no fields", group, empty)
+			}
+			group, empty = s.Type, s.Label
+		default:
+			if f.IsInput() {
+				seenInput, empty = true, ""
+			}
+		}
+		if s.Columns < 0 || s.Columns > 4 || s.Span < 0 || s.Span > 4 {
+			return fmt.Errorf("%s %q: Columns and Span go from 1 to 4", s.Type, cmp.Or(s.Name, s.Label))
+		}
+	}
+	if empty != "" {
+		return fmt.Errorf("%s %q has no fields", group, empty)
+	}
+	return nil
+}
+
+// editableTypes are the form fields a table cell can edit in place.
+var editableTypes = []string{"text", "email", "number", "money", "select"}
+
+// checkEditable finds an Editable column the table could not save: no form
+// field of its name, one of another kind, or one the form would not write
+// on its own (read-only, or shown only while another field holds a value).
+func checkEditable(res Resource, fields []field.Field) error {
+	for _, c := range res.Table() {
+		s := c.Spec()
+		if !s.Editable {
+			continue
+		}
+		at := slices.IndexFunc(fields, func(f field.Field) bool { return f.IsInput() && f.Spec().Name == s.Name })
+		switch {
+		case at < 0:
+			return fmt.Errorf("admin: column %s of %q is Editable, but the form has no field %s to save it through", s.Name, res.Meta().Slug, s.Name)
+		case !slices.Contains(editableTypes, fields[at].Spec().Type):
+			return fmt.Errorf("admin: column %s of %q is Editable, but its field is a %s; a table cell edits text, email, number, money and select fields", s.Name, res.Meta().Slug, fields[at].Spec().Type)
+		case fields[at].Spec().ReadOnly, fields[at].Spec().When != nil, fields[at].Spec().Only == "create":
+			return fmt.Errorf("admin: column %s of %q is Editable, but its field is read-only, conditional or create-only", s.Name, res.Meta().Slug)
+		}
+	}
+	return nil
+}

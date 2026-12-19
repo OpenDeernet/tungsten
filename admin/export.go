@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 
 	"go.laravel.com/date"
 	"go.laravel.com/web"
@@ -23,7 +24,7 @@ import (
 // exportLimit caps one CSV download; past it the file says so on its last
 // line instead of silently stopping. The download is streamed, so the cap
 // is about the time it takes, not the server's memory.
-const exportLimit = 1_000_000
+var exportLimit = 1_000_000 // a test sets it lower
 
 const exportChunk = 1000
 
@@ -54,7 +55,7 @@ func (p *Panel) export(r *web.Request) *web.Response {
 		return failRecord(errors.Join(errors.New("admin: export"), err))
 	}
 
-	// A Repeater column is written with its form's sub-field order...
+	// A Repeater column is written with its form's sub-field order.
 	subs := map[string][]field.Field{}
 	for _, f := range formOf(res) {
 		if f.Spec().Type == repeaterType {
@@ -176,8 +177,9 @@ func xlsxCells(table []column.Spec, text []string, row map[string]any) []xlsxCel
 			}
 		case "money":
 			if n, err := strconv.ParseInt(fmt.Sprint(v), 10, 64); err == nil {
-				amount := float64(n) / math.Pow10(column.MinorDigits(c.Currency))
-				out[i] = xlsxCell{Number: &amount, Style: xlsxMoney}
+				digits := column.MinorDigits(c.Currency)
+				amount := float64(n) / math.Pow10(digits)
+				out[i] = xlsxCell{Number: &amount, Style: moneyStyle(digits)}
 			}
 		case "date":
 			if t, ok := v.(time.Time); ok {
@@ -267,11 +269,19 @@ func exportRow(table []column.Spec, row map[string]any, labels map[string]map[st
 // user typed like "=HYPERLINK(...)" is kept as text.
 func csvSafe(s string) string {
 	// A number such as -5 or +3.2 stays a number; anything else a
-	// spreadsheet would read as a formula, even after leading spaces, does not...
+	// spreadsheet would read as a formula does not, even after leading spaces,
+	// line breaks or signs nobody sees.
 	if _, err := strconv.ParseFloat(s, 64); err == nil {
 		return s
 	}
-	if t := strings.TrimLeft(s, " "); t != "" && strings.ContainsRune("=+-@\t\r", rune(t[0])) {
+	if t := strings.TrimLeft(s, " "); t != "" && strings.ContainsRune("\t\r", rune(t[0])) {
+		return "'" + s
+	}
+	t := strings.TrimLeftFunc(s, func(c rune) bool {
+		return unicode.IsSpace(c) || unicode.IsControl(c) || unicode.Is(unicode.Cf, c)
+	})
+	// Some spreadsheets read the wide signs as the plain ones.
+	if t != "" && strings.ContainsRune("=+-@＝＋－＠", []rune(t)[0]) {
 		return "'" + s
 	}
 	return s

@@ -26,9 +26,11 @@ No migration: the plugin keeps who started it in the session.
 
 - **Sign in as** asks first, then signs you in as that user and sends the browser to `/`.
 - While it lasts the panel shows a banner, "You are signed in as Ada.", with **Back to my account**. The banner shows also when the user you became may not use the panel: open `/admin` and it is there.
-- The way back is `POST /impersonate/stop`, an app route behind the web group's CSRF check, so it works for users the panel does not let in. It signs you back in and sends you to the panel.
+- The way back is `POST /impersonate/stop`, an app route, so it works for users the panel does not let in. It checks CSRF itself, as the panel does. It signs you back in and sends you to the panel.
+- It ends by itself when your account is deleted or its password changes, on the next request to any page: the browser is signed out, as your other sessions are. To end it also when you lose the right to impersonate, set `While`.
 - You cannot sign in as yourself, or as someone else while you already are someone else.
 - Each start and return is logged at warning level with both users' IDs (`impersonation started by=1 as=7`), so the [log viewer](../log-viewer/) keeps them.
+- With the [activity log](../pages-and-settings/#activity-log) on, what you change as someone else is logged under both names: `Ada Admin → Cem Customer`.
 - If you showed a two-factor code to reach the panel, the impersonated session counts as having shown one, and so does your return.
 
 Your own layout can offer the way back too, with a template function `impersonating` that calls `impersonate.Active(r)`:
@@ -44,8 +46,9 @@ Your own layout can offer the way back too, with a template function `impersonat
 | Option | Default | |
 | --- | --- | --- |
 | `Allow(func(r *web.Request, target *U) error)` | `admin.Super` | Who may sign in as whom; it sees the target |
+| `While(func(r *web.Request, by *U) error)` | none | Whether one under way may go on; it sees who started it |
 | `Then(path)` | `"/"` | Where the impersonated user lands; `"/admin"` for users who may use the panel |
-| `Label(func(*U) string)` | the user's `Name`, else `Email` | How the banner names the user |
+| `Label(func(*U) string)` | the user's `Name`, else `Email` | How the banner and the activity log name a user |
 
 ## Who may
 
@@ -57,6 +60,30 @@ impersonate.New[models.User]().Allow(func(r *web.Request, target *models.User) e
 })
 ```
 
+Losing your rights does not end an impersonation that is under way, unless `While` says so. It is asked on every request while one lasts, with the user who started it:
+
+```go
+Impersonate.While(func(_ *web.Request, by *models.User) error {
+    return auth.Allow(by.IsAdmin)
+})
+```
+
 While you are someone else, the app treats you as that user everywhere, the panel's rules included: you see their menu, and what they cannot do, you cannot either until you go back.
+
+## Sign-in listeners
+
+Starting and ending an impersonation dispatches Laravel for Go's `auth.LoggedIn` and `auth.UserAuthenticated` events, as a sign-in does. A listener that mails "new sign-in to your account" or keeps a last-login time should leave them out:
+
+```go
+laravel.Listen(func(ctx context.Context, e auth.LoggedIn[models.User]) error {
+    if impersonate.Switching(ctx) {
+        return nil
+    }
+    // A person signed in.
+    return nil
+})
+```
+
+This works in listeners that run in the request, not in queued ones.
 
 [Versions](../versions/#compatibility) lists the plugin's current release and the panel release it needs.

@@ -61,7 +61,9 @@ func TestDemoAccountsStayAsTheSignInPageShowsThem(t *testing.T) {
 	client.PostJSON("/admin/api/r/companies", map[string]any{"name": "Mavi", "city": "Bursa"}).AssertCreated()
 
 	// No reset link goes out for it, and the answer is the one any address gets.
-	client.PostJSON("/admin/api/password/forgot", map[string]any{"email": "Admin@Example.com"}).AssertOK().AssertJSONPath("sent", true)
+	for _, spelling := range []string{"admin@example.com", "Admin@Example.com"} {
+		client.PostJSON("/admin/api/password/forgot", map[string]any{"email": spelling}).AssertOK().AssertJSONPath("sent", true)
+	}
 	if n := len(emails.Queued[auth.ResetPasswordEmail]()); n != 0 {
 		t.Errorf("%d reset emails for a demo account", n)
 	}

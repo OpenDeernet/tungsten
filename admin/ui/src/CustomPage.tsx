@@ -7,12 +7,13 @@ import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
 import { Centered, ErrorState } from './App';
-import { ApiError, fetchPage, runPageForm, type BlockData } from './api';
+import { ApiError, fetchPage, pageFormURL, runPageForm, type BlockData } from './api';
 import { Cell } from './cells';
 import { ConfirmDialog } from './ConfirmDialog';
 import { FieldInput } from './fields';
 import { t } from './i18n';
 import { renderMarkdown } from './markdown';
+import { conditionsOf } from './conditions';
 import { cellClass, FieldRow, gridClass, initialValues, missingRequired, sectionsOf, ShownWhen, type Values } from './RecordForm';
 import { WidgetGrid } from './Widgets';
 
@@ -153,7 +154,7 @@ function FormBlock({ path, slug, block, notify }: { path: string; slug: string; 
     const submit = handleSubmit((v) => {
         if (!block.confirm) return mutation.mutate(v);
         clearErrors();
-        const missing = missingRequired(form, v, false);
+        const missing = missingRequired(form, form, v, false);
         for (const f of missing) setError(f.name, { type: 'required', message: t.rule('required') });
         if (missing.length > 0) return document.getElementById(`field-${missing[0].name}`)?.focus();
         setAsking(v);
@@ -180,7 +181,7 @@ function FormBlock({ path, slug, block, notify }: { path: string; slug: string; 
                         )}
                         <div className={gridClass(section)}>
                             {section.fields.map((field) => (
-                                <ShownWhen key={field.name} control={control} field={field} className={cellClass(field, section)}>
+                                <ShownWhen key={field.name} control={control} field={field} conditions={conditionsOf(field, form)} className={cellClass(field, section)}>
                                     <Controller
                                         name={field.name}
                                         control={control}
@@ -196,6 +197,7 @@ function FormBlock({ path, slug, block, notify }: { path: string; slug: string; 
                                                         invalid={!!fieldState.error}
                                                         path={path}
                                                         slug={`page-${slug}`}
+                                                        optionsFrom={pageFormURL(path, slug, block.name ?? '')}
                                                     />
                                                 )}
                                             </FieldRow>

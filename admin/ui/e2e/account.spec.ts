@@ -1,0 +1,278 @@
+import { createHmac } from 'node:crypto';
+
+import { accounts, expect, newCompany, newUser, rows, signIn, test, toast, unique, type Page } from './panel';
+
+// Signing in and out, a person's own pages, and what the panel does when
+// the session is over. Passwords and two-factor change only on accounts
+// the tests make: the demo's own are locked, and other tests use them.
+
+const menu = (page: Page) => page.getByRole('navigation', { name: 'Menu' });
+const account = async (page: Page, item: string) => {
+    await page.getByRole('button', { name: 'Account' }).first().click();
+    await page.getByRole('menuitem', { name: item }).click();
+};
+
+// signOut waits for the sign-in page: the page it leaves may have an Email
+// field too.
+const signOut = async (page: Page) => {
+    await account(page, 'Sign out');
+    await expect(page.getByRole('heading', { name: 'Sign in to the admin panel' })).toBeVisible();
+};
+
+// totp is the code an authenticator app shows now (RFC 6238).
+function totp(secret: string, step = 0): string {
+    const bits = [...secret.replace(/\s|=/g, '')].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+    const key = Buffer.from((bits.match(/.{8}/g) ?? []).map((b) => parseInt(b, 2)));
+    const at = Buffer.alloc(8);
+    at.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + step));
+    const mac = createHmac('sha1', key).update(at).digest();
+    return String((mac.readUInt32BE(mac[19] & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
+}
+
+// endSession lets the page's own requests finish first: an answer still on
+// its way would bring the cookie back.
+async function endSession(page: Page) {
+    await page.waitForLoadState('networkidle');
+    await page.context().clearCookies();
+}
+
+test('signing in leads to the page that was asked for, and out means out', async ({ page }) => {
+    await page.goto('r/amenities?sort=-name');
+    await expect(page).toHaveURL(/login\?next=/);
+    await page.getByLabel('Password', { exact: true }).fill('password');
+    await page.getByRole('button', { name: 'Show password' }).click();
+    await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text');
+    await page.getByLabel('Email').fill(accounts.viewer);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(rows(page).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page).toHaveURL(/r\/amenities\?sort=-name$/);
+
+    await signOut(page);
+    await page.goto('r/companies');
+    await expect(page).toHaveURL(/login/);
+});
+
+test('a demo account fills the form', async ({ page }) => {
+    await page.goto('login');
+    await page.getByRole('button', { name: /Viewer: looks only/ }).click();
+    await expect(page.getByLabel('Email')).toHaveValue(accounts.viewer);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(menu(page)).toBeVisible({ timeout: 20_000 });
+});
+
+test('a session that ended keeps what was typed on the page', async ({ page }) => {
+    await signIn(page, accounts.editor);
+    await page.goto('r/amenities/new');
+    await page.getByLabel('Amenity').fill('Typed before the session ended');
+    await endSession(page);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('Your session has expired.');
+    await expect(page.getByLabel('Amenity')).toHaveValue('Typed before the session ended');
+    await expect(page).toHaveURL(/r\/amenities\/new$/);
+
+    await signIn(page, accounts.admin);
+    await page.goto('settings');
+    await page.locator('#field-site_name').fill('Typed here');
+    await endSession(page);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('Your session has expired.');
+    await expect(page.locator('#field-site_name')).toHaveValue('Typed here');
+    // With nothing to lose, the panel goes to the sign-in page.
+    await signIn(page, accounts.editor);
+    await page.goto('r/amenities');
+    await endSession(page);
+    await page.getByRole('button', { name: 'Sort by Amenity' }).click();
+    await expect(page).toHaveURL(/login\?next=/);
+});
+
+test('a long form brings the reason it was not saved into view', async ({ page }) => {
+    await signIn(page, accounts.admin);
+    const url = await newCompany(page, unique('Long'));
+    await page.setViewportSize({ width: 1280, height: 420 });
+    await page.goto(`${url}/edit`);
+    await page.getByRole('tab', { name: 'Service' }).click();
+    await page.getByLabel('Hours 1', { exact: true }).fill('Typed at the foot');
+    await endSession(page);
+    const save = page.getByRole('button', { name: 'Save', exact: true });
+    const reason = page.getByRole('alert');
+    await save.click();
+    await expect(reason).toContainText('Your session has expired.');
+    await expect(reason).toBeInViewport();
+    // And again, for someone who tries twice.
+    await save.click();
+    await expect(reason).toBeInViewport();
+    await expect(page.getByLabel('Hours 1', { exact: true })).toHaveValue('Typed at the foot');
+});
+
+test('asks before unsaved settings are lost', async ({ page }) => {
+    await signIn(page, accounts.admin);
+    await page.goto('settings');
+    await page.locator('#field-site_name').fill('Not saved');
+    page.once('dialog', (d) => d.dismiss());
+    await menu(page).getByRole('link', { name: 'Activity' }).click();
+    await expect(page.locator('#field-site_name')).toHaveValue('Not saved');
+    page.once('dialog', (d) => d.accept());
+    await menu(page).getByRole('link', { name: 'Activity' }).click();
+    await expect(page.getByRole('heading', { name: 'Activity', level: 1 })).toBeVisible();
+});
+
+test('two-factor sign-in: turn on, use a code and a recovery code, turn off', async ({ page }) => {
+    test.slow();
+    const email = await newUser(page);
+    await signIn(page, email);
+    await account(page, 'Security');
+
+    await page.getByRole('button', { name: 'Turn on' }).click();
+    const password = page.getByLabel('Confirm with your password');
+    await password.fill('wrong');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByText('This is not your current password.')).toBeVisible();
+    await password.fill('password');
+    await page.getByRole('button', { name: 'Continue' }).click();
+
+    await expect(page.getByRole('img', { name: 'QR code for your authenticator app' })).toBeVisible();
+    const secret = await page.locator('code').innerText();
+    const code = page.getByLabel('Enter the six-digit code the app shows');
+    await code.fill('000000');
+    await page.getByRole('button', { name: 'Turn on' }).click();
+    await expect(page.getByText(/This code is not right/)).toBeVisible();
+    await code.fill(totp(secret));
+    await page.getByRole('button', { name: 'Turn on' }).click();
+    await expect(page.getByText('Save your recovery codes')).toBeVisible();
+    const recovery = await page.locator('main ul.font-mono li, ul.font-mono li').allInnerTexts();
+    expect(recovery).toHaveLength(8);
+    await page.getByRole('button', { name: 'I saved them' }).click();
+    await expect(page.getByText(/8 recovery codes left/)).toBeVisible();
+
+    const passwordStep = async () => {
+        await signOut(page);
+        await page.getByLabel('Email').fill(email);
+        await page.getByLabel('Password', { exact: true }).fill('password');
+        await page.getByRole('button', { name: 'Sign in' }).click();
+        await expect(page.getByRole('heading', { name: 'Enter your code' })).toBeVisible({ timeout: 20_000 });
+    };
+    // The password alone does not open the panel.
+    await passwordStep();
+    await page.goto('r/companies');
+    await expect(page).toHaveURL(/login/);
+
+    // The next code: the one that turned it on has been used.
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Password', { exact: true }).fill('password');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await page.getByLabel('Code', { exact: true }).fill(totp(secret, 1));
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await expect(menu(page)).toBeVisible();
+
+    await passwordStep();
+    const useRecovery = async (c: string) => {
+        await page.getByLabel('Recovery code', { exact: true }).fill(c);
+        await page.getByRole('button', { name: 'Verify' }).click();
+    };
+    await page.getByRole('button', { name: 'Use a recovery code' }).click();
+    await useRecovery(recovery[0]);
+    await expect(menu(page)).toBeVisible();
+
+    // Each recovery code works once.
+    await passwordStep();
+    await page.getByRole('button', { name: 'Use a recovery code' }).click();
+    await useRecovery(recovery[0]);
+    await expect(page.getByText(/This code is not right/)).toBeVisible();
+    await useRecovery(recovery[1]);
+    await expect(menu(page)).toBeVisible();
+
+    await account(page, 'Security');
+    await expect(page.getByText(/6 recovery codes left/)).toBeVisible();
+    await page.getByRole('button', { name: 'New recovery codes' }).click();
+    await password.fill('password');
+    await page.getByRole('button', { name: 'Continue' }).click();
+    const fresh = await page.locator('ul.font-mono li').allInnerTexts();
+    expect(fresh.filter((c) => recovery.includes(c))).toEqual([]);
+    await page.getByRole('button', { name: 'I saved them' }).click();
+
+    await page.getByRole('button', { name: 'Turn off' }).click();
+    await password.fill('password');
+    await page.getByRole('button', { name: 'Turn off' }).click();
+    await toast(page, 'Two-factor sign-in is off.');
+    await expect(page.getByText('Off. Signing in asks only for your password.')).toBeVisible();
+});
+
+test('a new password needs the old one', async ({ page }) => {
+    const email = await newUser(page);
+    await signIn(page, email);
+    await account(page, 'Profile');
+    const current = page.getByLabel('Current password');
+    await expect(current).toHaveCount(0);
+    await page.getByLabel('New password').fill('another long one');
+    await current.fill('not it');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page.getByText('This is not your current password.')).toBeVisible();
+    await current.fill('password');
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await toast(page, 'Saved.');
+
+    // This browser stays in; the new password is the one that works.
+    await page.reload();
+    await expect(menu(page)).toBeVisible();
+    await signOut(page);
+    for (const [p, ok] of [['password', false], ['another long one', true]] as const) {
+        await page.getByLabel('Email').fill(email);
+        await page.getByLabel('Password', { exact: true }).fill(p);
+        await page.getByRole('button', { name: 'Sign in' }).click();
+        await expect(ok ? menu(page) : page.getByText('The email or password is incorrect.')).toBeVisible({ timeout: 20_000 });
+    }
+});
+
+test('a forgotten password: the same answer for anyone, and a dead link says so', async ({ page }) => {
+    await page.goto('login');
+    await page.getByRole('link', { name: 'Forgot password?' }).click();
+    await page.getByLabel('Email').fill('nobody@example.com');
+    await page.getByRole('button', { name: 'Send reset link' }).click();
+    await expect(page.getByText(/If nobody@example.com has an account/)).toBeVisible();
+    await page.getByRole('link', { name: 'Back to sign in' }).click();
+    await expect(page.getByRole('heading', { name: 'Sign in to the admin panel' })).toBeVisible();
+});
+
+test('speaks Turkish when asked, and remembers', async ({ page }) => {
+    await signIn(page, accounts.viewer);
+    await page.getByRole('button', { name: 'Account' }).first().click();
+    await page.getByRole('radio', { name: 'Türkçe' }).click();
+    await page.goto('r/companies');
+    await expect(page.getByRole('button', { name: 'Sütunlar' })).toBeVisible();
+    await page.reload();
+    await page.getByRole('button', { name: 'Hesap' }).first().click();
+    await page.getByRole('radio', { name: 'English' }).click();
+    await expect(page.getByRole('button', { name: 'Columns' })).toBeVisible();
+});
+
+test('signs in as a user and comes back', async ({ page }) => {
+    const email = await newUser(page);
+    await page.goto(`r/users?search=${encodeURIComponent(email)}`);
+    await rows(page).getByRole('button', { name: 'Row actions' }).click();
+    await page.getByRole('menuitem', { name: 'Sign in as' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Sign in as' }).click();
+    await expect(page).not.toHaveURL(/admin\/r\/users/);
+    await page.goto('r/companies');
+    await expect(page.getByRole('status')).toContainText('You are signed in as');
+    await expect(menu(page).getByText('Users')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Back to my account' }).click();
+    await expect(menu(page).getByText('Users')).toBeVisible();
+    await expect(page.getByRole('status')).toHaveCount(0);
+});
+
+test('on a phone the menu is a picker', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('login');
+    await page.getByLabel('Email').fill(accounts.admin);
+    await page.getByLabel('Password', { exact: true }).fill('password');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    const picker = page.locator('#mobile-menu');
+    await expect(picker).toBeVisible({ timeout: 20_000 });
+    await picker.selectOption({ label: 'Companies' });
+    await expect(page).toHaveURL(/r\/companies$/);
+    await expect(rows(page).first()).toBeVisible();
+    // The page itself never scrolls sideways; the table does, in its box.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await picker.selectOption({ label: 'Reports' });
+    await expect(page.getByRole('heading', { name: 'Reports', level: 1 })).toBeVisible();
+});

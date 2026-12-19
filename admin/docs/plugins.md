@@ -1,0 +1,108 @@
+# Plugins
+
+A plugin adds a part someone else wrote: a blog, a shop's orders, an audit report, a set of themes. It is an ordinary Go package; an app adds it with `go get` and one line:
+
+```go
+c.Plugins = []admin.Plugin{blog.New()}
+```
+
+## Official plugins
+
+| Plugin | What it adds |
+| --- | --- |
+| [Queue monitor](queue-monitor.md) | Jobs pending, delayed and running; failed jobs with Retry; jobs per hour; the scheduler's heartbeat and each task's runs |
+| [Backups](backups.md) | The database copied every day and on demand (SQLite with VACUUM INTO, PostgreSQL and MySQL with their dump tools), the last few kept, to download |
+| [Log viewer](log-viewer.md) | The app's warnings and errors from its server and workers, searchable and filtered by level, kept 14 days |
+| [System health](system-health.md) | Checks the database, cache, disk, queue, scheduler and production settings; memory, uptime and the running build |
+| [Impersonation](impersonation.md) | "Sign in as" on your users, to see the app as one of them; a banner with the way back; each start and return logged |
+
+Each has a page of its own, with its options and who may use it. All five run in the [full demo](https://full.tungstengo.com/admin), which resets every hour. Backup downloads are off for its demo accounts.
+
+```shell
+go get github.com/tungstengo/tungsten/plugins/queue
+go get github.com/tungstengo/tungsten/plugins/backup
+go get github.com/tungstengo/tungsten/plugins/health
+go get github.com/tungstengo/tungsten/plugins/logs
+go get github.com/tungstengo/tungsten/plugins/impersonate
+```
+
+## Writing one
+
+The quickest start is the [plugin starter](https://github.com/tungstengo/tungsten/tree/main/examples/plugin-starter): a small plugin with its own table, a resource, a page, a dashboard widget, a setting, a banner and tests, to copy and rename.
+
+```shell
+go run golang.org/x/tools/cmd/gonew@latest github.com/tungstengo/tungsten/examples/plugin-starter example.com/you/yourplugin
+```
+
+A plugin has a name and a `Register` method that adds its parts through the `Registry` it is given:
+
+```go
+package blog
+
+type Plugin struct{}
+
+func New() *Plugin { return &Plugin{} }
+
+func (*Plugin) Name() string { return "blog" }
+
+func (*Plugin) Register(r *admin.Registry) error {
+    r.Resources(Posts{}, Authors{})
+    r.Migrations(db.Migration{Name: "2026_12_01_000000_create_posts_table", Run: createPosts})
+    r.Settings(field.Text("blog_title").Required())
+    r.Widgets(widget.Count("Posts", "posts"))
+    return nil
+}
+```
+
+`Register` runs once at startup, after the app's own configuration.
+
+| Registry method | Adds |
+| --- | --- |
+| `Resources(...)` | Resources, in the menu after the app's own |
+| `Pages(...)` | [Pages](pages-and-settings.md) |
+| `Widgets(...)` | Dashboard widgets |
+| `Settings(...)` | Fields on the Settings page; name them `<plugin>_...` |
+| `Migrations(...)` | The plugin's tables, run by the app's `migrate` |
+| `Routes(func(*routing.Router))` | Endpoints at `{path}/plugins/{name}/`, behind the panel's sign-in and `CanAccess` |
+| `Assets(fs.FS)` | Files served at `{path}/plugins/{name}/assets/` |
+| `Script(file)` | One of its Assets loaded as a script, for [custom components](custom-components.md) |
+| `Themes(...)` | Themes whose stylesheets are files of its Assets |
+| `Banner(func(*web.Request) *admin.Banner)` | A line above every panel page while it returns one, with an optional button that POSTs to a path on this site; a signed-in user the panel refuses sees it too |
+| `Path()` | The panel's path, such as `/admin`, for links the plugin builds |
+| `App()` | The app's own Laravel for Go registrar, for event listeners, scheduled tasks, commands and jobs; name them after the plugin |
+
+A plugin's page or endpoint that should be the super role's, as a page without `Can` is, uses `admin.Super` as its rule.
+
+On a public demo, everyone shares the accounts on the sign-in page. A plugin that hands out something a shared account should not get, such as a file with other people's data, checks `admin.IsDemoAccount(r)` first: the backups plugin lists backups to a demo account without download links.
+
+## Rules
+
+- **Names are unique.** A plugin's name is lowercase letters, digits and dashes. Two parts claiming one name, a resource slug, a page, a setting or a migration, stop the app with both owners named.
+- **Same rules as the app.** A plugin's resources are checked at startup like the app's, answer to `Can`, `Query`, roles and tenancy, and appear in search and the activity log.
+- **Stable on purpose.** The `Plugin` interface is two methods. What a plugin may add grows as new `Registry` methods, which never break a plugin already written.
+
+## Compatibility
+
+What a plugin author can count on, and what to do in return:
+
+- **Name the panel you need.** Require the oldest panel release that has every `Registry` method and package you use (`go get github.com/tungstengo/tungsten/admin@v0.1.0-alpha.7`), not the newest. Go's module resolution then gives each app the newer of its own and yours, so your plugin keeps working as the app upgrades.
+- **Additions only.** A new panel release may add `Registry` methods, `Config` fields, field and column types and options; adding never breaks a plugin. Until 0.1 an alpha may also rename or change something public: the [changelog](https://github.com/tungstengo/tungsten/blob/main/CHANGELOG.md) lists each such change under **Changed** with what to write instead. From 0.1 on, a patch release changes nothing public, and before 1.0 a minor release lists every break.
+- **Laravel for Go is shared with the app.** Your plugin's resources, migrations and handlers use the app's Laravel for Go: the version is the app's choice, within what the panel release supports ([Versions](versions.md#compatibility)). Use only its documented API, and leave model and table mapping to the panel.
+- **Test against the panel you name and the current one.** `go test` with your `go.mod` as it is, then with `go get github.com/tungstengo/tungsten/admin@latest`.
+- **Tag your releases** as `plugins/<name>/vX.Y.Z` in this repository, or plain `vX.Y.Z` in your own, and say in the notes which panel release you need.
+
+The official plugins follow these rules; the table in [Versions](versions.md#compatibility) lists what each needs.
+
+## A theme pack
+
+```go
+//go:embed assets
+var assets embed.FS
+
+func (*Pack) Register(r *admin.Registry) error {
+    files, _ := fs.Sub(assets, "assets")
+    r.Assets(files)
+    r.Themes(admin.Theme{Name: "forest", Label: "Forest", Stylesheet: "forest.css", Pack: "Woodland"})
+    return nil
+}
+```

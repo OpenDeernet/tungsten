@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -18,6 +19,8 @@ import (
 	"go.laravel.com/laraveltest"
 	"go.laravel.com/schema"
 	"go.laravel.com/webtest"
+
+	"github.com/tungstengo/tungsten/admin"
 )
 
 // The suite runs on SQLite in memory, or on the database
@@ -43,6 +46,7 @@ var testMigrations = []db.Migration{
 	{Name: "create_labels", Run: createLabels},
 	{Name: "create_products", Run: createProducts},
 	{Name: "create_users", Run: createUsers},
+	{Name: "create_racks", Run: createRacks},
 }
 
 func createGifts(ctx context.Context) error {
@@ -50,6 +54,21 @@ func createGifts(ctx context.Context) error {
 		table.ID()
 		table.Text("name") // Text: translatable names keep one value per language as JSON
 		table.Timestamps()
+	})
+}
+
+// createRacks makes racks and the books that keep one from being deleted.
+func createRacks(ctx context.Context) error {
+	if err := schema.Create(ctx, "racks", func(table *schema.Blueprint) {
+		table.ID()
+		table.String("name")
+		table.Timestamps()
+	}); err != nil {
+		return err
+	}
+	return schema.Create(ctx, "books", func(table *schema.Blueprint) {
+		table.ID()
+		table.ForeignID("rack_id").Constrained().RestrictOnDelete()
 	})
 }
 
@@ -81,6 +100,23 @@ func recordURL(resource string, id int64) string {
 	return fmt.Sprintf("/admin/api/r/%s/%d", resource, id)
 }
 
+// addPanelTables appends the panel's tables the app's own list lacks, on a
+// shared database only: on SQLite each test migrates its own.
+func addPanelTables(options *laravel.Options) {
+	if strings.HasPrefix(testDatabaseURL(), "sqlite") {
+		return
+	}
+	have, err := laravel.Migrations(*options)
+	if err != nil {
+		return // New reports it
+	}
+	for _, m := range admin.TableMigrations() {
+		if !slices.ContainsFunc(have, func(h db.Migration) bool { return h.Name == m.Name }) {
+			options.Migrations = append(options.Migrations, m)
+		}
+	}
+}
+
 // resetRegistered marks the tests whose reset is registered.
 var resetRegistered sync.Map
 
@@ -94,7 +130,12 @@ var resetRegistered sync.Map
 // A test may build several clients. Only the first registers the reset: its
 // cleanup runs last, once every client's transaction has rolled back, since
 // MySQL's ALTER TABLE waits for open transactions that used the table.
+//
+// It also adds the panel's tables the app does not turn on, on PostgreSQL
+// and MySQL: the first test app migrates the shared copy for every test
+// after it, which may turn on more (an activity log under Tenancy, say).
 var resetIDs = laraveltest.OptionFunc(func(t testing.TB, options *laravel.Options) {
+	addPanelTables(options)
 	if _, done := resetRegistered.LoadOrStore(t, true); done {
 		return
 	}

@@ -4,7 +4,7 @@ The problems people meet first, with what causes each and what fixes it. If your
 
 ## A page fails because a table or column does not exist
 
-A feature that keeps data (the activity log, notifications, media, tags, a plugin) adds a migration that has not run, or a model has a field its table lacks. Run `go run . admin:doctor`: it names each missing migration, table and column with what to do, those a `Unique` rule or a pivot names included. Usually that is `go run . migrate`.
+A feature that keeps data (the activity log, notifications, file uploads, media, tags, a plugin) adds a migration that has not run, or a model has a field its table lacks. Run `go run . admin:doctor`: it names each missing migration, table and column with what to do, those a `Unique` rule or a pivot names included. Usually that is `go run . migrate`.
 
 ## "This account cannot use the admin panel."
 
@@ -34,7 +34,7 @@ An older `laravel` command earlier on your `PATH` is answering, such as the one 
 
 ## "Your session has expired."
 
-A save was refused because the page's security token no longer matches the session: the session ran out, or the app's key changed (a new `APP_KEY`, say, after a deploy). Copy anything you typed, reload the page and save again. If it happens on every save, check that the app's key and session settings are the same on every server.
+A save was refused because you are no longer signed in, or because the page's security token no longer matches the session: the session ran out, or the app's key changed (a new `APP_KEY`, say, after a deploy). The form keeps what you typed. Copy it, reload the page, sign in if asked, and save again. If it happens on every save, check that the app's key and session settings are the same on every server.
 
 ## One person's wrong passwords lock out everyone
 

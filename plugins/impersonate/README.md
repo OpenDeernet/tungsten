@@ -17,7 +17,7 @@ func (Users) Actions() []action.Action { return []action.Action{Impersonate.Acti
 ```
 
 - **Sign in as** asks first, then signs you in as that user and sends the browser to `/` (`Then("/admin")` for users who may use the panel).
-- While it lasts the panel shows a banner, also when the user you became may not use the panel: open `/admin` and it is there, "You are signed in as Ada.", with **Back to my account**. The way back is `POST /impersonate/stop`, an app route behind the web group's CSRF check, so it works for users the panel does not let in. Your own layout can offer it too:
+- While it lasts the panel shows a banner, also when the user you became may not use the panel: open `/admin` and it is there, "You are signed in as Ada.", with **Back to my account**. The way back is `POST /impersonate/stop`, an app route that checks CSRF itself, so it works for users the panel does not let in. Your own layout can offer it too:
 
   ```html
   {{if impersonating}}
@@ -26,6 +26,7 @@ func (Users) Actions() []action.Action { return []action.Action{Impersonate.Acti
   ```
 
   with `impersonating` a template function that calls `impersonate.Active(r)`.
+- It ends by itself when your account is deleted or its password changes, on the next request to any page: the browser is signed out, as your other sessions are. To end it also when you lose the right to impersonate, set `While`.
 - You cannot sign in as yourself, or as someone else while you already are someone else.
 - Each start and return is logged at warning level with both users' IDs (`impersonation started by=1 as=7`), so the [log viewer](../logs) keeps them.
 - If you showed a two-factor code to reach the panel, the impersonated session counts as having shown one, and so does your return.
@@ -39,5 +40,29 @@ impersonate.New[models.User]().Allow(func(r *web.Request, target *models.User) e
     return auth.Allow(models.CurrentUser(r).IsAdmin && !target.IsAdmin)
 })
 ```
+
+Losing your rights does not end an impersonation that is under way, unless `While` says so. It is asked on every request while one lasts, with the user who started it:
+
+```go
+Impersonate.While(func(_ *web.Request, by *models.User) error {
+    return auth.Allow(by.IsAdmin)
+})
+```
+
+## Sign-in listeners
+
+Starting and ending an impersonation dispatches Laravel for Go's `auth.LoggedIn` and `auth.UserAuthenticated` events, as a sign-in does. A listener that mails "new sign-in to your account" or keeps a last-login time should leave them out:
+
+```go
+laravel.Listen(func(ctx context.Context, e auth.LoggedIn[models.User]) error {
+    if impersonate.Switching(ctx) {
+        return nil
+    }
+    // A person signed in.
+    return nil
+})
+```
+
+This works in listeners that run in the request, not in queued ones.
 
 The banner names a user by their `Name` or `Email` field; `Label(func(*models.User) string)` changes that.

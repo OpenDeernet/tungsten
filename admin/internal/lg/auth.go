@@ -1,9 +1,13 @@
 package lg
 
 import (
+	"context"
 	"errors"
+	"log/slog"
+	"reflect"
 
 	"go.laravel.com/auth"
+	"go.laravel.com/cache"
 	"go.laravel.com/web"
 )
 
@@ -37,6 +41,40 @@ func Login[U auth.Authenticatable](r *web.Request, user *U, remember bool) error
 
 // Logout signs the user out and renews the session.
 func Logout(r *web.Request) error { return auth.Logout(r) }
+
+// EndSession signs this browser out whatever happens. Logout first renews
+// the user's remember token, and leaves the session as it is when that
+// cannot be written; then the session alone is ended.
+func EndSession(r *web.Request) {
+	err := auth.Logout(r)
+	if err == nil {
+		return
+	}
+	slog.ErrorContext(r, "admin: signing out could not renew the user's remember token; only this browser is signed out", "error", err)
+	if err := auth.LogoutCurrentDevice(r); err != nil {
+		slog.ErrorContext(r, "admin: signing this browser out", "error", err)
+	}
+}
+
+// Account is record, a pointer to a model, as a user who can sign in, if
+// its type is one.
+func Account(record any) (auth.Authenticatable, bool) {
+	if u, ok := record.(auth.Authenticatable); ok {
+		return u, true
+	}
+	if v := reflect.ValueOf(record); v.Kind() == reflect.Pointer && !v.IsNil() {
+		u, ok := v.Elem().Interface().(auth.Authenticatable)
+		return u, ok
+	}
+	return nil, false
+}
+
+// ForgetResetLink makes the user's unused password reset link worthless.
+// Laravel for Go keeps it in the cache under this key until it is used or
+// an hour old, also when the password is changed meanwhile.
+func ForgetResetLink(ctx context.Context, userID string) error {
+	return cache.Forget(ctx, "password_reset:web:"+userID)
+}
 
 // UpdatePassword stores a new password for the signed-in user. This
 // browser stays signed in; every other session and remember-me cookie of

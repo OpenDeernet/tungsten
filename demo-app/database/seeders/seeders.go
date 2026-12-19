@@ -20,7 +20,7 @@ func database(ctx context.Context) error {
 	// _, err := factories.User.CreateMany(ctx, 10)
 
 	// The panel's demo users all sign in with the password "password":
-	// admin@, editor@ and viewer@example.com, one per role...
+	// admin@, editor@ and viewer@example.com, one per role.
 	for _, u := range []struct{ name, email, role string }{
 		{"Alice Admin", "admin@example.com", models.RoleAdmin},
 		{"Eddie Editor", "editor@example.com", models.RoleEditor},

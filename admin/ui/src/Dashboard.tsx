@@ -78,9 +78,9 @@ function ResourceSection({ path, resource, total, rows, labels, go }: {
     const thumb = resource.table.find(isPicture);
     const main = resource.table.find((c) => !isPicture(c) && !isMark(c)) ?? resource.table.find((c) => !isPicture(c));
     const rest = resource.table.filter((c) => c !== main && c !== thumb);
-    // A second value gives each line context: a relation, else a badge...
+    // A second value gives each line context: a relation, else a badge.
     const secondary = rest.find((c) => c.type === 'relation') ?? rest.find((c) => c.type === 'badge');
-    // ...and the time: when it was created, as the lines are the newest.
+    // And the time: when it was created, as the lines are the newest.
     const when = rest.find((c) => c.type === 'date' && c.name === 'created_at') ?? rest.find((c) => c.type === 'date');
 
     const labelFor = (c: ColumnSpec | undefined, row: Row) =>

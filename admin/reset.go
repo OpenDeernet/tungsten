@@ -90,17 +90,13 @@ func (p *Panel) forgotPassword(r *web.Request) *web.Response {
 		return invalid(errs)
 	}
 
-	key := "admin-forgot:" + r.IP()
-	wait, err := lg.Wait(r, key, forgotLimit)
+	wait, err := lg.Take(r, "admin-forgot:"+r.IP(), forgotLimit)
 	if err != nil {
 		return web.Fail(err)
 	}
 	if wait > 0 {
 		errs.add("email", "throttled", wait)
 		return invalid(errs)
-	}
-	if err := lg.Hit(r, key, forgotLimit); err != nil {
-		return web.Fail(err)
 	}
 	// A demo account's password stays as the sign-in page shows it: no
 	// link is sent, and the answer is the same as for any address, so it
@@ -127,25 +123,18 @@ func (p *Panel) checkReset(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if !ok {
-		if err := lg.Hit(r, resetCheckKey(r), resetCheckLimit); err != nil {
-			return web.Fail(err)
-		}
-	}
 	return web.JSON(map[string]bool{"valid": ok})
 }
 
-// resetCheckLimit caps the wrong reset links one address may try, on the
-// check and on the reset itself: tokens are long and random, so this is
+// resetCheckLimit caps the reset links one address may try, right or wrong,
+// on the check and on the reset itself: tokens are long and random, so this is
 // defence in depth and a bound on the work they cost.
 var resetCheckLimit = lg.PerMinute(10)
 
-func resetCheckKey(r *web.Request) string { return "admin-reset-check:" + r.IP() }
-
-// resetThrottled answers 429 once an address has tried too many wrong
-// links, or nil.
+// resetThrottled counts one try, and answers 429 once an address has had too
+// many, or nil.
 func resetThrottled(r *web.Request) *web.Response {
-	wait, err := lg.Wait(r, resetCheckKey(r), resetCheckLimit)
+	wait, err := lg.Take(r, "admin-reset-check:"+r.IP(), resetCheckLimit)
 	if err != nil {
 		return web.Fail(err)
 	}
@@ -188,9 +177,6 @@ func (p *Panel) resetPassword(r *web.Request) *web.Response {
 	}
 	if err := p.cfg.PasswordReset.reset(r, email, token, password); err != nil {
 		if _, bad := errors.AsType[*web.InputError](err); bad {
-			if err := lg.Hit(r, resetCheckKey(r), resetCheckLimit); err != nil {
-				return web.Fail(err)
-			}
 			errs.add("email", "reset_invalid", nil)
 			return invalid(errs)
 		}

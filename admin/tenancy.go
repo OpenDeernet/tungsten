@@ -36,6 +36,9 @@ type Tenancy struct {
 	// Of lists the tenants the signed-in user may work in. A user with none
 	// may not use the panel.
 	Of func(r *web.Request) []Tenant
+	// Label is what a tenant is called, above the menu's picker: "Team",
+	// "Shop". Empty for "Workspace", in the panel's language.
+	Label string
 }
 
 // Tenant is one tenant in the menu's picker. ID is the value stored in

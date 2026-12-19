@@ -2,7 +2,10 @@ package admin
 
 import (
 	"context"
+	"strings"
 	"testing"
+
+	"go.laravel.com/web"
 )
 
 // The matrix refuses what it has no row for, so a part of the panel that is
@@ -33,5 +36,19 @@ func TestMatrixRefusesWhatItDoesNotKnow(t *testing.T) {
 	var form Resource = formOnly[settingsModel]{slug: "settings"}
 	if _, own := form.(panelForm); !own {
 		t.Error("the panel's own form is not marked as one")
+	}
+}
+
+// The error for a wrong grant names every operation there is.
+func TestAWrongGrantNamesTheOperations(t *testing.T) {
+	p := &Panel{cfg: Config{Roles: &Roles{Of: func(*web.Request) string { return "" }, List: []Role{{Name: "editor", Grant: []string{"*:edit"}}}}}}
+	err := p.checkRoles()
+	if err == nil {
+		t.Fatal("a grant of an unknown operation was taken")
+	}
+	for _, op := range matrixOps {
+		if !strings.Contains(err.Error(), string(op)) {
+			t.Errorf("%q does not name %s", err, op)
+		}
 	}
 }

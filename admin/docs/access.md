@@ -1,0 +1,101 @@
+# Sign-in and access
+
+The panel has its own sign-in page at `/admin/login`, which checks your app's users with your app's session guard. Who may then use the panel is decided by one function you write.
+
+## CanAccess
+
+`admin.Config.CanAccess` runs before every panel request. Return `nil` to let the user in, or an error to refuse:
+
+```go
+c.CanAccess = func(r *web.Request) error {
+    u := auth.User[models.User](r)
+    return auth.Allow(u != nil && u.IsAdmin)
+}
+```
+
+Without `CanAccess` the panel is locked for everyone. A guest who is refused is sent to the sign-in page; a signed-in user who is refused gets a 403.
+
+The installer writes a rule that lets in signed-in users whose email is listed in `ADMIN_EMAILS`:
+
+```go
+emails := c.AdminEmails // ADMIN_EMAILS, comma-separated
+c.CanAccess = func(r *web.Request) error {
+    u := auth.User[models.User](r)
+    return auth.Allow(u != nil && slices.ContainsFunc(emails, func(e string) bool {
+        return strings.EqualFold(strings.TrimSpace(e), u.Email)
+    }))
+}
+```
+
+It is a safe start, not a permission system: once your users have roles, check the role instead.
+
+## The user in the header
+
+`Config.User` tells the panel who is signed in, for the header and the account menu:
+
+```go
+c.User = func(r *web.Request) admin.UserInfo {
+    u := auth.User[models.User](r)
+    if u == nil {
+        return admin.UserInfo{}
+    }
+    return admin.UserInfo{Name: u.Name, Email: u.Email}
+}
+```
+
+## What sign-in does for you
+
+- **Rate limits.** Repeated failed attempts for one email from one address are slowed down, then refused for a while; the page says how long.
+- **Remember me.** "Keep me signed in" uses your app's remember-me cookie (see [How long a session lasts](#how-long-a-session-lasts)).
+- **Session fixation.** The session is renewed on sign-in and sign-out.
+- **CSRF.** Every write needs the token the page carries.
+
+The account features each need one line and a migration:
+
+```go
+c.Profile = admin.Profile[models.User]()             // own name, email and password
+c.PasswordReset = admin.PasswordReset[models.User]() // email links; the model needs MailAddress()
+c.TwoFactor = admin.TwoFactor[models.User]()         // authenticator codes and recovery codes
+```
+
+Run `go run . migrate` after switching any of them on.
+
+## How long a session lasts
+
+The panel signs users in with your app's own sessions, so the app's session settings decide how long someone stays signed in:
+
+| Setting | What it does | Default |
+|---|---|---|
+| `SESSION_LIFETIME` | Minutes without a request before the session ends | `120` |
+| `SESSION_EXPIRE_ON_CLOSE` | End the session when the browser closes | `false` |
+| `SESSION_DRIVER` | Where sessions are kept: use `database` or `redis` in production, so signing out ends a session on the server too, not only in the browser | |
+
+- **Keep me signed in.** Ticking it gives the browser Laravel for Go's remember-me cookie, which lasts 400 days: when the session ends, the next visit signs the user in again. Leave it unticked on a shared computer.
+- **Two-factor sign-in.** A user with codes on shows a code again whenever a new session starts, one restored from the remember-me cookie included.
+- **A new password.** Changing the password on the profile page keeps that browser signed in and signs the user out everywhere else, remember-me cookies included.
+- **Signing out** ends the session in that browser.
+
+The panel has no idle timeout of its own yet: a shorter `SESSION_LIFETIME` applies to the whole app.
+
+## Narrower rules
+
+`CanAccess` decides who enters the panel. Inside it, each resource decides what a user may see and do with its `Query` and `Can` methods, described on the [Resources](resources.md) page. A role matrix that admins edit in the panel (`Config.Roles`) and per-tenant workspaces (`Config.Tenancy`) sit on top of those.
+
+## A public demo
+
+For a demo that anyone may try, list the demo accounts on the sign-in page; each becomes a button that fills the form:
+
+```go
+c.DemoAccounts = []admin.DemoAccount{
+    {Label: "Manager: every right", Email: "manager@example.com", Password: "password"},
+    {Label: "Clerk: orders only", Email: "clerk@example.com", Password: "password"},
+}
+```
+
+> Never set `DemoAccounts` in a real app: it prints the passwords on the page.
+
+Everyone who tries the demo shares these accounts, so the panel keeps each one as the sign-in page shows it. Signed in as a demo account, a visitor may try everything else (records, roles, settings, plugins), but the panel refuses to change the account itself: its profile (name, email, password), its two-factor sign-in, and reset links, which are never sent for a demo account's email. A resource of your users is no way around it: there too, a demo account's own row cannot be changed or deleted. The backups plugin lists backups without letting a demo account download them, as a backup holds every visitor's data.
+
+The panel knows a demo account by the email it was signed in with on the panel's sign-in page, and for a sign-in elsewhere (your app's own login page) by the email `Config.User` reports, so set `Config.User` when the app has a sign-in page of its own. A plugin asks with `admin.IsDemoAccount(r)` before doing what a shared account should not.
+
+Data visitors change stays until you reset it: the hosted demos start from a freshly seeded database every hour (`demo-app/demo.sh`).

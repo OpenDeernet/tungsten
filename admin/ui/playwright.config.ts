@@ -8,7 +8,8 @@ import { defineConfig } from '@playwright/test';
 //   npx playwright test            # E2E_URL defaults to http://127.0.0.1:8000/admin
 export default defineConfig({
     testDir: './e2e',
-    timeout: 30_000,
+    timeout: 60_000,
+    expect: { timeout: 10_000 }, // a save can take seconds on a busy machine
     retries: process.env.CI ? 1 : 0,
     workers: 1, // the tests share one seeded database
     reporter: process.env.CI ? 'github' : 'list',

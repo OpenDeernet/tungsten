@@ -28,7 +28,15 @@ import (
 type Field struct {
 	Column string
 	GoType string // e.g. "string", "*time.Time", "int64"
+	// Kind is the basic type behind a type the models package names itself
+	// (type Cents int64), else "".
+	Kind string
+	// Choices are the constants of a named string type, in order.
+	Choices []Choice
 }
+
+// Choice is one constant of a named string type: ProductDraft = "draft".
+type Choice struct{ Const, Value string }
 
 // Model is a parsed model struct.
 type Model struct {
@@ -43,20 +51,13 @@ func Models(dir string) ([]Model, error) {
 	if err != nil {
 		return nil, err
 	}
-	fset := token.NewFileSet()
+	parsed, err := parseAll(files)
+	if err != nil {
+		return nil, err
+	}
+	named := namedTypes(parsed)
 	var out []Model
-	for _, path := range files {
-		if strings.HasSuffix(path, "_test.go") {
-			continue
-		}
-		src, err := os.ReadFile(path)
-		if err != nil {
-			return nil, err
-		}
-		file, err := parser.ParseFile(fset, path, src, parser.SkipObjectResolution)
-		if err != nil {
-			return nil, err
-		}
+	for _, file := range parsed {
 		for _, decl := range file.Decls {
 			gd, ok := decl.(*ast.GenDecl)
 			if !ok || gd.Tok != token.TYPE {
@@ -68,6 +69,7 @@ func Models(dir string) ([]Model, error) {
 					continue
 				}
 				m, _ := structIn(file, ts.Name.Name)
+				named.resolve(&m)
 				for _, f := range m.Fields {
 					if f.Column == "id" {
 						out = append(out, m)
@@ -82,28 +84,112 @@ func Models(dir string) ([]Model, error) {
 
 // FindModel parses the Go files in dir and returns the struct named name.
 func FindModel(dir, name string) (Model, error) {
-	fset := token.NewFileSet()
 	files, err := filepath.Glob(filepath.Join(dir, "*.go"))
 	if err != nil {
 		return Model{}, err
 	}
-	for _, path := range files {
+	parsed, err := parseAll(files)
+	if err != nil {
+		return Model{}, err
+	}
+	for _, file := range parsed {
+		if m, ok := structIn(file, name); ok {
+			namedTypes(parsed).resolve(&m)
+			return m, nil
+		}
+	}
+	return Model{}, fmt.Errorf("no struct %s in %s", name, dir)
+}
+
+// parseAll parses the files that are not tests.
+func parseAll(paths []string) ([]*ast.File, error) {
+	fset := token.NewFileSet()
+	var out []*ast.File
+	for _, path := range paths {
 		if strings.HasSuffix(path, "_test.go") {
 			continue
 		}
 		src, err := os.ReadFile(path)
 		if err != nil {
-			return Model{}, err
+			return nil, err
 		}
 		file, err := parser.ParseFile(fset, path, src, parser.SkipObjectResolution)
 		if err != nil {
-			return Model{}, err
+			return nil, err
 		}
-		if m, ok := structIn(file, name); ok {
-			return m, nil
+		out = append(out, file)
+	}
+	return out, nil
+}
+
+// named is what the models package says about its own basic types.
+type named struct {
+	kinds   map[string]string // ProductStatus → string
+	choices map[string][]Choice
+}
+
+// namedTypes finds the types declared over a basic one and the string
+// constants of each, whichever file holds them.
+func namedTypes(files []*ast.File) named {
+	out := named{kinds: map[string]string{}, choices: map[string][]Choice{}}
+	for _, file := range files {
+		for _, decl := range file.Decls {
+			gd, ok := decl.(*ast.GenDecl)
+			if !ok {
+				continue
+			}
+			for _, spec := range gd.Specs {
+				switch s := spec.(type) {
+				case *ast.TypeSpec:
+					if id, ok := s.Type.(*ast.Ident); ok && isBasic(id.Name) {
+						out.kinds[s.Name.Name] = id.Name
+					}
+				case *ast.ValueSpec:
+					if gd.Tok == token.CONST {
+						out.addConstants(s)
+					}
+				}
+			}
 		}
 	}
-	return Model{}, fmt.Errorf("no struct %s in %s", name, dir)
+	return out
+}
+
+// addConstants keeps a constant written as A T = "a" or A = T("a").
+func (n named) addConstants(s *ast.ValueSpec) {
+	for i, name := range s.Names {
+		if i >= len(s.Values) || !name.IsExported() {
+			continue
+		}
+		typ, value := s.Type, s.Values[i]
+		if call, ok := value.(*ast.CallExpr); ok && typ == nil && len(call.Args) == 1 {
+			typ, value = call.Fun, call.Args[0]
+		}
+		id, isNamed := typ.(*ast.Ident)
+		lit, isLit := value.(*ast.BasicLit)
+		if !isNamed || !isLit || lit.Kind != token.STRING {
+			continue
+		}
+		if v, err := strconv.Unquote(lit.Value); err == nil && v != "" {
+			n.choices[id.Name] = append(n.choices[id.Name], Choice{Const: name.Name, Value: v})
+		}
+	}
+}
+
+func (n named) resolve(m *Model) {
+	for i, f := range m.Fields {
+		typ := strings.TrimPrefix(f.GoType, "*")
+		if kind := n.kinds[typ]; kind != "" {
+			m.Fields[i].Kind = kind
+			if kind == "string" {
+				m.Fields[i].Choices = n.choices[typ]
+			}
+		}
+	}
+}
+
+func isBasic(t string) bool {
+	return t == "string" || t == "bool" || t == "float64" || t == "float32" || isInt(t)
 }
 
 func structIn(file *ast.File, name string) (Model, bool) {
@@ -189,8 +275,25 @@ func Resource(m Model, opts Options) ([]byte, error) {
 	}
 
 	searchable := false
+	source := slugSource(m)
 	for _, f := range m.Fields {
 		kind := classify(f)
+		switch {
+		case len(f.Choices) > 0:
+			kind = data.addChoices(f)
+		case f.Column == "slug" && kind.text && source != "":
+			// An address names one record, and follows the name until edited.
+			kind = kindOf{
+				column: `column.Text(%q)`, required: true,
+				field: `field.Slug(%q, "` + source + `").Max(255).Unique("` + data.Slug + `", "slug")`,
+			}
+		case kind.unknown:
+			// Never left out in silence: the developer would not know.
+			note := fmt.Sprintf("// %s (%s): no guess for this type; add it by hand.", f.Column, f.GoType)
+			data.Columns = append(data.Columns, note)
+			data.Fields = append(data.Fields, note)
+			continue
+		}
 		col, input, filter := kind.column, kind.field, kind.filter
 		if f.Column == "created_at" {
 			data.DefaultSort = "-created_at"
@@ -200,7 +303,7 @@ func Resource(m Model, opts Options) ([]byte, error) {
 			searchable = true
 		}
 		if col != "" {
-			data.Columns = append(data.Columns, fmt.Sprintf(col, f.Column))
+			data.Columns = append(data.Columns, fmt.Sprintf(col, f.Column)+",")
 		}
 		if input != "" {
 			required := !strings.HasPrefix(f.GoType, "*") && kind.required
@@ -212,10 +315,10 @@ func Resource(m Model, opts Options) ([]byte, error) {
 			if m.Name == "User" && f.Column == "email" {
 				input += fmt.Sprintf(".Unique(%q, %q)", data.Slug, f.Column)
 			}
-			data.Fields = append(data.Fields, input)
+			data.Fields = append(data.Fields, input+",")
 		}
 		if filter != "" {
-			data.Filters = append(data.Filters, fmt.Sprintf(filter, f.Column))
+			data.Filters = append(data.Filters, fmt.Sprintf(filter, f.Column)+",")
 		}
 		if kind.imports != "" {
 			data.addImport(kind.imports)
@@ -237,16 +340,35 @@ func Resource(m Model, opts Options) ([]byte, error) {
 	return src, nil
 }
 
-type kind struct {
+type kindOf struct {
 	column, field, filter string // format strings taking the column name
 	text, required        bool
 	imports               string
+	unknown               bool
+}
+
+// moneyNote goes above a Money guess, which is wrong for whole amounts.
+const moneyNote = "// Integer cents shown as money; use Number for whole amounts.\n\t\t"
+
+// slugSource is the text column a slug is made from.
+func slugSource(m Model) string {
+	for _, name := range []string{"name", "title"} {
+		for _, f := range m.Fields {
+			if f.Column == name && strings.TrimPrefix(f.GoType, "*") == "string" {
+				return name
+			}
+		}
+	}
+	return ""
 }
 
 // classify guesses a field's column, input and filter from its column name
 // and Go type. An empty part means "leave it out".
-func classify(f Field) kind {
+func classify(f Field) kindOf {
 	name, typ := f.Column, strings.TrimPrefix(f.GoType, "*")
+	if f.Kind != "" {
+		typ = f.Kind
+	}
 	has := func(words ...string) bool {
 		for _, w := range words {
 			if name == w || strings.HasSuffix(name, "_"+w) || strings.HasPrefix(name, w+"_") {
@@ -258,49 +380,56 @@ func classify(f Field) kind {
 
 	switch {
 	case name == "id":
-		return kind{}
+		return kindOf{}
 	case name == "created_at":
-		return kind{column: `column.Date(%q).Since().Sortable()`, filter: `filter.DateRange(%q)`}
+		return kindOf{column: `column.Date(%q).Since().Sortable()`, filter: `filter.DateRange(%q)`}
 	case name == "updated_at" || name == "deleted_at" || name == "remember_token":
-		return kind{}
+		return kindOf{}
 	case strings.HasSuffix(name, "_id") && isInt(typ):
 		related := Plural(strings.TrimSuffix(name, "_id"))
-		return kind{
+		return kindOf{
 			column:   `column.BelongsTo(%q, "` + related + `")`,
 			field:    `field.BelongsTo(%q, "` + related + `")`,
 			filter:   `filter.BelongsTo(%q, "` + related + `")`,
 			required: true,
 		}
 	case typ == "bool":
-		return kind{column: `column.Boolean(%q)`, field: `field.Toggle(%q)`, filter: `filter.Boolean(%q)`}
+		return kindOf{column: `column.Boolean(%q)`, field: `field.Toggle(%q)`, filter: `filter.Boolean(%q)`}
 	case typ == "time.Time":
 		if strings.HasSuffix(name, "_on") || has("date", "birthday") {
-			return kind{column: `column.Date(%q).Sortable()`, field: `field.Date(%q)`, filter: `filter.DateRange(%q)`, required: true}
+			return kindOf{column: `column.Date(%q).Sortable()`, field: `field.Date(%q)`, filter: `filter.DateRange(%q)`, required: true}
 		}
-		return kind{column: `column.Date(%q).Sortable()`, field: `field.DateTime(%q)`, filter: `filter.DateRange(%q)`, required: true}
+		return kindOf{column: `column.Date(%q).Sortable()`, field: `field.DateTime(%q)`, filter: `filter.DateRange(%q)`, required: true}
+	case isInt(typ) && has("price", "amount", "cost", "fee", "subtotal", "cents"):
+		return kindOf{
+			column:   moneyNote + `column.Money(%q).Currency("USD").Sortable()`,
+			field:    moneyNote + `field.Money(%q).Currency("USD")`,
+			required: true,
+		}
 	case isInt(typ) || typ == "float64" || typ == "float32":
-		return kind{column: `column.Number(%q).Sortable()`, field: `field.Number(%q)`, required: true}
+		return kindOf{column: `column.Number(%q).Sortable()`, field: `field.Number(%q)`, required: true}
 	case typ == "string":
 		switch {
 		case has("password"):
 			// Asked for on create; an edit left blank keeps the stored one.
-			return kind{field: `field.Password(%q).Min(8)`, required: true}
+			return kindOf{field: `field.Password(%q).Min(8)`, required: true}
 		case has("secret", "token"):
-			return kind{field: `field.Password(%q)`}
+			return kindOf{field: `field.Password(%q)`}
 		case has("email"):
-			return kind{column: `column.Text(%q)`, field: `field.Email(%q)`, required: true}
+			return kindOf{column: `column.Text(%q)`, field: `field.Email(%q)`, required: true}
 		case has("logo", "image", "photo", "avatar", "picture", "thumbnail", "cover"):
-			return kind{column: `column.Image(%q)`, field: `field.File(%q).Image()`}
+			return kindOf{column: `column.Image(%q)`, field: `field.File(%q).Image()`}
 		case has("file", "attachment", "document"):
-			return kind{field: `field.File(%q)`}
+			return kindOf{field: `field.File(%q)`}
 		case has("body", "content", "description", "notes", "bio", "summary", "excerpt", "address"):
-			return kind{field: `field.Textarea(%q)`, required: true}
+			return kindOf{field: `field.Textarea(%q)`, required: true}
 		default:
-			return kind{column: `column.Text(%q)`, field: `field.Text(%q).Max(255)`, text: true, required: true}
+			return kindOf{column: `column.Text(%q)`, field: `field.Text(%q).Max(255)`, text: true, required: true}
 		}
 	}
-	// Unknown types (JSON, embedded structs, …) are left for the developer...
-	return kind{}
+	// Unknown types (JSON, embedded structs, …) are left for the developer, with
+	// a comment in their place.
+	return kindOf{unknown: true}
 }
 
 func isInt(t string) bool {
@@ -389,6 +518,44 @@ func iconFor(name string) string {
 type view struct {
 	Package, ModelsImport, Model, Type, Slug, Label, Singular, Icon, DefaultSort string
 	Columns, Fields, Filters, Imports                                            []string
+	Choices                                                                      []choiceList
+}
+
+// choiceList is the options of one named string type, which its badge,
+// Select and filter share.
+type choiceList struct {
+	Var     string
+	Choices []labelled
+}
+
+type labelled struct{ Const, Label string }
+
+// addChoices declares the field's options and returns its badge, Select and
+// filter.
+func (v *view) addChoices(f Field) kindOf {
+	name := strings.ToLower(v.Model[:1]) + v.Model[1:] + camel(f.Column)
+	list := choiceList{Var: name}
+	for _, c := range f.Choices {
+		list.Choices = append(list.Choices, labelled{Const: c.Const, Label: humanize(strings.ReplaceAll(c.Value, "-", "_"))})
+	}
+	v.Choices = append(v.Choices, list)
+	return kindOf{
+		column:   `column.Badge(%q).Map(` + name + `Labels)`,
+		field:    `field.Select(%q).Options(` + name + `Options)`,
+		filter:   `filter.Select(%q).Options(` + name + `Options)`,
+		required: true,
+	}
+}
+
+// camel is a column's name in Go: order_status → OrderStatus.
+func camel(snake string) string {
+	var b strings.Builder
+	for _, part := range strings.Split(snake, "_") {
+		if part != "" {
+			b.WriteString(strings.ToUpper(part[:1]) + part[1:])
+		}
+	}
+	return b.String()
 }
 
 func (v *view) addImport(pkg string) {
@@ -412,10 +579,22 @@ import (
 
 	"{{.ModelsImport}}"
 )
+{{range .Choices}}
+var {{.Var}}Options = []field.Option{
+{{- range .Choices}}
+	{Value: string(models.{{.Const}}), Label: {{printf "%q" .Label}}},
+{{- end}}
+}
 
+var {{.Var}}Labels = map[any]string{
+{{- range .Choices}}
+	models.{{.Const}}: {{printf "%q" .Label}},
+{{- end}}
+}
+{{end}}
 // {{.Type}} is the admin panel resource for models.{{.Model}}. Generated by
-// admin:resource: review the guesses, then list {{.Package}}.{{.Type}}{} in
-// admin.Config.Resources.
+// admin:resource: review the guesses, then list {{.Type}}{} in the panel's
+// Resources.
 type {{.Type}} struct{ admin.Base[models.{{.Model}}] }
 
 func ({{.Type}}) Meta() admin.Meta {
@@ -433,7 +612,7 @@ func ({{.Type}}) Meta() admin.Meta {
 func ({{.Type}}) Table() []column.Column {
 	return []column.Column{
 {{- range .Columns}}
-		{{.}},
+		{{.}}
 {{- end}}
 	}
 }
@@ -441,7 +620,7 @@ func ({{.Type}}) Table() []column.Column {
 func ({{.Type}}) Form() []field.Field {
 	return []field.Field{
 {{- range .Fields}}
-		{{.}},
+		{{.}}
 {{- end}}
 	}
 }
@@ -450,7 +629,7 @@ func ({{.Type}}) Form() []field.Field {
 func ({{.Type}}) Filters() []filter.Filter {
 	return []filter.Filter{
 {{- range .Filters}}
-		{{.}},
+		{{.}}
 {{- end}}
 	}
 }

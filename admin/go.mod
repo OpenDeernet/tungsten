@@ -3,9 +3,8 @@ module github.com/tungstengo/tungsten/admin
 go 1.27
 
 require (
-	go.laravel.com v0.3.0
+	go.laravel.com v0.4.0
 	golang.org/x/net v0.64.0
-	modernc.org/sqlite v1.64.0
 )
 
 require (
@@ -53,4 +52,5 @@ require (
 	modernc.org/libc v1.80.1 // indirect
 	modernc.org/mathutil v1.7.1 // indirect
 	modernc.org/memory v1.12.1 // indirect
+	modernc.org/sqlite v1.64.0 // indirect
 )

@@ -56,7 +56,7 @@ func TestFilters(t *testing.T) {
 		"filter[created_at][from]=2026-11-10":                                   5,
 		"filter[created_at][to]=2026-11-20":                                     4,
 		"filter[created_at][from]=2026-11-10&filter[created_at][to]=2026-11-20": 3,
-		// Values that do not fit a filter are dropped, as if unset...
+		// Values that do not fit a filter are dropped, as if unset.
 		"filter[city]=Paris":            6,
 		"filter[published]=maybe":       6,
 		"filter[created_at][from]=soon": 6,

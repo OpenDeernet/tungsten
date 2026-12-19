@@ -22,7 +22,7 @@ export function RelatedForm({ path, resource, id, prefill, navigate, notify, onC
     const ref = useRef<HTMLDialogElement>(null);
     useEffect(() => ref.current?.showModal(), []);
     // Escape and the close button go through the form's Cancel, which asks
-    // before throwing changes away...
+    // before throwing changes away.
     const cancel = () => ref.current?.querySelector<HTMLElement>('[data-cancel]')?.click();
     const title = id ? t.editRecord : resource.singular ? t.create(resource.singular) : t.newRecord;
 

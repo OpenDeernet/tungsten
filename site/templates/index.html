@@ -5,27 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="{{.CSP}}">
 <title>Tungsten: the admin panel for Laravel for Go</title>
-<meta name="description" content="Tungsten is an open-source admin panel package for Laravel for Go. Describe a model in Go and get lists, forms, roles and two-factor sign-in at /admin, in one binary. Plus parity, a CLI that checks a PHP to Go port.">
+<meta name="description" content="{{.Description}}">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f4f3ef" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#141311" media="(prefers-color-scheme: dark)">
+<meta property="og:site_name" content="Tungsten">
 <meta property="og:title" content="Tungsten: the admin panel for Laravel for Go">
-<meta property="og:description" content="Describe a model in Go and get a full panel at /admin. One binary, measured against Filament 4.">
+<meta property="og:description" content="Describe a model in Go, get a full panel at /admin. Compiled into your app. Open source.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="{{.Site}}/">
 <meta property="og:image" content="{{.Site}}/{{asset "img/og.png"}}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="The Tungsten admin panel's dashboard">
+<meta property="og:image:alt" content="Tungsten, the admin panel for Laravel for Go, beside a list of records in the panel">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="Tungsten, the admin panel for Laravel for Go, beside a list of records in the panel">
 <link rel="canonical" href="{{.Site}}/">
 <link rel="icon" href="{{asset "brand/icon.svg"}}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="{{asset "brand/apple-touch-icon.png"}}">
 <link rel="preload" href="{{asset "fonts/ibm-plex-sans-latin.woff2"}}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{{asset "css/site.css"}}">
 <script src="{{asset "js/theme.js"}}"></script>
 <script src="{{asset "js/site.js"}}" defer></script>
+<script type="application/ld+json">{{.LD}}</script>
 </head>
-<body>
+<body>{{emailOff}}
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="nav">
@@ -38,11 +42,13 @@
       <ul class="nav-links">
         <li><a href="#panel">Panel</a></li>
         <li><a href="#plugins">Plugins</a></li>
+        <li><a href="#examples">Examples</a></li>
         <li><a href="#speed">Speed</a></li>
         <li><a href="#deploy">Deploy</a></li>
         <li><a href="#security">Security</a></li>
         <li><a href="#parity">Parity</a></li>
         <li><a href="docs/">Docs</a></li>
+        <li><a href="changelog/">Changelog</a></li>
       </ul>
     </nav>
     <div class="nav-end">
@@ -158,6 +164,52 @@
   </div>
 </section>
 
+<section class="section section-examples" id="examples" aria-labelledby="examples-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="examples-title">Three apps built on it, live.</h2>
+      <p>Each is an example in the repository, running as it ships. The sign-in page lists accounts for every role; each demo starts over on the hour.</p>
+    </div>
+    <ul class="examples">
+      <li class="example">
+        <div class="example-shots">
+          <img class="example-site" src="{{asset "img/example-hotel-site.webp"}}" width="1200" height="750" alt="The hotel group’s public site: a lamp-lit table by a window over the sea, and a booking bar" loading="lazy">
+          <div class="shot example-panel">
+            <img class="shot-light" src="{{asset "img/example-hotel-panel-light.webp"}}" width="1000" height="625" alt="Its back office: arrivals, rooms taken, nights sold and charts for the coming weeks" loading="lazy">
+            <img class="shot-dark" src="{{asset "img/example-hotel-panel-dark.webp"}}" width="1000" height="625" alt="Its back office, dark theme" loading="lazy">
+          </div>
+        </div>
+        <h3>A hotel group</h3>
+        <p>Four houses, their booking site and the back office: reservations, the room chart, housekeeping, prices, reviews. Each manager sees only their house.</p>
+        <p class="example-links"><a href="https://hotel.tungstengo.com/admin">Open the panel</a> <a href="https://hotel.tungstengo.com/">The site</a> <a href="{{.Repo}}/tree/main/examples/hotel">Code</a></p>
+      </li>
+      <li class="example">
+        <div class="example-shots">
+          <img class="example-site" src="{{asset "img/example-gallery-site.webp"}}" width="1200" height="750" alt="The car dealer’s public site: this week’s picks with photos, prices and a search by make, body and fuel" loading="lazy">
+          <div class="shot example-panel">
+            <img class="shot-light" src="{{asset "img/example-gallery-panel-light.webp"}}" width="1000" height="625" alt="Its panel: cars for sale, stock value, questions per day and cars by make" loading="lazy">
+            <img class="shot-dark" src="{{asset "img/example-gallery-panel-dark.webp"}}" width="1000" height="625" alt="Its panel, dark theme" loading="lazy">
+          </div>
+        </div>
+        <h3>A car dealership</h3>
+        <p>A public site with search and a question form, and the panel behind it: cars with photos, makes, the questions customers send.</p>
+        <p class="example-links"><a href="https://demo.tungstengo.com/admin">Open the panel</a> <a href="https://demo.tungstengo.com/">The site</a> <a href="{{.Repo}}/tree/main/examples/gallery">Code</a></p>
+      </li>
+      <li class="example">
+        <div class="example-shots example-shots-one">
+          <div class="shot">
+            <img class="shot-light" src="{{asset "img/dashboard-light.webp"}}" width="1600" height="1000" alt="The demo app’s dashboard: figures, a chart and the latest records" loading="lazy">
+            <img class="shot-dark" src="{{asset "img/dashboard-dark.webp"}}" width="1600" height="1000" alt="The demo app’s dashboard, dark theme" loading="lazy">
+          </div>
+        </div>
+        <h3>Everything switched on</h3>
+        <p>The demo app with all five plugins, roles, custom pages and settings: the place to try every part of the panel.</p>
+        <p class="example-links"><a href="https://full.tungstengo.com/admin">Open the panel</a> <a href="{{.Repo}}/tree/main/demo-app">Code</a></p>
+      </li>
+    </ul>
+  </div>
+</section>
+
 <section class="section section-speed" id="speed" aria-labelledby="speed-title">
   <div class="wrap">
     <div class="section-head">
@@ -260,6 +312,28 @@
   </div>
 </section>
 
+<section class="section section-agents" id="agents" aria-labelledby="agents-title">
+  <div class="wrap">
+    <div class="section-head">
+      <h2 id="agents-title">Made for the AI agent writing your panel.</h2>
+      <p>Most panel code is now written by asking Claude, Codex or Cursor. The panel gives the agent what it needs to get it right, and tells it plainly when it did not.</p>
+    </div>
+    <div class="agents-grid">
+      <ul class="ticks">
+        <li><strong>A skill, copied when you install.</strong> <code>.agents/skills/admin-panel/SKILL.md</code>, listed in your <code>AGENTS.md</code>: how to add a resource, who sees what, testing, what the errors mean.</li>
+        <li><strong>The docs for your version, on disk.</strong> The module carries every page of these docs as Markdown, so the agent reads the version you installed, offline.</li>
+        <li><strong>Mistakes stop the build or the start.</strong> Go’s types catch a wrong method; the panel checks every resource at startup and names the fix.</li>
+        <li><strong>Tests without a browser.</strong> The agent proves a list, a form or an action works through the same API the screens use.</li>
+      </ul>
+      <div>
+        <p class="code-caption">An agent’s typo in a <code>BelongsTo</code>, at <code>go run .</code></p>
+        <div class="code code-wrap"><pre><code>admin: field customer_id of "invoices" names resource "customer", which is not registered; add it to Config.Resources (or a plugin's), or fix the slug</code></pre></div>
+      </div>
+    </div>
+    <p class="source">From <a href="docs/ai-agents/">Building with AI agents</a> and the skill, <a href="{{.Repo}}/blob/main/admin/.agents/skills/admin-panel/SKILL.md"><code>SKILL.md</code></a>.</p>
+  </div>
+</section>
+
 <section class="section section-parity" id="parity" aria-labelledby="parity-title">
   <div class="wrap">
     <div class="parity-grid">
@@ -288,6 +362,12 @@
     <div class="section-head">
       <h2 id="start-title">From one command to <code>/admin</code>.</h2>
     </div>
+    <figure class="start-video">
+      <video controls muted playsinline preload="none" width="1920" height="1080" poster="{{asset "img/install-poster.webp"}}" aria-label="Installing the panel in a new app: the install command, migrate and serve, then signing in, searching and editing a product">
+        <source src="{{asset "video/install.mp4"}}" type="video/mp4">
+      </video>
+      <figcaption>The whole install, with the waiting cut. 45 seconds, no sound.</figcaption>
+    </figure>
     <ol class="steps">
       <li class="step">
         <h3>Install it into your app</h3>
@@ -310,23 +390,6 @@
 
 </main>
 
-<footer class="footer">
-  <div class="wrap footer-grid">
-    <div class="footer-brand">
-      <img class="logo logo-light" src="{{asset "brand/logo.svg"}}" alt="Tungsten" width="155" height="40" loading="lazy">
-      <img class="logo logo-dark" src="{{asset "brand/logo-dark.svg"}}" alt="Tungsten" width="155" height="40" loading="lazy">
-      <p>Tungsten and parity: two open-source tools for Laravel for Go, under the MIT licence.</p>
-    </div>
-    <ul class="footer-links">
-      <li><a href="{{.Repo}}">Repository</a></li>
-      <li><a href="docs/">Documentation</a></li>
-      <li><a href="{{.Repo}}/blob/main/admin/README.md">Panel README</a></li>
-      <li><a href="{{.ParityRepo}}">parity on GitHub</a></li>
-      <li><a href="{{.Repo}}/blob/main/bench/README.md">Benchmark</a></li>
-      <li><a href="{{.Repo}}/blob/main/SECURITY.md">Security policy</a></li>
-      <li><a href="https://laravel.com/go">Laravel for Go</a></li>
-    </ul>
-  </div>
-</footer>
-</body>
+{{template "footer" .}}
+{{emailOn}}</body>
 </html>

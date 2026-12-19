@@ -75,7 +75,7 @@ func TestResource(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := string(src)
-	// gofmt aligns struct literals, so compare with runs of spaces collapsed...
+	// gofmt aligns struct literals, so compare with runs of spaces collapsed.
 	flat := strings.Join(strings.Fields(out), " ")
 
 	for _, want := range []string{
@@ -165,5 +165,87 @@ func TestIconFor(t *testing.T) {
 func TestHumanizeMultibyte(t *testing.T) {
 	if got := humanize("ürün_kodu"); got != "Ürün kodu" {
 		t.Errorf("humanize = %q", got)
+	}
+}
+
+const productModels = `package models
+
+import "encoding/json"
+
+type Cents int64
+
+type Product struct {
+	ID       int64
+	Name     string
+	Slug     string
+	Price    int64
+	Shipping Cents
+	Discount float64
+	Stock    int64
+	Status   ProductStatus
+	Origin   *Origin
+	Extra    json.RawMessage
+}
+`
+
+const productTypes = `package models
+
+type ProductStatus string
+
+const (
+	ProductDraft    ProductStatus = "draft"
+	ProductSoldOut  ProductStatus = "sold-out"
+	productInternal ProductStatus = "internal"
+)
+
+type Origin string
+
+const OriginLocal = Origin("local")
+`
+
+// A named string type with constants becomes a badge, a Select and a filter,
+// wherever its constants are; a type the generator has no guess for leaves a
+// comment rather than nothing.
+func TestProductResource(t *testing.T) {
+	dir := t.TempDir()
+	for name, src := range map[string]string{"product.go": productModels, "types.go": productTypes} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(src), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	m, err := FindModel(dir, "Product")
+	if err != nil {
+		t.Fatal(err)
+	}
+	all, err := Models(dir)
+	if err != nil || len(all) != 1 || len(all[0].Fields[7].Choices) != 2 {
+		t.Fatalf("Models = %+v, %v", all, err)
+	}
+	src, err := Resource(m, Options{Package: "panel", ModelsImport: "app/models"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	flat := strings.Join(strings.Fields(string(src)), " ")
+	for _, want := range []string{
+		`var productStatusOptions = []field.Option{ {Value: string(models.ProductDraft), Label: "Draft"}, {Value: string(models.ProductSoldOut), Label: "Sold out"}, }`,
+		`models.ProductSoldOut: "Sold out",`,
+		`column.Badge("status").Map(productStatusLabels),`,
+		`field.Select("status").Options(productStatusOptions).Required(),`,
+		`filter.Select("status").Options(productStatusOptions),`,
+		`field.Select("origin").Options(productOriginOptions),`,
+		`field.Slug("slug", "name").Max(255).Unique("products", "slug").Required(),`,
+		`column.Money("price").Currency("USD").Sortable(),`,
+		`field.Money("price").Currency("USD").Required(),`,
+		`field.Number("shipping").Required(),`,
+		`field.Number("discount").Required(),`,
+		`field.Number("stock").Required(),`,
+		`// extra (json.RawMessage): no guess for this type; add it by hand.`,
+	} {
+		if !strings.Contains(flat, want) {
+			t.Errorf("generated code is missing %s\n%s", want, src)
+		}
+	}
+	if strings.Contains(flat, "productInternal") {
+		t.Errorf("an unexported constant cannot be used from the panel:\n%s", src)
 	}
 }

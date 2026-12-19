@@ -2,10 +2,13 @@ package admin
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
+	"unicode"
 
+	"go.laravel.com/auth"
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 
@@ -101,7 +104,7 @@ func (p *Panel) runAction(r *web.Request) *web.Response {
 
 	if builtin := builtinAction(res, found.Spec().Name); builtin != nil && found.Handler() == nil {
 		// All of them or none: one refused record (Can, or out of scope)
-		// rolls the others back, so a failed request changed nothing...
+		// rolls the others back, so a failed request changed nothing.
 		name := found.Spec().Name
 		titles := make([]string, len(keys))
 		err := db.Transaction(r, func(ctx context.Context) error {
@@ -121,7 +124,7 @@ func (p *Panel) runAction(r *web.Request) *web.Response {
 			return nil
 		})
 		if err != nil {
-			return failRecord(err)
+			return failDelete(err)
 		}
 		for i, k := range keys {
 			p.logActivity(r, res, k, titles[i], builtinActivity[name], nil)
@@ -132,14 +135,18 @@ func (p *Panel) runAction(r *web.Request) *web.Response {
 	fields := visibleFields(r, found.Fields())
 	withForm := len(found.Fields()) > 0
 
-	// Every record must be in the resource's scope and allowed by Can...
+	// Every record must be in the resource's scope and allowed by Can.
 	for _, k := range keys {
 		if err := res.authorize(r, res, OpAction, k); err != nil {
 			return failRecord(err)
 		}
 	}
+	// And meet the action's When rules.
+	if err := checkActionWhen(r, res, *found, keys); err != nil {
+		return failRecord(err)
+	}
 
-	// …and the action's input must pass its rules, like a form's.
+	// And the action's input must pass its rules, like a form's.
 	values := action.Values{}
 	if withForm {
 		input, _ := body["values"].(map[string]any)
@@ -159,7 +166,7 @@ func (p *Panel) runAction(r *web.Request) *web.Response {
 
 	result, err := found.Handler()(r, action.Input{IDs: ids, Values: values})
 	if err != nil {
-		return web.Fail(err)
+		return failAction(err, fields)
 	}
 	var logged any
 	if withForm {
@@ -169,6 +176,60 @@ func (p *Panel) runAction(r *web.Request) *web.Response {
 		p.logActivity(r, res, k, p.titleFor(r, res, k), found.Spec().Name, logged)
 	}
 	return web.JSON(map[string]any{"message": result.Message, "count": len(ids), "redirect": sitePath(result.Redirect)})
+}
+
+// actionValues answers GET {path}/api/r/{resource}/actions/{action}/values/{id}:
+// the record's values for the Form of an action made with FromRecord. Who
+// may not run the action on the record, or not view it, gets nothing.
+func (p *Panel) actionValues(r *web.Request) *web.Response {
+	res, ok := p.bySlug[r.PathValue("resource")]
+	if !ok {
+		return web.Abort(http.StatusNotFound)
+	}
+	var found *action.Action
+	for _, a := range actionsOf(res) {
+		if a.Spec().Name == r.PathValue("action") {
+			found = &a
+			break
+		}
+	}
+	if found == nil || !found.Spec().FromRecord || found.Spec().Header {
+		return web.Abort(http.StatusNotFound)
+	}
+	key := r.PathValue("id")
+	if err := res.authorize(r, res, OpAction, key); err != nil {
+		return failRecord(err)
+	}
+	if err := checkActionWhen(r, res, *found, []string{key}); err != nil {
+		return failRecord(err)
+	}
+	var cols []string
+	specs := map[string]field.Spec{}
+	for _, f := range visibleFields(r, found.Fields()) {
+		s := f.Spec()
+		if f.IsInput() && s.Type != "password" && s.Type != manyType && s.Type != mediaType && lg.HasColumn(res.modelType(), s.Name) {
+			cols = append(cols, s.Name)
+			specs[s.Name] = s
+		}
+	}
+	values, err := res.find(r, res, key, cols)
+	if err != nil {
+		return failRecord(err)
+	}
+	// As the edit form has them: a translatable value as its languages,
+	// rich text cleaned.
+	out := map[string]any{}
+	for _, c := range cols {
+		v := values[c]
+		if specs[c].Translatable && v != nil {
+			v = translationsOf(v, p.defaultLocale())
+		}
+		if specs[c].Type == "rich_text" && v != nil {
+			v = cleanRichText(v)
+		}
+		out[c] = v
+	}
+	return web.JSON(map[string]any{"values": out})
 }
 
 // runHeaderAction runs an action on the resource as a whole: no records,
@@ -200,10 +261,27 @@ func (p *Panel) runHeaderAction(r *web.Request, res Resource, found action.Actio
 	}
 	result, err := found.Handler()(r, action.Input{Values: values})
 	if err != nil {
-		return web.Fail(err)
+		return failAction(err, fields)
 	}
 	p.logActivity(r, res, "", "", found.Spec().Name, logged)
 	return web.JSON(map[string]any{"message": result.Message, "count": 0, "redirect": sitePath(result.Redirect)})
+}
+
+// failAction answers a handler's error: one made with action.Invalid as an
+// error of that field, as a rule's is, and any other as web.Fail does. A
+// field the form does not show would keep the message to itself, so it is
+// refused as a whole then.
+func failAction(err error, fields []field.Field) *web.Response {
+	var refused *action.InvalidError
+	if !errors.As(err, &refused) {
+		return web.Fail(err)
+	}
+	for _, f := range fields {
+		if f.Spec().Name == refused.Field {
+			return invalid(fieldErrors{refused.Field: {{Rule: "message", Value: refused.Message}}})
+		}
+	}
+	return web.Fail(auth.Deny(refused.Message))
 }
 
 var builtinActivity = map[string]string{deleteAction: activityDeleted, restoreAction: activityRestore, forceAction: activityForce}
@@ -259,6 +337,9 @@ func (p *Panel) checkActions() error {
 			if a.Handler() == nil && builtinAction(res, a.Spec().Name) == nil {
 				return fmt.Errorf("admin: action %q of %s has no Handle function", a.Spec().Name, res.Meta().Slug)
 			}
+			if err := checkConditionColumns(res, a); err != nil {
+				return err
+			}
 			// Uploads belong to a resource's form: the upload endpoint
 			// knows only those fields, so a file in an action's form could
 			// never be uploaded, only typed in.
@@ -273,9 +354,10 @@ func (p *Panel) checkActions() error {
 }
 
 // sitePath is p when it is a path on this site, else "": an action's
-// redirect may not send the browser to another site.
+// redirect may not send the browser to another site. A browser drops a tab
+// or line break in an address, which makes "/<tab>/elsewhere" another host.
 func sitePath(p string) string {
-	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.HasPrefix(p, "/\\") || strings.ContainsAny(p, "\r\n") {
+	if !strings.HasPrefix(p, "/") || strings.HasPrefix(p, "//") || strings.HasPrefix(p, "/\\") || strings.ContainsFunc(p, unicode.IsControl) {
 		return ""
 	}
 	return p

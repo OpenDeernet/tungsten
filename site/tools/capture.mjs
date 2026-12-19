@@ -73,7 +73,8 @@ const size = (width, height, mobile = false) =>
 // The Appearance page keeps light or dark in admin:mode and the theme's
 // name in admin:theme; the shots use the default theme.
 const theme = (t) => run(`localStorage.setItem('admin:mode', '${t}'); localStorage.removeItem('admin:theme'); localStorage.setItem('admin:locale', 'en')`);
-// ONLY=plugins takes only the official plugins' shots.
+// ONLY=plugins takes only the official plugins' shots, ONLY=list only the
+// company list's.
 const only = process.env.ONLY ?? '';
 
 const shots = [];
@@ -128,8 +129,11 @@ try {
 
     for (const t of ['light', 'dark']) {
         await theme(t);
-        await go(`${base}/r/companies?tab=delivery&sort=-employees`);
+        // Sorted so that most of the first rows have a logo: some companies
+        // have none on purpose, and a screen of empty boxes looks broken.
+        await go(`${base}/r/companies?tab=delivery&sort=created_at`);
         await shot(`list-${t}`);
+        if (only === 'list') continue;
         await go(base);
         await shot(`dashboard-${t}`);
         await go(`${base}/r/companies/315/edit`);
@@ -139,6 +143,7 @@ try {
         await go(`${base}/roles`);
         await shot(`roles-${t}`);
     }
+    if (only === 'list') throw new Error('done');
     await theme('light');
     await go(`${base}/r/companies/315/edit`);
     await run(`document.querySelector('#field-photos, #field-hours')?.scrollIntoView({ block: 'center' })`);
